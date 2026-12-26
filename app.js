@@ -21,18 +21,21 @@ const BASE={g:{big:"kg",f:1000},ml:{big:"l",f:1000},each:{big:"each",f:1}};
 const PACK_UNITS={g:["g",1],kg:["g",1000],ml:["ml",1],l:["ml",1000],each:["each",1]};
 const WASTE_REASONS=["Out of date","Spoiled","Dropped or spilt","Made too much","Sent back by customer","Other"];
 const DAYS=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
-const ROLES={Team:0,Manager:1,Director:2};
+const ROLES={Team:0,Chef:1,Manager:1,Director:2};
+/* Who gets each page, by the first letter of their role. "-" is nobody signed in, "$" needs costs, "c" needs the cash-up. */
+const ALL="-TCMD";
 const NAV=[
- ["kitchen","Kitchen",[["today","Today",0],["temps","Temperatures",0],["prep","Prep",0],["allergens","Allergens",0],["periodic","Weekly and monthly",0],["log","Log book",0]]],
- ["stock","Stock",[["count","Count",0],["waste","Waste",0],["sunday","Sunday order",1],["orders","Low stock",1],["suppliers","Suppliers",1]]],
- ["menu","Costing",[["menugp","Menu profit",1],["recipes","Recipes",1],["subs","Sub-recipes",1],["ingredients","Ingredients",1],["prices","Prices",1],["tocheck","To check",1]]],
- ["team","Team",[["rota","Rota",0],["leave","Time off",0],["times","Timesheets",2],["people","People",2]]],
- ["biz","Business",[["overview","Overview",2],["sales","Sales",2],["cash","Cash up",1],["records","Records",1],["setup","Set-up",2]]]];
+ ["home","Home",[["home","Home","TCMD"],["todos","To-do list","TCMD"]]],
+ ["kitchen","Kitchen",[["today","Today",ALL],["temps","Temperatures",ALL],["prep","Prep",ALL],["allergens","Allergens",ALL],["periodic","Weekly and monthly",ALL],["log","Log book",ALL]]],
+ ["stock","Stock",[["count","Count",ALL],["waste","Waste",ALL],["sunday","Sunday order","CMD"],["orders","Low stock","CMD"],["suppliers","Suppliers","CMD"]]],
+ ["menu","Menu",[["menugp","Menu profit","$"],["recipes","Recipes","CMD"],["subs","Sub-recipes","CMD"],["ingredients","Ingredients","CMD"],["prices","Prices","$"],["tocheck","To check","CMD"]]],
+ ["team","Team",[["rota","Rota",ALL],["leave","Time off",ALL],["times","Timesheets","MD"],["people","People","D"]]],
+ ["biz","Business",[["overview","Overview","D"],["sales","Sales","D"],["cash","Cash up","c"],["records","Records","CMD"],["setup","Set-up","D"]]]];
 
 /* ---------- state ---------- */
 const S={db:null,user:null,canEdit:false,confirmed:false,slow:false,dead:false,
   team:[],units:[],checks:[],dishes:[],ingredients:[],recipes:[],days:{},stock:{},staff:{},sales:{},rota:{},settings:{},
-  whoId:null,group:"kitchen",tab:"today",avoid:new Set(),open:new Set(),week:0,q:"",cat:"",sup:"",sort:"gap",inv:null,invTried:false,orders:{},sun:null,leave:{},cashups:{},suppliers:{},costImport:null,imap:new Map(),rmap:new Map()};
+  whoId:null,group:"kitchen",tab:"today",avoid:new Set(),open:new Set(),week:0,q:"",cat:"",sup:"",sort:"gap",inv:null,invTried:false,orders:{},sun:null,todos:{},leave:{},cashups:{},suppliers:{},costImport:null,imap:new Map(),rmap:new Map()};
 const $=id=>document.getElementById(id);
 function el(tag,props,...kids){
   const n=document.createElement(tag);
@@ -62,6 +65,10 @@ function toast(msg){const t=$("toast"); t.textContent=msg; t.hidden=false; clear
 /* ---------- derived ---------- */
 function who(){return S.me;}
 function lvl(){return S.me?S.me.lvl:0;}
+const role=()=>S.me?S.me.role.charAt(0):"-";
+const boss=()=>role()==="M"||role()==="D"; /* runs the team: rota, time off, hours */
+const costs=()=>!!(S.me&&S.me.costs); /* the server decides. Without it the figures are never sent, so these screens leave them out */
+const mayOpen=t=>t[2]==="$"?costs():t[2]==="c"?!!(S.me&&S.me.cash):t[2].includes(role());
 const targetGP=()=>(S.settings.targetGP||70)/100;
 const vatOn=()=>S.settings.vat!==false;
 function checkList(){
@@ -96,7 +103,7 @@ function hoursFor(key){ /* clocked hours per member for a day */
 }
 function clockedIn(id){let on=false; entriesOf(today()).forEach(e=>{ if(e.kind==="clock"&&e.byId===id) on=e.dir==="in"; }); return on;}
 function shiftHours(s){ if(!s||!s.s||!s.e) return 0; const [a,b]=s.s.split(":").map(Number),[c,d]=s.e.split(":").map(Number); return Math.max(0,(c*60+d-a*60-b)/60); }
-function rotaFor(date){const wk=dayKey(mondayOf(date)); const idx=(date.getDay()+6)%7; const sh=(S.rota[wk]||{}).shifts||{}; const out=[]; S.team.forEach(m=>{const s=(sh[m.id]||{})[idx]; if(s&&s.s) out.push({m,s});}); return out;}
+function rotaFor(date){const wk=dayKey(mondayOf(date)); const idx=(date.getDay()+6)%7; const sh=(S.rota[wk]||{}).shifts||{}; const out=[]; S.team.forEach(m=>{const s=(sh[m.id]||{})[idx]; if(s&&s.s&&!onLeave(m.id,dayKey(date))) out.push({m,s});}); return out;}
 function certState(d){ if(!d) return null; const days=(keyDate(d)-new Date())/864e5; return days<0?"fail":days<60?"warn":"ok"; }
 function avgSold(r){let q=0,n=0; for(const k in S.sales){const s=S.sales[k]; if(!(s.items||[]).length) continue; n++; s.items.forEach(it=>{ if(matchRec(it.n)===r) q+=it.q||0; });} return n?q/n:null;}
 
@@ -127,7 +134,7 @@ function openDlg(title,body,actions,wide){
 function closeDlg(){const d=$("dlg"); if(d.open) d.close();}
 const cancelBtn=()=>el("button",{class:"btn quiet",type:"button",onclick:closeDlg,text:"Cancel"});
 const field=(label,node)=>el("label",{class:"f"},el("span",{text:label}),node);
-async function setWho(m,pin,then){ if(await Hub.login(m,pin)){ closeDlg(); render(); if(then) then(); return true; } return false; }
+async function setWho(m,pin,then){ if(await Hub.login(m,pin)){ closeDlg(); if(then){ render(); then(); } else go("home","home"); return true; } return false; }
 function pickWho(then){
   if(!S.team.length){
     openDlg("No team added yet",el("p",{text:lvl()>=2?"Add the people who work here under Team, then People.":"Ask a director to add the team."}),
@@ -221,7 +228,7 @@ function dayDlg(key){
 
 /* ----- menu dialogs ----- */
 const niceDate=k=>k?keyDate(k).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}):"";
-function usageMap(){ const m=new Map(); S.recipes.forEach(r=>{ if(r.type!=="dish") return; const c=recipeCalc(r); for(const id in c.use){ if(!m.has(id)) m.set(id,[]); m.get(id).push(r); } }); return m; }
+function usageMap(){ const m=new Map(); S.recipes.forEach(r=>{ if(r.type!=="dish") return; const c=recipeCalc(r); for(const id of c.ids){ /* every ingredient, even on lines that can’t be costed */ if(!m.has(id)) m.set(id,[]); m.get(id).push(r); } }); return m; }
 async function loadInv(){
   if(S.inv) return S.inv; const r=await Hub.ask({do:"invoices"}); if(!r) return null; S.inv=r.lines; return S.inv;
 }
@@ -252,10 +259,10 @@ function ingDlg(ing,queue){
   const notes=el("textarea",{maxlength:"600"}); notes.value=d.notes||"";
   const meta=[d.sku&&"Supplier code "+d.sku,d.lastInvoice&&"last invoice "+niceDate(d.lastInvoice)].filter(Boolean).join(", ");
   openDlg(ing?"Edit ingredient":"Add an ingredient",[field("Name",name),el("div",{class:"two"},field("Supplier",sup),field("Category",cat)),dl,dlc,meta&&el("p",{class:"small muted",text:meta}),
-    field("Pack, as the supplier describes it",pack),el("div",{class:"two"},field("Pack size",size),field("Unit",unit)),field("Pack price in £, before VAT",cost),
+    field("Pack, as the supplier describes it",pack),el("div",{class:"two"},field("Pack size",size),field("Unit",unit)),costs()&&field("Pack price in £, before VAT",cost),
     field("Top up to (in kg, litres or each). Leave blank if you don’t count it.",par),
     el("label",{class:"c"},use,"Use in recipes"),el("label",{class:"c"},review,"Needs reviewing"),
-    el("h3",{text:"Allergens, from the label"}),allergenSeg(st),el("label",{class:"c"},algOk,"I’ve read the label and all 14 answers are right"),d.algOk&&d.algBy&&el("p",{class:"small muted",text:"Label checked by "+d.algBy+" on "+new Date(d.algAt).toLocaleDateString("en-GB")+"."}),field("Notes",notes)],
+    el("h3",{text:"Allergens, from the label"}),allergenSeg(st),el("label",{class:"c"},algOk,"I’ve read the label and all 14 answers are right"),d.algOk&&d.algBy&&el("p",{class:"small muted",text:"Label checked by "+d.algBy+" on "+new Date(d.algAt).toLocaleDateString("en-GB")+"."}),costs()&&field("Notes",notes)],
    [el("button",{class:"btn",type:"button",text:queue&&queue.length?"Save and do the next one":"Save ingredient",onclick:async()=>{
       if(!name.value.trim()){toast("Give it a name."); return;}
       if(algOk.checked&&!segFull(st)){toast("Answer all 14 allergens before you tick the label box."); return;}
@@ -263,20 +270,21 @@ function ingDlg(ing,queue){
       const data={name:name.value.trim(),supplier:sup.value.trim(),category:cat.value.trim(),pack:pack.value.trim(),base:base,packCost:c,
         contains:segOut(st,"yes"),may:segOut(st,"may"),no:segOut(st,"no"),use:use.checked,review:review.checked,algOk:algOk.checked,labelAgain:algOk.checked,notes:notes.value.trim()};
       if(!ing||size.value!==size0||unit.value!==pu){ data.packQty=q*f; } else data.base=ing.base; if(!ing||par.value!==par0) data.par=p*BASE[data.base].f;
-      if(ing&&ing.packCost>0&&Math.abs(c-ing.packCost)>0.004){data.prevCost=ing.packCost; data.histCost=c; data.prevDate=today();}
+      if(costs()&&ing&&ing.packCost>0&&Math.abs(c-ing.packCost)>0.004){data.prevCost=ing.packCost; data.histCost=c; data.prevDate=today();}
+      if(!costs()){ delete data.packCost; delete data.notes; }
       if(await saveDoc("ingredients",ing&&ing.id,data,ing&&{exists:true,v:ing.v})){closeDlg(); toast("Ingredient saved"); if(queue&&queue.length){ const nx=queue.map(ingById).filter(Boolean); if(nx.length) ingDlg(nx[0],queue.slice(queue.indexOf(nx[0].id)+1)); }}
-   }}),ing&&d.sku&&el("button",{class:"btn ghost",type:"button",text:"Price history",onclick:()=>histDlg(ing)}),
+   }}),costs()&&ing&&d.sku&&el("button",{class:"btn ghost",type:"button",text:"Price history",onclick:()=>histDlg(ing)}),
    ing&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+ing.name+"?","Recipes that use it will show a gap, and their allergens will show as not checked, until you replace it.","Remove",()=>delDoc("ingredients",ing.id))}),cancelBtn()]);
 }
-function recipeDlg(rec,asType){
-  const d=rec||{name:"",type:asType||"dish",section:"",portions:1,price:0,lines:[],method:"",tillName:"",prepPar:0,zeroVat:false,live:true};
+function recipeDlg(rec,asType,idea){
+  const d=rec||{status:idea?"Developing":"",name:"",type:asType||"dish",section:"",portions:1,price:0,lines:[],method:"",tillName:"",prepPar:0,zeroVat:false,live:!idea};
   const name=el("input",{type:"text",maxlength:"80",value:d.name});
   const type=el("select",null,[["dish","Menu item we sell"],["prep","Sub-recipe used in other recipes"]].map(([v,t])=>el("option",{value:v,text:t,selected:d.type===v})));
   const section=el("input",{type:"text",maxlength:"40",value:d.section||"",list:"secs"}), dls=el("datalist",{id:"secs"},[...new Set(S.recipes.map(r=>r.section).filter(Boolean))].sort().map(s=>el("option",{value:s})));
   const portions=el("input",{type:"text",inputmode:"decimal",value:String(d.portions||1)});
   const yunit=el("select",null,["portion","g","ml","each"].map(u=>el("option",{value:u,text:u,selected:(d.yieldUnit||"portion")===u})));
   const price=el("input",{type:"text",inputmode:"decimal",value:d.price?String(d.price):""});
-  const zero=el("input",{type:"checkbox",checked:!!d.zeroVat}), live=el("input",{type:"checkbox",checked:d.live!==false});
+  const zero=el("input",{type:"checkbox",checked:!!d.zeroVat}), live=el("select",null,[["on","On the menu now"],["dev","Being developed"],["off","Off the menu"]].map(([v,t])=>el("option",{value:v,text:t,selected:v===menuState(d)})));
   const waste=el("input",{type:"text",inputmode:"decimal",value:d.wastage!=null?String(d.wastage):"",placeholder:String(wasteOf(null)*100)});
   const tgt=el("input",{type:"text",inputmode:"decimal",value:d.targetGP!=null?String(d.targetGP):"",placeholder:String(Math.round(targetGP()*100))});
   const till=el("input",{type:"text",maxlength:"80",value:d.tillName||""});
@@ -292,7 +300,7 @@ function recipeDlg(rec,asType){
   function addLine(l){
     const row={orig:l||null};
     const rm=node=>el("button",{type:"button","aria-label":"Remove line",text:"✕",onclick:()=>{rows.splice(rows.indexOf(row),1); row.node.remove(); calc();}});
-    if(l&&l.k==="x"){ row.x=l; row.node=el("div",{class:"line"},el("span",{class:"small",text:l.n+" (typed cost, "+money(l.c)+" each)"}),el("span",{class:"small",text:String(l.q)}),el("span",{class:"small muted",text:l.unit||""}),rm()); }
+    if(l&&l.k==="x"){ row.x=l; row.node=el("div",{class:"line"},el("span",{class:"small",text:l.n+(costs()?" (typed cost, "+money(l.c)+" each)":" (typed in)")}),el("span",{class:"small",text:String(l.q)}),el("span",{class:"small muted",text:l.unit||""}),rm()); }
     else{
       const sel=tpl.cloneNode(true); sel.value=l?l.k+":"+l.id:"";
       if(l&&!sel.value){ sel.append(el("option",{value:l.k+":"+l.id,text:(l.n||"Missing item")+" (not in the list)"})); sel.value=l.k+":"+l.id; }
@@ -304,12 +312,12 @@ function recipeDlg(rec,asType){
   }
   const collect=()=>rows.map(r=>{ if(r.x) return r.x; if(!r.sel.value) return null; const [k,id]=r.sel.value.split(":"); const q=num(r.q.value); if(!(q>0)) return null;
     const o=r.orig, out={k,id,q}; if(o&&o.k===k&&o.id===id){ if(o.n) out.n=o.n; if(o.a) out.a=o.a; if(o.note) out.note=o.note; if(o.u&&o.q===q) out.u=o.u; } return out; }).filter(Boolean);
-  const priceWrap=el("div",{class:"two"},field("Menu price in £, with VAT",price),field("Name on the till, if different",till));
+  const priceWrap=el("div",{class:"two"},costs()&&field("Menu price in £, with VAT",price),field("Name on the till, if different",till));
   const gpWrap=el("div",{class:"two"},field("Wastage allowance, %",waste),field("Profit target, %",tgt));
-  const flags=el("div",null,el("label",{class:"c"},zero,"No VAT on this item"),el("label",{class:"c"},live,"On the menu now"));
+  const flags=el("div",null,el("label",{class:"c"},zero,"No VAT on this item"),field("Where is it up to?",live));
   const yWrap=field("Measured in",yunit);
   function calc(){
-    const prep=type.value==="prep"; priceWrap.hidden=prep; gpWrap.hidden=prep; flags.hidden=prep; yWrap.hidden=!prep;
+    const prep=type.value==="prep"; priceWrap.hidden=prep; gpWrap.hidden=prep||!costs(); preview.hidden=!costs(); flags.hidden=prep; yWrap.hidden=!prep;
     const tmp={portions:num(portions.value)||1,price:num(price.value)||0,zeroVat:zero.checked,wastage:num(waste.value),targetGP:num(tgt.value),lines:collect()};
     const pc=portionCost(tmp), g=gpOf(tmp);
     const gap=gapIn(recipeCalc(tmp))?"Some lines can’t be costed, so the real cost is higher. ":"";
@@ -330,26 +338,28 @@ function recipeDlg(rec,asType){
       if(num(portions.value)===null||!(num(portions.value)>0)){ toast("Say how many one batch makes."); portions.focus(); return; }
       const prep=type.value==="prep";
       const data={name:name.value.trim(),type:type.value,section:section.value.trim(),portions:num(portions.value)||1,yieldUnit:prep?yunit.value:"portion",
-        price:prep?0:(num(price.value)||0),zeroVat:zero.checked,live:live.checked,wastage:num(waste.value),targetGP:num(tgt.value),lines:collect(),method:method.value.trim(),plating:plating.value.trim(),
+        price:prep?0:(num(price.value)||0),zeroVat:zero.checked,live:live.value==="on",status:live.value==="dev"&&!prep?"Developing":d.status==="Developing"?"":d.status||"",wastage:num(waste.value),targetGP:num(tgt.value),lines:collect(),method:method.value.trim(),plating:plating.value.trim(),
         allergenNote:algNote.value.trim(),storage:storage.value.trim(),shelf:shelf.value.trim(),tillName:till.value.trim(),prepPar:num(par.value)||0};
+      if(prep){ data.live=true; } if(!costs()){ delete data.price; delete data.wastage; delete data.targetGP; }
       if(await saveDoc("recipes",rec&&rec.id,data,rec&&{exists:true,v:rec.v})){closeDlg(); toast("Recipe saved");}
    }}),rec&&el("button",{class:"btn ghost",type:"button",text:"See the card",onclick:()=>recipeCard(rec)}),
    rec&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+rec.name+"?","It comes off the costing, allergen list and prep list.","Remove",()=>delDoc("recipes",rec.id))}),cancelBtn()]);
 }
+const menuState=r=>r.live!==false?"on":r.status==="Developing"?"dev":"off";
 const uncheckedNames=c=>[...[...c.unchecked].map(id=>(ingById(id)||{}).name||"an ingredient"),...c.unknown];
 function recipeCard(r){
-  const mgr=lvl()>=1;
+  const mgr=lvl()>=1, seeCost=costs();
   const lines=(r.lines||[]).map(l=>{
     if(l.k==="x") return [l.n,l.q+" "+(l.unit||""),(l.c||0)*(l.q||0)];
     if(l.k==="r"){const s=recById(l.id); return [l.n||(s?s.name:"Missing sub-recipe"),l.q+" "+(s?(s.yieldUnit||"portion"):""),s&&!l.u?recipeCalc(s).cost/(s.portions||1)*l.q:0];}
     const i=ingById(l.id); return [l.n||(i?i.name:"Missing ingredient"),l.q+(i&&i.base!=="each"?" "+i.base:""),i&&!l.u?ingCost(i)*l.q:0]; });
   const c=recipeCalc(r), info=(t,v)=>v?el("p",null,el("b",{text:t+": "}),v):null;
   openDlg(r.name,[el("p",{class:"muted",text:(r.section?r.section+" · ":"")+"One batch makes "+(r.portions||1)+" "+(r.type==="prep"?(r.yieldUnit||"portion"):"portions")+"."}),
-    el("div",{class:"sheet"},lines.length?lines.map(([n,q,cost])=>el("div",{class:"row"},el("div",{class:"grow",text:n}),el("span",{text:q}),mgr&&el("span",{class:"small muted right",text:money(cost)}))):el("div",{class:"empty",text:"No ingredients added yet."})),
+    el("div",{class:"sheet"},lines.length?lines.map(([n,q,cost])=>el("div",{class:"row"},el("div",{class:"grow",text:n}),el("span",{text:q}),seeCost&&el("span",{class:"small muted right",text:money(cost)}))):el("div",{class:"empty",text:"No ingredients added yet."})),
     el("p",null,el("b",{text:"Contains: "}),[...c.contains].map(aName).join(", ")||(algReady(c)?"none of the 14 allergens":"not known yet")),
     c.may.size?el("p",null,el("b",{text:"May contain: "}),[...c.may].map(aName).join(", ")):null,
     !algReady(c)&&el("p",{class:"banner",text:"Allergens not checked for "+uncheckedNames(c).join(", ")+". Read the labels before you serve anyone with an allergy."}),
-    mgr&&gapIn(c)?el("p",{class:"banner",text:"Some lines can’t be costed, so the real cost is higher than shown."}):null,
+    seeCost&&gapIn(c)?el("p",{class:"banner",text:"Some lines can’t be costed, so the real cost is higher than shown."}):null,
     info("Must know",r.allergenNote),r.method?el("p",{style:"white-space:pre-wrap",text:r.method}):el("p",{class:"muted",text:"No method written yet."}),
     info("Plating and service",r.plating),info("Storage",r.storage),info("Shelf life",r.shelf)],
    [el("button",{class:"btn",type:"button",text:"Print this card",onclick:()=>window.print()}),mgr&&el("button",{class:"btn ghost",type:"button",text:"Edit recipe",onclick:()=>recipeDlg(r)}),el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})]);
@@ -397,12 +407,12 @@ function personDlg(m){
   const d=m||{name:"",role:"Team"}, st=(m&&S.staff[m.id])||{};
   const name=el("input",{type:"text",maxlength:"60",value:d.name});
   const role=el("select",null,Object.keys(ROLES).map(r=>el("option",{value:r,text:r,selected:d.role===r})));
-  const pin=el("input",{type:"password",inputmode:"numeric",maxlength:"12",autocomplete:"new-password",placeholder:m&&m.pinHash?"Leave blank to keep the current PIN":"4 numbers, or 6 for managers"});
+  const pin=el("input",{type:"password",inputmode:"numeric",maxlength:"12",autocomplete:"new-password",placeholder:m&&m.pinHash?"Leave blank to keep the current PIN":"4 numbers, or 6 for chefs, managers and directors"});
   const rate=el("input",{type:"text",inputmode:"decimal",value:st.rate?String(st.rate):""});
   const fh=el("input",{type:"date",value:st.foodHygiene||""}), al=el("input",{type:"date",value:st.allergen||""});
   const notes=el("textarea",{maxlength:"600"}); notes.value=st.notes||"";
-  openDlg(m?"Edit "+m.name:"Add a person",[field("Name",name),field("Role",role),field("PIN",pin),
-    el("p",{class:"small muted",text:"Team see the kitchen, stock and rota. Managers also see recipes, orders and records. Directors see everything."}),
+  openDlg(m?"Edit "+m.name:"Add a person",[field("Name",name),field("Role",role),field("PIN",pin),el("p",{class:"small muted",text:"Without a PIN, anyone on a café device can open that person’s page and to-do list."}),
+    el("p",{class:"small muted",text:"Team see the kitchen, stock and rota. Chefs add recipes, labels, orders and records. Managers have all that plus the rota, time off and hours. Only directors see sales, costs, wages and profit, unless you allow more under Business, then Set-up."}),
     field("Hourly pay in £",rate),el("div",{class:"two"},field("Food hygiene certificate runs out",fh),field("Allergen training runs out",al)),field("Notes",notes)],
    [el("button",{class:"btn",type:"button",text:"Save person",onclick:async()=>{
       if(!name.value.trim()){toast("Type a name."); return;}
@@ -461,11 +471,25 @@ function importDlg(){
       closeDlg(); toast("Imported "+items.length+" items. "+matched+" matched a recipe.");
    }}),cancelBtn()]);
 }
+/* Past sales from two Lightspeed exports. The files are read here on the device: staff and customer names in them never leave it. */
+function pastSalesDlg(){
+  const rec=el("input",{type:"file",accept:".csv"}), lin=el("input",{type:"file",accept:".csv"}), out=el("div"), btn=el("button",{class:"btn",type:"button",text:"Save these days",disabled:true}); let days=null;
+  const read=async()=>{ days=null; btn.disabled=true; if(!rec.files[0]||!lin.files[0]) return; out.replaceChildren(el("p",{class:"muted",text:"Reading the files…"}));
+    try{ const r=LightspeedSales.read(await rec.files[0].text(),await lin.files[0].text(),today()); if(!r.days.length) throw {message:"There are no finished trading days in those files."};
+      days=r.days; const sum=k=>days.reduce((t,d)=>t+Math.round(d[k]*100),0)/100, again=days.filter(d=>S.sales[d.day]).length;
+      out.replaceChildren(el("p",{class:"banner",text:days.length+" days, "+shortDate(days[0].day)+" to "+shortDate(days[days.length-1].day)+". "+money(sum("gross"))+" with VAT, "+money(sum("net"))+" before VAT. Check this against Lightspeed before you save."}),
+        ...r.warnings.map(t=>el("p",{class:"banner",text:t})),again?el("p",{class:"banner",text:again+" of these days are already in the hub and will be replaced."}):"",
+        el("div",{class:"sheet"},days.map(d=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:shortDate(d.day)}),el("div",{class:"small muted",text:d.items.length+" items · "+d.bills+" bills · "+money(d.gross)+" with VAT"})),el("span",{class:"num",text:money(d.net)}))))); btn.disabled=false; }
+    catch(e){ out.replaceChildren(el("p",{class:"banner",text:e&&e.message||"Those files can’t be read."})); } };
+  [rec,lin].forEach(i=>i.addEventListener("change",read));
+  btn.addEventListener("click",async()=>{ if(!days) return; const L=days; days=null; let n=0; for(let i=0;i<L.length;i+=15){ if(!await save([{op:"salesImport",days:L.slice(i,i+15)}])){ if(n) toast(n+" days saved, then it stopped. Try the same files again."); btn.disabled=false; days=L; return; } n+=L.slice(i,i+15).length; } closeDlg(); toast(n+" days of sales saved"); });
+  openDlg("Bring in past sales",[el("p",{class:"muted",text:"Choose the two files from Lightspeed for the same dates. Stock isn’t changed."}),field("Receipts file",rec),field("Transactions file",lin),out],[btn,cancelBtn()]);
+}
 function salesDetailDlg(key){
   const s=S.sales[key]||{}, items=(s.items||[]).slice().sort((a,b)=>b.q-a.q);
   openDlg(longDate(key),[el("p",{text:"Sales before VAT: "+money(s.net)}),
     items.length?el("div",{class:"sheet"},items.map(it=>{const r=matchRec(it.n); return el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:it.n}),el("div",{class:"small muted",text:it.q+" sold"})),!r&&el("span",{class:"tag warn",text:"No recipe"}),el("span",{class:"num",text:money(it.t)}));}))
-      :el("p",{class:"muted",text:"Only the day’s total was entered. Import the Lightspeed file to see each item."})],
+      :el("p",{class:"muted",text:s.trimmed?"The "+s.trimmed+" items sold that day are safe in the Google Sheet. The hub only shows items for the last 5 weeks.":"Only the day’s total was entered. Import the Lightspeed file to see each item."})],
    [el("button",{class:"btn",type:"button",text:"Close",onclick:closeDlg}),el("button",{class:"btn quiet",type:"button",text:"Delete this day",onclick:()=>confirmDlg("Delete sales for "+shortDate(key)+"?","Any stock these sales took off goes back on.","Delete",()=>delDoc("sales",key))})]);
 }
 
@@ -576,7 +600,7 @@ function viewCount(){
   let value=0; S.ingredients.forEach(i=>{value+=((S.stock[i.id]||{}).qty||0)*ingCost(i);});
   out.push(el("h2",{text:"Stock count"}));
   if(!counted.length){ out.push(el("div",{class:"sheet"},el("div",{class:"empty",text:"No stock items yet. A manager adds ingredients under Menu and gives each one a “top up to” level."}))); return out; }
-  if(lvl()>=1) out.push(el("p",{class:"muted",text:"Stock on the shelves is worth about "+money(value)+" at cost."}));
+  if(costs()) out.push(el("p",{class:"muted",text:"Stock on the shelves is worth about "+money(value)+" at cost."}));
   bySupplier(counted).forEach(([sup,items])=>{
     out.push(el("h3",{text:sup,style:"margin:1.2rem 0 .4rem"}),el("div",{class:"sheet"},items.map(i=>{ const s=S.stock[i.id], q=s?s.qty:null, low=q!=null&&q<i.par;
       return el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:i.name}),el("div",{class:"small muted",text:s?"Counted "+new Date(s.at).toLocaleDateString("en-GB",{day:"numeric",month:"short"})+(s.by?" by "+s.by:""):"Never counted"})),
@@ -593,12 +617,12 @@ function orderLines(){
 function viewOrders(){
   const lines=orderLines(); const out=[el("h2",{text:"What to order"})];
   if(!lines.length){ out.push(el("div",{class:"sheet"},el("div",{class:"empty",text:"Nothing is below its top-up level. The list builds itself from the latest stock count."}))); return out; }
-  out.push(el("p",{class:"muted",text:"Built from the latest count. About "+money(lines.reduce((s,l)=>s+l.cost,0))+" before VAT in total."}));
+  out.push(el("p",{class:"muted",text:"Built from the latest count."+(costs()?" About "+money(lines.reduce((s,l)=>s+l.cost,0))+" before VAT in total.":"")}));
   const g={}; lines.forEach(l=>{(g[l.i.supplier||"No supplier set"]=g[l.i.supplier||"No supplier set"]||[]).push(l);});
   Object.keys(g).sort().forEach(sup=>{
     const text="Order for The Bird’s Nest\n"+g[sup].map(l=>l.packs+" x "+l.i.name+" ("+(bigQty(l.i,l.i.packQty).trim()||l.i.packQty+" each")+" pack)").join("\n");
     const ta=el("textarea",{readonly:true,rows:String(g[sup].length+1)}); ta.value=text;
-    out.push(el("h3",{text:sup+" · "+money(g[sup].reduce((s,l)=>s+l.cost,0)),style:"margin:1.2rem 0 .4rem"}),ta,
+    out.push(el("h3",{text:sup+(costs()?" · "+money(g[sup].reduce((s,l)=>s+l.cost,0)):""),style:"margin:1.2rem 0 .4rem"}),ta,
       el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Copy order",onclick:async()=>{ try{await navigator.clipboard.writeText(text); toast("Order copied");}catch(e){ta.focus(); ta.select(); toast("Select and copy the text above.");} }})));
   });
   return out;
@@ -607,8 +631,8 @@ function viewWaste(){
   const out=[el("h2",{text:"Waste"}),el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Log waste",onclick:wasteDlg})) ];
   let week=0; const rows=[];
   for(let i=0;i<7;i++){ const k=dayKey(daysAgo(i)); entriesOf(k).forEach(e=>{ if(e.kind==="waste"){week+=e.cost||0; rows.push([k,e]);} }); }
-  out.push(lvl()>=1?el("p",{class:"muted",text:"Last 7 days: "+money(week)+" wasted at cost."}):null);
-  out.push(el("div",{class:"sheet"},rows.length?rows.map(([k,e])=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:e.label+(e.qty?", "+e.qty:"")}),el("div",{class:"small muted",text:e.reason+" · "+shortDate(k)+" · "+(e.by||"someone")})),lvl()>=1&&el("span",{class:"num",text:money(e.cost)})))
+  out.push(costs()?el("p",{class:"muted",text:"Last 7 days: "+money(week)+" wasted at cost."}):null);
+  out.push(el("div",{class:"sheet"},rows.length?rows.map(([k,e])=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:e.label+(e.qty?", "+e.qty:"")}),el("div",{class:"small muted",text:e.reason+" · "+shortDate(k)+" · "+(e.by||"someone")})),costs()&&el("span",{class:"num",text:money(e.cost)})))
     :el("div",{class:"empty",text:"No waste logged this week. Log anything binned so the numbers show where money goes."})));
   return out;
 }
@@ -647,9 +671,9 @@ function recipeList(type,emptyText){
   const fill=()=>{ const L=all.filter(r=>(!S.cat||r.section===S.cat)&&matchQ(r.name));
     list.replaceChildren(...(L.length?L.map(r=>{ const c=recipeCalc(r), pc=c.cost/(r.portions||1);
       return el("button",{class:"row",type:"button",onclick:()=>recipeDlg(r)},el("span",{class:"grow"},el("span",{text:r.name}),
-        el("div",{class:"small muted",text:(r.section?r.section+" · ":"")+(type==="dish"?"costs "+money(costW(r))+" with wastage"+(r.price?" · sells at "+money(r.price):"")
+        el("div",{class:"small muted",text:(r.section?r.section+" · ":"")+(type==="dish"?(costs()?"costs "+money(costW(r))+" with wastage"+(r.price?" · sells at "+money(r.price):""):(r.lines||[]).length+" ingredient"+((r.lines||[]).length===1?"":"s")+(r.method?"":" · no method yet"))
           :"makes "+(r.portions||1)+" "+(r.yieldUnit||"portion")+" · used in "+(usedIn[r.id]||0)+" recipe"+(usedIn[r.id]===1?"":"s"))})),
-        gapIn(c)?el("span",{class:"tag warn",text:"Check costing"}):null,type==="dish"?gpTag(gpOf(r),r):el("span",{class:"num",text:(pc<0.1?"£"+pc.toFixed(4):money(pc))+" per "+(r.yieldUnit||"portion")})); })
+        type==="dish"&&menuState(r)!=="on"&&el("span",{class:"tag plain",text:menuState(r)==="dev"?"Being developed":"Off menu"}),!costs()?null:gapIn(c)?el("span",{class:"tag warn",text:"Check costing"}):null,!costs()?null:type==="dish"?gpTag(gpOf(r),r):el("span",{class:"num",text:(pc<0.1?"£"+pc.toFixed(4):money(pc))+" per "+(r.yieldUnit||"portion")})); })
       :[emptyRow(all.length?"Nothing matches.":emptyText)])); };
   fill(); return {all,list,fill};
 }
@@ -662,7 +686,7 @@ function viewSubs(){
   return [el("h2",{text:"Sub-recipes"}),el("div",{class:"bar"},searchBox("Search sub-recipes",v.fill),el("button",{class:"btn",type:"button",text:"Add a sub-recipe",onclick:()=>recipeDlg(null,"prep")})),pickChips(catOpts(v.all,r=>r.section)),el("p",{class:"small muted",text:v.all.length+" sub-recipes. Change one here and every dish that uses it updates."}),v.list];
 }
 function viewIngredients(){
-  const out=[el("h2",{text:"Ingredients and prices"})], um=usageMap(), list=el("div",{class:"sheet"}), foot=el("p",{class:"small muted"});
+  const out=[el("h2",{text:costs()?"Ingredients and prices":"Ingredients"})], um=usageMap(), list=el("div",{class:"sheet"}), foot=el("p",{class:"small muted"});
   if(!S.ingredients.length){ out.push(el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Add an ingredient",onclick:()=>ingDlg(null)})),el("div",{class:"sheet"},emptyRow("No ingredients yet. Add each thing you buy with its pack size, price and allergens from the label."))); return out; }
   const noAlg=i=>!labelChecked(i);
   const sups=[...new Set(S.ingredients.map(i=>i.supplier).filter(Boolean))].sort();
@@ -671,9 +695,9 @@ function viewIngredients(){
     const L=S.ingredients.filter(i=>(!S.sup||i.supplier===S.sup)&&(S.cat===""||(S.cat==="used"&&um.has(i.id))||(S.cat==="review"&&i.review)||(S.cat==="noalg"&&um.has(i.id)&&noAlg(i)))&&matchQ(i.name+" "+(i.desc||"")+" "+(i.sku||"")));
     list.replaceChildren(...(L.length?L.slice(0,80).map(i=>{ const b=BASE[i.base]||BASE.each, n=(um.get(i.id)||[]).length;
       return el("button",{class:"row",type:"button",onclick:()=>ingDlg(i,S.cat==="noalg"?L.slice(L.indexOf(i)+1).map(x=>x.id):null)},el("span",{class:"grow"},el("span",{text:i.name}),
-        el("div",{class:"small muted",text:[i.supplier,i.pack,money(i.packCost)+" a pack",n?"in "+n+" dish"+(n>1?"es":""):"",(i.contains||[]).length?"contains "+i.contains.map(aName).join(", "):""].filter(Boolean).join(" · ")})),
+        el("div",{class:"small muted",text:[i.supplier,i.pack,costs()&&money(i.packCost)+" a pack",n?"in "+n+" dish"+(n>1?"es":""):"",(i.contains||[]).length?"contains "+i.contains.map(aName).join(", "):""].filter(Boolean).join(" · ")})),
         um.has(i.id)&&noAlg(i)&&el("span",{class:"tag plain",text:"Label not checked"}),i.review&&el("span",{class:"tag warn",text:"Review"}),i.use===false&&el("span",{class:"tag plain",text:"Not used"}),
-        i.packQty>0&&i.packCost>0?el("span",{class:"num",text:money(ingCost(i)*b.f)+(b.big==="each"?" each":" per "+b.big)}):el("span",{class:"tag warn",text:"No price"})); })
+        !costs()?null:i.packQty>0&&i.packCost>0?el("span",{class:"num",text:money(ingCost(i)*b.f)+(b.big==="each"?" each":" per "+b.big)}):el("span",{class:"tag warn",text:"No price"})); })
       :[emptyRow("Nothing matches.")]));
     foot.textContent=L.length>80?"Showing the first 80 of "+L.length+". Search to narrow it down.":L.length+" of "+S.ingredients.length+" ingredients.";
   };
@@ -701,6 +725,7 @@ function viewToCheck(){
   if(used.length&&noAlg.length) out.push(el("p",{class:"banner"},noAlg.length+" of the "+used.length+" ingredients used in your dishes haven’t been checked against the label. "+blank.length+" of them have no allergens recorded at all. Dishes that use them show as not checked. ",
     el("button",{class:"btn ghost",type:"button",text:"Show them",onclick:()=>go("menu","ingredients","noalg")})));
   if(flagged) out.push(el("p",{class:"banner"},flagged+" ingredients are marked as needing a review of their price or pack size. ",el("button",{class:"btn ghost",type:"button",text:"Show them",onclick:()=>go("menu","ingredients","review")})));
+  if(!costs()){ if(out.length===1) out.push(el("div",{class:"sheet"},emptyRow("Nothing to check right now."))); return out; }
   const bad=S.recipes.map(r=>({r,c:recipeCalc(r)})).filter(x=>gapIn(x.c)||!(x.r.lines||[]).length);
   out.push(el("h3",{text:"Recipes with costing gaps",style:"margin:1.2rem 0 .4rem"}),el("div",{class:"sheet"},bad.length?bad.map(x=>el("button",{class:"row",type:"button",onclick:()=>recipeDlg(x.r)},el("span",{class:"grow"},el("span",{text:x.r.name}),
     el("div",{class:"small muted",text:[!(x.r.lines||[]).length&&"no ingredients yet",x.c.missing&&x.c.missing+" line"+(x.c.missing>1?"s":"")+" not costed (wrong unit, missing item or no price)",x.c.typed&&x.c.typed+" typed cost"+(x.c.typed>1?"s":"")+" that won’t follow price changes",x.c.subGap&&"a sub-recipe inside it has a gap"].filter(Boolean).join(" · ")})),
@@ -738,8 +763,8 @@ async function sunArrived(key,o){
 function sunOrderDlg(key,o){
   const text="Order for The Bird’s Nest, "+longDate(o.date)+"\n"+(o.lines||[]).map(l=>l.q+" x "+l.name+(l.pack?" ("+l.pack+")":"")).join("\n");
   openDlg(o.supplier+", "+shortDate(o.date),[el("p",{class:"muted",text:"Sent by "+(o.by||"someone")+". "+(o.received?"Arrived and added to stock"+(o.receivedBy?" by "+o.receivedBy:"")+".":"Not arrived yet.")}),
-    el("div",{class:"sheet"},(o.lines||[]).map(l=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:String(l.name)}),el("div",{class:"small muted",text:String(l.pack||"")})),el("span",{text:l.q+" ×"}),el("span",{class:"num",text:money(l.cost)})))),
-    el("p",null,el("b",{text:"Total before VAT: "}),money(o.total))],
+    el("div",{class:"sheet"},(o.lines||[]).map(l=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:String(l.name)}),el("div",{class:"small muted",text:String(l.pack||"")})),el("span",{text:l.q+" ×"}),costs()&&el("span",{class:"num",text:money(l.cost)})))),
+    costs()&&el("p",null,el("b",{text:"Total before VAT: "}),money(o.total))],
    [el("button",{class:"btn",type:"button",text:"Copy order",onclick:()=>copyText(text)}),!o.received&&el("button",{class:"btn ghost",type:"button",text:"Mark as arrived",onclick:()=>{closeDlg(); sunArrived(key,o);}}),
     !o.received&&el("button",{class:"btn quiet",type:"button",text:"Delete",onclick:()=>confirmDlg("Delete this order record?","Stock stays as it is.","Delete",()=>delDoc("orders",key))}),el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})]);
 }
@@ -751,7 +776,7 @@ function sunPickDlg(){
   const fill=()=>{ const t=q.value.trim().toLowerCase(); const L=S.ingredients.filter(i=>i.supplier===sel.value&&i.use!==false&&(!t||i.name.toLowerCase().includes(t))).slice(0,80);
     box.replaceChildren(...(L.length?L.map(i=>{ const cb=el("input",{type:"checkbox",checked:!!i.weekly,style:"width:1.5rem;height:1.5rem;flex:none"});
       cb.addEventListener("change",async()=>{ const on=cb.checked; if(await saveDoc("ingredients",i.id,{weekly:on,orderGroup:grp.value.trim()||groupFor(i.supplier)||i.category||"Other"},{exists:true})) i.weekly=on; else cb.checked=!on; });
-      return el("label",{class:"row"},cb,el("span",{class:"grow"},el("span",{text:i.name}),el("div",{class:"small muted",text:[i.pack,money(i.packCost)+" a pack"].filter(Boolean).join(" · ")}))); }):[emptyRow("Nothing matches.")])); };
+      return el("label",{class:"row"},cb,el("span",{class:"grow"},el("span",{text:i.name}),el("div",{class:"small muted",text:[i.pack,costs()&&money(i.packCost)+" a pack"].filter(Boolean).join(" · ")}))); }):[emptyRow("Nothing matches.")])); };
   sel.addEventListener("change",()=>{grp.value=groupFor(sel.value); fill();}); q.addEventListener("input",fill); fill();
   openDlg("What’s on the Sunday order",[el("p",{class:"small muted",text:"Tick everything you order weekly from this supplier. Untick anything you no longer buy."}),field("Supplier",sel),field("Show these under (for example Coffee, Cakes or Bread)",grp),field("Search",q),box],
     [el("button",{class:"btn",type:"button",text:"Done",onclick:()=>{closeDlg(); render();}})]);
@@ -771,7 +796,7 @@ function viewSunday(){
     Object.keys(bySup).sort((a,b)=>(bySup[a][0].orderGroup||"").localeCompare(bySup[b][0].orderGroup||"")||a.localeCompare(b)).forEach(sup=>{
       const L=bySup[sup], totalEl=el("span",{class:"num"}), sent=S.orders[today()+"-"+slug(sup)];
       const lines=()=>L.map(i=>({i,q:sunQty(i,d)})).filter(x=>x.q>0);
-      const total=()=>{ const ls=lines(); totalEl.textContent=ls.length+" line"+(ls.length===1?"":"s")+", "+money(ls.reduce((s,x)=>s+x.q*(x.i.packCost||0),0)); };
+      const total=()=>{ const ls=lines(); totalEl.textContent=ls.length+" line"+(ls.length===1?"":"s")+(costs()?", "+money(ls.reduce((s,x)=>s+x.q*(x.i.packCost||0),0)):""); };
       const rows=L.map(i=>{ const avg=weekAvg(i), a1=avg!=null?String(Math.round(avg*10)/10):null;
         const usual=el("input",{type:"text",inputmode:"decimal",value:i.usual?String(i.usual):"",placeholder:a1||"0","aria-label":"Usual weekly amount of "+i.name});
         const have=el("input",{type:"text",inputmode:"decimal",value:d.have[i.id]!=null?String(d.have[i.id]):"",placeholder:"0","aria-label":"How many "+i.name+" we have"});
@@ -780,7 +805,7 @@ function viewSunday(){
           await saveDoc("ingredients",i.id,{usual:v},{exists:true}); });
         have.addEventListener("input",()=>{ if(have.value==="") delete d.have[i.id]; else d.have[i.id]=have.value; sunSave(); order.placeholder=String(sunSuggest(i,d)); total(); });
         order.addEventListener("input",()=>{ if(order.value==="") delete d.order[i.id]; else d.order[i.id]=order.value; sunSave(); total(); });
-        return el("div",{class:"row sun"},el("div",{class:"grow"},el("div",{text:i.name}),el("div",{class:"small muted",text:[i.pack,money(i.packCost)+" a pack",a1&&"we buy about "+a1+" a week"].filter(Boolean).join(" · ")})),
+        return el("div",{class:"row sun"},el("div",{class:"grow"},el("div",{text:i.name}),el("div",{class:"small muted",text:[i.pack,costs()&&money(i.packCost)+" a pack",a1&&"we buy about "+a1+" a week"].filter(Boolean).join(" · ")})),
           mini("Usual",usual),mini("Have",have),mini("Order",order)); });
       out.push(el("h3",{style:"margin:1.4rem 0 .4rem"},(L[0].orderGroup?L[0].orderGroup+", ":"")+sup+" ",sent&&el("span",{class:"tag ok",text:sent&&sent.received?"Arrived":"Sent today"})),supInfo(sup)&&el("p",{class:"small muted",text:supInfo(sup)}),el("div",{class:"sheet"},rows),
         el("div",{class:"bar"},totalEl,el("button",{class:"btn ghost",type:"button",text:"Copy order",onclick:()=>{ const ls=lines(); ls.length?copyText(sunText(ls)):toast("Nothing to order from "+sup+"."); }}),
@@ -792,7 +817,7 @@ function viewSunday(){
   out.push(el("h2",{text:"Orders sent"}),el("div",{class:"sheet"},keys.length?keys.slice(0,30).map(k=>{ const o=S.orders[k];
     return el("div",{class:"row",style:"flex-wrap:wrap"},el("button",{class:"grow",type:"button",style:"background:none;border:0;text-align:left;padding:0;min-height:2.6rem",onclick:()=>sunOrderDlg(k,o)},
       el("div",{text:String(o.supplier)}),el("div",{class:"small muted",text:shortDate(o.date)+" · "+(o.lines||[]).length+" line"+((o.lines||[]).length===1?"":"s")+" · sent by "+(o.by||"someone")})),
-      el("span",{class:"tag "+(o.received?"ok":"warn"),text:o.received?"Arrived":"Waiting"}),el("span",{class:"num",text:money(o.total)}),
+      el("span",{class:"tag "+(o.received?"ok":"warn"),text:o.received?"Arrived":"Waiting"}),costs()&&el("span",{class:"num",text:money(o.total)}),
       !o.received&&el("button",{class:"btn",type:"button",text:"Arrived",onclick:()=>sunArrived(k,o)})); })
     :emptyRow("No orders sent yet. When you mark an order as sent it shows here until the delivery arrives.")));
   return out;
@@ -883,7 +908,7 @@ function leaveDlg(){
 }
 async function leaveSet(id,status){ if(!needWho(()=>leaveSet(id,status))) return; await save([{op:"leaveSet",id:id,status:status}]); }
 function viewLeave(){
-  const mgr=lvl()>=1, w=who(), cut=dayKey(daysAgo(14));
+  const mgr=boss(), w=who(), cut=dayKey(daysAgo(14));
   const L=Object.keys(S.leave).map(id=>Object.assign({id:id},S.leave[id])).filter(l=>l.to>=cut).sort((a,b)=>a.from.localeCompare(b.from));
   const words={asked:["warn","Waiting"],ok:["ok","Approved"],no:["fail","Declined"]};
   return [el("h2",{text:"Time off"}),el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Ask for time off",onclick:leaveDlg})),
@@ -897,17 +922,17 @@ function viewLeave(){
 function viewTimes(){
   const mon=mondayOf(daysAgo(-7*S.week)), keys=DAYS.map((d,i)=>dayKey(new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+i))), end=keyDate(keys[6]);
   if(keys[0]<dayKey(daysAgo(34))&&!Hub.covers(keys[0])) Hub.history(keys[0]).then(ok=>ok&&render());
-  const hrs=keys.map(k=>hoursFor(k)); let tot=0,pay=0; const lines=[];
+  const hrs=keys.map(k=>hoursFor(k)), pays=lvl()>=2; let tot=0,pay=0; const lines=[];
   const gone={}; let flags=0; keys.forEach(k=>entriesOf(k).forEach(e=>{ if(e.kind==="clock"&&!S.team.some(m=>m.id===e.byId)) gone[e.byId]={id:e.byId,name:e.by+" (left)"}; }));
   const flagOf=(id,k)=>{ const c=entriesOf(k).filter(e=>e.kind==="clock"&&e.byId===id); if(!c.length) return ""; if(c[c.length-1].dir==="in"&&k!==today()) return "no clock out"; return c.some(e=>e.received)?"sent late":""; };
   const body=S.team.concat(Object.values(gone)).map(m=>{ let h=0; const cells=hrs.map((x,ix)=>{const v=x[m.id]||0, fl=flagOf(m.id,keys[ix]); if(fl) flags++; h+=v; return el("td",null,v?String(r2(v)):"–",fl&&el("div",null,el("span",{class:"tag warn",text:fl})));}); const rate=(S.staff[m.id]||{}).rate||0; tot+=h; pay+=h*rate;
-    lines.push(m.name+": "+r2(h)+" hours"+(rate?" at "+money(rate)+" = "+money(h*rate):"")+(keys.some(k=>flagOf(m.id,k))?" (check: some clock times are missing or late)":"")); return el("tr",null,el("td",{text:m.name}),cells,el("td",null,el("b",{text:r2(h)+" h"})),el("td",{text:rate?money(h*rate):"–"})); });
+    lines.push(m.name+": "+r2(h)+" hours"+(rate?" at "+money(rate)+" = "+money(h*rate):"")+(keys.some(k=>flagOf(m.id,k))?" (check: some clock times are missing or late)":"")); return el("tr",null,el("td",{text:m.name}),cells,el("td",null,el("b",{text:r2(h)+" h"})),pays&&el("td",{text:rate?money(h*rate):"–"})); });
   const title=mon.toLocaleDateString("en-GB",{day:"numeric",month:"short"})+" to "+end.toLocaleDateString("en-GB",{day:"numeric",month:"short"});
-  const text="Timesheet, "+title+"\n"+lines.join("\n")+"\nTotal: "+r2(tot)+" hours, "+money(pay);
+  const text="Timesheet, "+title+"\n"+lines.join("\n")+"\nTotal: "+r2(tot)+" hours"+(pays?", "+money(pay):"");
   return [el("h2",{text:"Timesheets"}),el("div",{class:"bar"},el("button",{class:"btn quiet",type:"button",text:"Earlier week",onclick:()=>{S.week--; render();}}),el("strong",{text:title}),el("button",{class:"btn quiet",type:"button",text:"Later week",onclick:()=>{S.week++; render();}})),
     el("p",{class:"muted",text:"Hours come from clocking in and out on the Today screen. “No clock out” means those hours are missing. “Sent late” means the tablet sent it over 5 minutes after the time shown."}),flags?el("p",{class:"banner",text:flags+" day"+(flags>1?"s need":" needs")+" a look before you pay anyone."}):null,
-    S.team.length?el("div",{class:"scroll"},el("table",{class:"rota"},el("thead",null,el("tr",null,el("th",{text:"Name"}),DAYS.map(d=>el("th",{text:d})),el("th",{text:"Hours"}),el("th",{text:"Pay"}))),el("tbody",null,body))):el("div",{class:"sheet"},emptyRow("Add the team first, under People.")),
-    el("p",{class:"muted",text:r2(tot)+" hours, "+money(pay)+" before tax and holiday pay."}),el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Copy for payroll",onclick:()=>copyText(text)}))];
+    S.team.length?el("div",{class:"scroll"},el("table",{class:"rota"},el("thead",null,el("tr",null,el("th",{text:"Name"}),DAYS.map(d=>el("th",{text:d})),el("th",{text:"Hours"}),pays&&el("th",{text:"Pay"}))),el("tbody",null,body))):el("div",{class:"sheet"},emptyRow("Add the team first, under People.")),
+    el("p",{class:"muted",text:r2(tot)+" hours"+(pays?", "+money(pay)+" before tax and holiday pay.":".")}),el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:pays?"Copy for payroll":"Copy the hours",onclick:()=>copyText(text)}))];
 }
 /* cash-up */
 function cashDlg(c){
@@ -920,7 +945,7 @@ function cashDlg(c){
   openDlg("Cash up",[field("Day",day),el("div",{class:"two"},field("Till says: cash sales, £",tc),field("Till says: card sales, £",td)),el("div",{class:"two"},field("Cash counted in the drawer, £",cnt),field("Float left in, £",fl)),res,field("Notes",notes)],
    [el("button",{class:"btn",type:"button",text:"Save cash-up",onclick:async()=>{ const diff=calc(); if(!day.value||diff===null){toast("Fill in the day and the cash counted."); return;}
       if(await saveDoc("cashups",day.value,{day:day.value,tillCash:num(tc.value)||0,tillCard:num(td.value)||0,counted:num(cnt.value),float:num(fl.value)||0,diff:diff,notes:notes.value.trim(),by:who().name,at:Date.now()})){closeDlg(); toast("Cash-up saved");} }}),
-    c&&el("button",{class:"btn quiet",type:"button",text:"Delete",onclick:()=>confirmDlg("Delete this cash-up?","","Delete",()=>delDoc("cashups",c.day))}),cancelBtn()]);
+    c&&lvl()>=2&&el("button",{class:"btn quiet",type:"button",text:"Delete",onclick:()=>confirmDlg("Delete this cash-up?","","Delete",()=>delDoc("cashups",c.day))}),cancelBtn()]);
 }
 function viewCash(){
   const keys=Object.keys(S.cashups).sort().reverse();
@@ -947,7 +972,7 @@ function viewSuppliers(){
 
 /* ---------- views: team ---------- */
 function viewRota(){
-  const mon=mondayOf(daysAgo(-7*S.week)), wk=dayKey(mon), sh=(S.rota[wk]||{}).shifts||{}, mgr=lvl()>=1, dir=lvl()>=2;
+  const mon=mondayOf(daysAgo(-7*S.week)), wk=dayKey(mon), sh=(S.rota[wk]||{}).shifts||{}, mgr=boss(), dir=lvl()>=2;
   const end=new Date(mon); end.setDate(end.getDate()+6);
   const out=[el("h2",{text:"Rota"}),el("div",{class:"bar"},el("button",{class:"btn quiet",type:"button",text:"Earlier week",onclick:()=>{S.week--; render();}}),
     el("strong",{text:mon.toLocaleDateString("en-GB",{day:"numeric",month:"short"})+" to "+end.toLocaleDateString("en-GB",{day:"numeric",month:"short"})}),
@@ -979,12 +1004,12 @@ function viewPeople(){
 
 /* ---------- views: business ---------- */
 function periodStats(from,to){
-  const o={net:0,cogs:0,itemNet:0,noRec:0,gaps:0,waste:0,checks:0,problems:0,hours:0,labour:0,days:0};
+  const o={net:0,cogs:0,itemNet:0,noRec:0,gaps:0,wages:0,waste:0,checks:0,problems:0,hours:0,labour:0,days:0};
   for(let i=from;i>=to;i--){ const k=dayKey(daysAgo(i)), s=S.sales[k];
     if(s){ o.net+=s.net||0; (s.items||[]).forEach(it=>{const r=matchRec(it.n); if(!r) o.noRec+=it.q||0; else if(gapIn(recipeCalc(r))) o.gaps+=it.q||0; if(r){o.cogs+=costW(r)*(it.q||0); o.itemNet+=exVat(r)*(it.q||0);} }); }
     const ents=entriesOf(k); if(ents.some(isDaily)) o.days++;
     ents.forEach(e=>{ if(e.kind==="waste") o.waste+=e.cost||0; if(isDaily(e)) o.checks++; if(e.status==="fail") o.problems++; });
-    const h=hoursFor(k); for(const id in h){o.hours+=h[id]; o.labour+=h[id]*((S.staff[id]||{}).rate||0);} }
+    const h=hoursFor(k); for(const id in h){ const p=h[id]*((S.staff[id]||{}).rate||0); o.hours+=h[id]; o.labour+=p; if(s) o.wages+=p; } }
   return o;
 }
 function salesChart(){
@@ -1004,41 +1029,134 @@ function menuEngineering(){
   rows.forEach(x=>{const pop=x.q>=aq, mar=x.m>=am; x.cls=pop&&mar?["ok","Star","Keep it and show it off"]:pop?["warn","Workhorse","Popular but thin. Nudge the price or trim the cost"]:mar?["warn","Sleeper","Good margin. Sell it harder"]:["fail","Dog","Sells little and earns little. Rework or drop"];});
   return rows.sort((a,b)=>b.q*b.m-a.q*a.m);
 }
+/* What needs doing, for whoever is signed in. Each line: how urgent, the words, and the page that sorts it. */
 function alerts(){
-  const a=[];
-  S.team.forEach(m=>{const st=S.staff[m.id]||{}; [["foodHygiene","food hygiene certificate"],["allergen","allergen training"]].forEach(([f,t])=>{const c=certState(st[f]); if(c==="fail") a.push(["fail",m.name+"’s "+t+" has run out."]); else if(c==="warn") a.push(["warn",m.name+"’s "+t+" runs out on "+keyDate(st[f]).toLocaleDateString("en-GB")+"."]);});
-    if(m.role!=="Team"&&!m.pinHash) a.push(["warn",m.name+" is a "+m.role+" with no PIN, so they can’t sign in yet."]); });
-    const low=orderLines().length; if(low) a.push(["warn",low+" stock item"+(low>1?"s are":" is")+" below the top-up level."]);
-  const un=allergenItems().filter(d=>!d.checked).length; if(un) a.push(["fail",un+" menu item"+(un>1?"s have":" has")+" allergens not checked against the labels."]);
-  const thin=S.recipes.filter(r=>{const g=gpOf(r); return r.type==="dish"&&g!=null&&g<tgtOf(r)-0.05;}).length; if(thin) a.push(["warn",thin+" menu item"+(thin>1?"s are":" is")+" well under the profit target."]);
-  const y=dayKey(daysAgo(1)), ye=entriesOf(y), tot=dailyList().length; if(ye.length&&ye.filter(isDaily).length<tot) a.push(["warn","Yesterday’s checks weren’t all ticked."]);
-  const oa=openActions().length; if(oa) a.push(["fail",oa+" log book entr"+(oa>1?"ies are":"y is")+" still open."]);
-  const lw=Object.keys(S.leave).filter(k=>S.leave[k].status==="asked").length; if(lw) a.push(["warn",lw+" time off request"+(lw>1?"s are":" is")+" waiting for an answer."]);
-  return a;
+  const a=[], n=(x,one,many)=>x+" "+(x===1?one:many), add=(cls,t,grp,tab,cat)=>a.push([cls,t,grp&&(()=>go(grp,tab,cat))]);
+  const ents=entriesOf(today()), cold=S.units.filter(u=>u.type!=="hot"&&!ents.some(e=>e.unit===u.id)).length;
+  if(cold) add("warn",n(cold,"fridge or freezer has","fridges and freezers have")+" no temperature logged today.","kitchen","temps");
+  const oa=openActions().length; if(oa) add("fail",n(oa,"log book entry is","log book entries are")+" still open.","kitchen","log");
+  const y=dayKey(daysAgo(1)), ye=entriesOf(y), tot=dailyList().length; if(ye.length&&ye.filter(isDaily).length<tot) add("warn","Yesterday’s checks weren’t all ticked.","biz","records");
+  const un=allergenItems().filter(d=>!d.checked).length; if(un) add("fail",n(un,"dish on the menu has","dishes on the menu have")+" allergens not checked against the labels.","menu","ingredients","noalg");
+  if(boss()){
+    const lw=Object.keys(S.leave).filter(k=>S.leave[k].status==="asked").length; if(lw) add("warn",n(lw,"time off request is","time off requests are")+" waiting for an answer.","team","leave");
+    const nx=dayKey(mondayOf(daysAgo(-7))), sh=(S.rota[nx]||{}).shifts||{}; if(S.team.length>1&&!Object.values(sh).some(d=>Object.values(d||{}).some(Boolean))) add("warn","Next week’s rota hasn’t been started.","team","rota");
+    S.team.forEach(m=>{const st=S.staff[m.id]||{}; [["foodHygiene","food hygiene certificate"],["allergen","allergen training"]].forEach(([f,t])=>{const c=certState(st[f]), pg=lvl()>=2?["team","people"]:[]; if(c==="fail") add("fail",m.name+"’s "+t+" has run out.",...pg); else if(c==="warn") add("warn",m.name+"’s "+t+" runs out on "+keyDate(st[f]).toLocaleDateString("en-GB")+".",...pg);});
+      if(lvl()>=2&&m.role!=="Team"&&!m.pinHash) add("warn",m.name+" is a "+m.role+" with no PIN, so they can’t sign in yet.","team","people"); });
+  }
+  const ow=Object.keys(S.orders).filter(k=>!S.orders[k].received).length; if(ow) add("warn",n(ow,"order hasn’t","orders haven’t")+" been checked in yet.","stock","sunday");
+  const low=orderLines().length; if(low) add("warn",n(low,"stock item is","stock items are")+" below the top-up level.","stock","orders");
+  const thin=costs()?S.recipes.filter(r=>{const g=gpOf(r); return r.type==="dish"&&r.live!==false&&g!=null&&g<tgtOf(r)-0.05;}).length:0; if(thin) add("warn",n(thin,"menu item is","menu items are")+" well under the profit target.","menu","menugp");
+  return a.sort((p,q)=>(p[0]==="fail"?0:1)-(q[0]==="fail"?0:1));
+}
+const alertRows=al=>el("div",{class:"sheet"},al.length?al.map(([c,t,fn])=>el(fn?"button":"div",{class:"row",type:fn?"button":null,onclick:fn||null},el("span",{class:"tag "+c,text:c==="fail"?"Now":"Soon"}),el("span",{class:"grow",text:t}),fn&&el("span",{class:"muted","aria-hidden":"true",text:"›"}))):el("div",{class:"empty",text:"Nothing needs you right now."}));
+
+/* ---------- to-do lists ---------- */
+const mineToo=t=>t.who===S.me.id||t.who==="all"||t.who==="role:"+S.me.role;
+const todoFor=t=>t.who==="all"?"Everyone":t.who==="role:Chef"?"All chefs":t.who==="role:Manager"?"All managers":t.who==="role:Director"?"Both directors":t.who==="role:Team"?"All team members":t.who===S.me.id?"You":((S.team.find(m=>m.id===t.who)||{}).name||"Someone who has left");
+function todos(){ return Object.keys(S.todos).map(id=>Object.assign({id:id},S.todos[id])).sort((a,b)=>!!a.done-!!b.done||(a.done?b.doneAt-a.doneAt:(a.due||"9").localeCompare(b.due||"9")||a.at-b.at)); }
+async function todoTick(t){ const cur=S.todos[t.id]; if(!cur) return; const was=!!cur.done; cur.done=!was; cur.doneBy=was?"":S.me.name; cur.doneAt=was?null:Date.now(); render(true);
+  if(!await save([{op:"todoDone",id:t.id,done:!was}])&&S.todos[t.id]){ S.todos[t.id].done=was; render(true); } }
+function todoRow(t){ const late=!t.done&&t.due&&t.due<today();
+  return el("div",{class:"row"+(t.done?" done":"")},el("button",{class:"tick",type:"button","aria-pressed":String(!!t.done),"aria-label":(t.done?"Not done yet: ":"Done: ")+t.text,text:t.done?"✓":"",style:"background:none;cursor:pointer",onclick:()=>todoTick(t)}),
+    el("div",{class:"grow"},el("div",{class:"label",text:t.text}),el("div",{class:"small muted",text:t.done?"Done by "+(t.doneBy||"someone"):["For "+todoFor(t).replace(/^(You|Everyone|All|Both)/,x=>x.toLowerCase()),t.byId!==S.me.id&&"from "+t.by,t.due&&"by "+shortDate(t.due)].filter(Boolean).join(" · ")})),
+    late&&el("span",{class:"tag fail",text:"Late"}),t.due===today()&&!t.done&&el("span",{class:"tag warn",text:"Today"}),
+    (t.byId===S.me.id||lvl()>=2)&&el("button",{class:"btn quiet",type:"button",text:"Remove","aria-label":"Remove "+t.text,onclick:()=>confirmDlg("Remove this job?",t.text,"Remove",()=>delDoc("todos",t.id))})); }
+function todoDlg(){
+  const t=el("input",{type:"text",maxlength:"200"}), due=el("input",{type:"date"});
+  const opts=[[S.me.id,"Me"],["all","Everyone"],["role:Director","Directors"],["role:Manager","Managers"],["role:Chef","Chefs"],["role:Team","Team members"],...S.team.filter(m=>m.id!==S.me.id).map(m=>[m.id,m.name])];
+  const w=el("select",null,opts.map(([v,x])=>el("option",{value:v,text:x})));
+  openDlg("Add a job",[field("What needs doing?",t),lvl()>=1&&field("Who’s it for?",w),field("Do it by (optional)",due)],
+   [el("button",{class:"btn",type:"button",text:"Add it",onclick:async()=>{ if(!t.value.trim()){toast("Type what needs doing."); return;} if(await save([{op:"todo",data:{text:t.value.trim(),who:lvl()>=1?w.value:S.me.id,due:due.value}}])){closeDlg(); toast("Added");} }}),cancelBtn()]); t.focus();
+}
+function viewTodos(){
+  const all=todos(), other=all.filter(t=>!mineToo(t)), L=S.cat==="other"?other:all.filter(mineToo);
+  return [el("h2",{text:"To-do list"}),el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Add a job",onclick:todoDlg})),lvl()>=1&&pickChips([["","Mine"],["other",lvl()>=2?"Everyone else’s":"Ones I gave out"]]),
+    el("div",{class:"sheet"},L.length?L.map(todoRow):emptyRow(S.cat==="other"?"Nothing on anyone else’s list.":"Nothing to do. Add a job and it shows here until it’s ticked.")),el("p",{class:"small muted",text:"Finished jobs disappear after two weeks."})];
+}
+
+/* ---------- home pages ---------- */
+const tile=(label,value,note,go2,cls)=>el("button",{class:"tile"+(cls?" "+cls:""),type:"button",onclick:go2},el("span",{class:"small muted",text:label}),el("span",{class:"tv"+(/\d/.test(value)?"":" none"),text:value}),note&&el("span",{class:"small muted",text:note}));
+function homeTodos(){ const L=todos().filter(t=>mineToo(t)&&!t.done), other=todos().filter(t=>!mineToo(t)&&!t.done).length;
+  return [el("div",{class:"head"},el("h2",{text:"To do"}),el("button",{class:"btn ghost",type:"button",text:"Add a job",onclick:todoDlg})),
+    el("div",{class:"sheet"},L.length?L.slice(0,6).map(todoRow):emptyRow("Your list is clear.")),
+    (L.length>6||other>0)&&el("div",{class:"bar"},el("button",{class:"btn quiet",type:"button",text:L.length>6?"See all "+L.length+" jobs":other+" more on other people’s lists",onclick:()=>go("home","todos",L.length>6?"":"other")}))]; }
+function homeChecks(){ const L=dailyList(), en=entriesOf(today()), n=L.filter(c=>en.some(e=>e.key==="c_"+c.id)).length;
+  return el("button",{class:"hero",type:"button",onclick:()=>go("kitchen","today")},egg(L.length?n/L.length:0),el("span",null,el("span",{class:"big",text:n===L.length&&n?"All checks done":n+" of "+L.length+" checks done"}),el("span",{class:"muted",text:n===L.length&&n?"Good vibes only.":"Tap to carry on with today’s checks."}))); }
+function homeOn(){ const r=rotaFor(new Date()), inNow=S.team.filter(m=>clockedIn(m.id));
+  return el("div",{class:"sheet"},r.length?r.map(x=>el("div",{class:"row"},el("div",{class:"grow",text:x.m.name}),clockedIn(x.m.id)&&el("span",{class:"tag ok",text:"In now"}),el("span",{class:"num",text:x.s.s+" to "+x.s.e}))):emptyRow("Nobody is on the rota today."),
+    inNow.filter(m=>!r.some(x=>x.m.id===m.id)).map(m=>el("div",{class:"row"},el("div",{class:"grow",text:m.name}),el("span",{class:"tag ok",text:"In now, not on the rota"})))); }
+const btnTo=(t,fn,main)=>el("button",{class:"btn"+(main?"":" ghost"),type:"button",text:t,onclick:fn});
+const clockBtn=()=>btnTo(clockedIn(S.me.id)?"Clock out":"Clock in",clockToggle,true);
+function homeDirector(){
+  const a=periodStats(6,0), b=periodStats(13,7), keys=[0,1,2,3,4,5,6].map(i=>dayKey(daysAgo(i))), had=keys.filter(k=>S.sales[k]).length, y=S.sales[dayKey(daysAgo(1))], sell=()=>go("biz","sales");
+  const fc=a.itemNet>0?a.cogs/a.itemNet:null, lab=a.net>0&&a.wages>0?a.wages/a.net:null /* only days with sales, so a missing day never makes wages look high */, lt=(S.settings.labourTarget||30)/100, ft=1-targetGP();
+  const priced=S.recipes.filter(r=>r.type==="dish"&&r.live!==false&&gpOf(r)!=null), hit=priced.filter(r=>gpOf(r)>=tgtOf(r)).length, gaps=priced.filter(r=>gapIn(recipeCalc(r))).length, wl=keys.reduce((n,k)=>n+entriesOf(k).filter(e=>e.kind==="waste").length,0);
+  const out=[el("h2",{text:"How the business is doing"}),
+    !had&&el("p",{class:"banner"},"There are no sales figures for the last 7 days, so sales, food cost and wages can’t be worked out yet. ",btnTo("Add sales",sell)),
+    el("div",{class:"tiles"},
+      tile("Sales yesterday",y?money(y.net):"Not added yet",y&&y.covers?y.covers+" customers":"before VAT",sell),
+      tile("Sales, last 7 days",had?money(a.net):"Not added yet",had?had+" of 7 days added"+(b.net>0&&had===7?" · "+money(b.net)+" the week before":""):"before VAT",sell),
+      tile("Food cost",fc==null?"Not known yet":pct(fc),fc==null?"needs item sales from Lightspeed":"aim for "+pct(ft)+" or less"+(a.noRec||a.gaps?" · not complete":""),()=>go("biz","overview"),fc!=null&&fc>ft?"over":""),
+      tile("Wages",lab==null?"Not known yet":pct(lab),lab==null?"needs sales, pay rates and clocked hours":"aim for "+pct(lt)+" or less",()=>go("biz","overview"),lab!=null&&lab>lt?"over":""),
+      tile("Waste, last 7 days",wl?money(a.waste):"None logged",wl?wl+" thing"+(wl>1?"s":"")+" binned":"",()=>go("stock","waste")),
+      tile("Dishes hitting profit target",priced.length?hit+" of "+priced.length:"No prices yet",gaps?gaps+" have costing gaps, so those look better than they are":"",()=>go("menu","menugp")))];
+  if(had) out.push(salesChart());
+  out.push(...homeTodos(),el("h2",{text:"Needs your attention"}),alertRows(alerts()),el("h2",{text:"In the café today"}),homeChecks(),el("h3",{text:"Who’s on",style:"margin:1.2rem 0 .4rem"}),homeOn());
+  return out;
+}
+function homeManager(){
+  const so=entriesOf(today()).find(e=>e.kind==="signoff");
+  return [homeChecks(),el("div",{class:"bar"},clockBtn(),btnTo("Report a problem",problemDlg),!so&&btnTo("Sign off the day",signOff),S.me.cash&&btnTo("Cash up",()=>go("biz","cash"))),so&&el("p",{class:"muted",text:"Day signed off by "+so.by+" at "+time(so.at)+"."}),
+    ...homeTodos(),el("h2",{text:"Needs your attention"}),alertRows(alerts()),
+    el("div",{class:"head"},el("h2",{text:"Who’s on today"}),btnTo("Rota",()=>go("team","rota"))),homeOn(),
+    el("h2",{text:"Jump to"}),el("div",{class:"bar"},btnTo("Time off",()=>go("team","leave")),btnTo("Timesheets",()=>go("team","times")),btnTo("Sunday order",()=>go("stock","sunday")),btnTo("Records for an inspector",()=>go("biz","records")))];
+}
+function homeChef(){
+  const um=usageMap(), used=S.ingredients.filter(i=>um.has(i.id)), todo=used.filter(i=>!labelChecked(i)), dev=S.recipes.filter(r=>r.type==="dish"&&menuState(r)==="dev"), noM=S.recipes.filter(r=>r.type==="dish"&&r.live!==false&&!r.method).length;
+  const prep=S.recipes.filter(r=>r.prepPar>0), pe=entriesOf(today()).filter(e=>e.kind==="prep"&&e.done).length;
+  return [el("h2",{text:"Food safety"}),homeChecks(),
+    el("div",{class:"bar"},clockBtn(),btnTo("Log a probe reading",()=>tempDlg({probe:true})),btnTo("Temperatures",()=>go("kitchen","temps")),btnTo("Report a problem",problemDlg)),
+    el("div",{class:"tiles"},
+      tile("Allergen labels checked",(used.length-todo.length)+" of "+used.length,"for ingredients used in our dishes",()=>go("menu","ingredients","noalg")),
+      tile("Prep done",prep.length?pe+" of "+prep.length:"No prep list yet",prep.length?"":"set “keep this many ready” on a recipe",()=>go("kitchen","prep"))),
+    todo.length?el("div",{class:"bar"},btnTo("Check the next label",()=>ingDlg(todo[0],todo.slice(1).map(i=>i.id)))):null,
+    el("h2",{text:"Needs your attention"}),alertRows(alerts()),...homeTodos(),
+    el("div",{class:"head"},el("h2",{text:"Menu development"}),btnTo("New dish idea",()=>recipeDlg(null,"dish",true),true)),
+    el("div",{class:"sheet"},dev.length?dev.map(r=>el("button",{class:"row",type:"button",onclick:()=>recipeDlg(r)},el("span",{class:"grow"},el("span",{text:r.name}),el("div",{class:"small muted",text:[(r.lines||[]).length?(r.lines||[]).length+" ingredients":"no ingredients yet",r.method?"method written":"no method yet",(r.lines||[]).length&&!algReady(recipeCalc(r))?"allergens not checked":""].filter(Boolean).join(" · ")})),costs()&&gpTag(gpOf(r),r))):emptyRow("Nothing being developed. Start one with “New dish idea”. It stays off the menu and the allergen list until you move it on.")),
+    noM?el("p",{class:"muted"},noM+" dishes on the menu have no method written. ",btnTo("Open recipes",()=>go("menu","recipes"))):null];
+}
+function homeTeam(){
+  const now=new Date(), mine=[]; for(let i=0;i<7;i++){ const d=daysAgo(-i), x=rotaFor(d).find(r=>r.m.id===S.me.id); if(x) mine.push([dayKey(d),x.s]); }
+  return [homeChecks(),el("div",{class:"bar"},clockBtn(),btnTo("Report a problem",problemDlg),btnTo("Allergens",()=>go("kitchen","allergens"))),...homeTodos(),
+    el("div",{class:"head"},el("h2",{text:"Your next shifts"}),btnTo("Ask for time off",leaveDlg)),el("div",{class:"sheet"},mine.length?mine.map(([k,s])=>el("div",{class:"row"},el("div",{class:"grow",text:k===today()?"Today":longDate(k)}),el("span",{class:"num",text:s.s+" to "+s.e}))):emptyRow("No shifts on the rota for the next 7 days."))];
+}
+function viewHome(){
+  const h=new Date().getHours(), v={D:homeDirector,M:homeManager,C:homeChef,T:homeTeam}[role()]();
+  return [el("div",{class:"hello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),el("div",{class:"muted",text:longDate(today())})),...v];
 }
 function viewOverview(){
   const a=periodStats(6,0), b=periodStats(13,7), tot=dailyList().length;
   const delta=(x,y)=>y>0?(x>=y?"up ":"down ")+Math.abs(Math.round((x-y)/y*100))+"% on the week before":"";
-  const fc=a.itemNet>0?a.cogs/a.itemNet:null, lab=a.net>0&&a.labour>0?a.labour/a.net:null, lt=(S.settings.labourTarget||30)/100, ft=1-targetGP();
+  const fc=a.itemNet>0?a.cogs/a.itemNet:null, lab=a.net>0&&a.wages>0?a.wages/a.net:null /* only days with sales, so a missing day never makes wages look high */, lt=(S.settings.labourTarget||30)/100, ft=1-targetGP();
   const row=(label,value,note,tag)=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:label}),note&&el("div",{class:"small muted",text:note})),tag,el("span",{class:"num",text:value}));
   const out=[el("h2",{text:"The last 7 days"}),salesChart(),el("div",{class:"sheet",style:"margin-top:.8rem"},
     row("Sales before VAT",money(a.net),delta(a.net,b.net)||"Add sales under Sales to see this fill in."),
     row("Food cost",pct(fc),fc==null?"Needs item sales from Lightspeed and costed recipes.":"Aim for "+pct(ft)+" or less. From what sold and what each recipe costs."+(a.noRec||a.gaps?" Not complete: "+a.noRec+" sold with no recipe, "+a.gaps+" with a costing gap.":""),fc==null?null:a.noRec||a.gaps?el("span",{class:"tag warn",text:"Not complete"}):el("span",{class:"tag "+(fc<=ft?"ok":fc<=ft+0.05?"warn":"fail"),text:fc<=ft?"On target":"Over"})),
-    row("Wages",pct(lab),lab==null?"Needs sales, pay rates and clocked hours.":money(a.labour)+" for "+r2(a.hours)+" clocked hours. Aim for "+pct(lt)+" or less.",lab==null?null:el("span",{class:"tag "+(lab<=lt?"ok":lab<=lt+0.05?"warn":"fail"),text:lab<=lt?"On target":"Over"})),
+    row("Wages",pct(lab),lab==null?"Needs sales, pay rates and clocked hours.":money(a.labour)+" for "+r2(a.hours)+" clocked hours. The % uses only days with sales added. Aim for "+pct(lt)+" or less.",lab==null?null:el("span",{class:"tag "+(lab<=lt?"ok":lab<=lt+0.05?"warn":"fail"),text:lab<=lt?"On target":"Over"})),
     row("Waste",money(a.waste),b.waste?money(b.waste)+" the week before":""),
     row("Food safety checks",a.days&&tot?pct(a.checks/(a.days*tot)):"–",a.days+" days with checks logged",a.problems?el("span",{class:"tag fail",text:a.problems+" problem"+(a.problems>1?"s":"")}):null))];
   const inNow=S.team.filter(m=>clockedIn(m.id)); out.push(el("p",{class:"muted",text:inNow.length?"Clocked in now: "+inNow.map(m=>m.name).join(", ")+".":"Nobody is clocked in right now."}));
-  const al=alerts(); out.push(el("h2",{text:"Needs your attention"}),el("div",{class:"sheet"},al.length?al.map(([c,t])=>el("div",{class:"row"},el("span",{class:"tag "+c,text:c==="fail"?"Now":"Soon"}),el("div",{class:"grow",text:t}))):el("div",{class:"empty",text:"Nothing needs you right now."})));
+  out.push(el("h2",{text:"Needs your attention"}),alertRows(alerts()));
   const me=menuEngineering(); out.push(el("h2",{text:"What the menu is earning"}));
   out.push(me?el("div",{class:"sheet"},me.map(x=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:x.r.name}),el("div",{class:"small muted",text:x.q+" sold · "+money(x.m)+" profit each · "+x.cls[2]})),el("span",{class:"tag "+x.cls[0],text:x.cls[1]}),el("span",{class:"num",text:money(x.q*x.m)}))))
     :el("div",{class:"sheet"},el("div",{class:"empty",text:"Once item sales from Lightspeed match your recipes, this ranks every dish by how much it sells and how much it earns."})));
   return out;
 }
 function viewSales(){
-  const out=[el("h2",{text:"Sales"}),el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Import from Lightspeed",onclick:importDlg}),el("button",{class:"btn ghost",type:"button",text:"Add a day’s total",onclick:salesDayDlg}))];
+  const out=[el("h2",{text:"Sales"}),el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Import from Lightspeed",onclick:importDlg}),el("button",{class:"btn ghost",type:"button",text:"Bring in past sales",onclick:pastSalesDlg}),el("button",{class:"btn ghost",type:"button",text:"Add a day’s total",onclick:salesDayDlg}))];
   const keys=Object.keys(S.sales).sort().reverse();
   out.push(el("div",{class:"sheet"},keys.length?keys.map(k=>{const s=S.sales[k]; const un=(s.items||[]).filter(it=>!matchRec(it.n)).length;
-    return el("button",{class:"row",type:"button",onclick:()=>salesDetailDlg(k)},el("span",{class:"grow"},el("span",{text:shortDate(k)}),el("div",{class:"small muted",text:(s.items||[]).length?s.items.length+" items"+(un?" · "+un+" with no recipe":""):"Total only"})),el("span",{class:"num",text:money(s.net)})); })
+    return el("button",{class:"row",type:"button",onclick:()=>salesDetailDlg(k)},el("span",{class:"grow"},el("span",{text:shortDate(k)}),el("div",{class:"small muted",text:(s.items||[]).length?s.items.length+" items"+(un?" · "+un+" with no recipe":""):s.trimmed?s.trimmed+" items":"Total only"})),el("span",{class:"num",text:money(s.net)})); })
     :el("div",{class:"empty",text:"No sales yet. Import a Product Mix export from Lightspeed for each trading day, or just type the day’s total."})));
   return out;
 }
@@ -1058,6 +1176,10 @@ function viewSetup(){
   const gp=el("input",{type:"text",inputmode:"numeric",value:String(S.settings.targetGP||70)}), lt=el("input",{type:"text",inputmode:"numeric",value:String(S.settings.labourTarget||30)}), wst=el("input",{type:"text",inputmode:"decimal",value:String(S.settings.wastage!=null?S.settings.wastage:5)}), vat=el("input",{type:"checkbox",checked:vatOn()});
   out.push(el("h2",{text:"Targets"}),el("div",{class:"two"},field("Gross profit target, %",gp),field("Wages target, % of sales",lt)),field("Wastage allowance added to recipe costs, %",wst),el("label",{class:"c"},vat,"We’re VAT registered"),
     el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Save targets",onclick:async()=>{ if(await saveDoc("settings","main",{targetGP:Math.min(95,Math.max(1,num(gp.value)||70)),labourTarget:Math.min(95,Math.max(1,num(lt.value)||30)),wastage:Math.min(50,Math.max(0,num(wst.value)==null?5:num(wst.value))),vat:vat.checked})) toast("Targets saved"); }})));
+  const cc=el("input",{type:"checkbox",checked:S.settings.chefCosts===true}), mc=el("input",{type:"checkbox",checked:S.settings.managerCash===true});
+  out.push(el("h2",{text:"Who sees money"}),el("p",{class:"muted",text:"Sales, wages and profit are for directors only. These two are up to you."}),
+    el("label",{class:"c"},cc,"Chefs can see what ingredients and dishes cost, and menu prices"),el("label",{class:"c"},mc,"Managers can do today’s cash-up, so they see that day’s till figures"),
+    el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Save who sees money",onclick:async()=>{ if(await saveDoc("settings","main",{chefCosts:cc.checked,managerCash:mc.checked})) toast("Saved"); }})));
   const mails=el("input",{type:"text",value:(S.settings.alertEmails||[]).join(", "),placeholder:"one or more email addresses"}), on=el("input",{type:"checkbox",checked:!!S.settings.alertsOn});
   const od=S.settings.openDays||[], dayBox=DAYS.map((t,i)=>{const v=(i+1)%7; return [v,el("input",{type:"checkbox",checked:od.includes(v)}),t];});
   const by=el("input",{type:"text",inputmode:"numeric",value:String(S.settings.openBy||10)}), cb=el("input",{type:"text",inputmode:"numeric",value:String(S.settings.closeBy||18)}), from=el("input",{type:"date",value:S.settings.alertsFrom||""});
@@ -1085,10 +1207,10 @@ function viewSetup(){
 }
 
 /* ---------- shell ---------- */
-const VIEWS={today:viewToday,temps:viewTemps,prep:viewPrep,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,periodic:viewPeriodic,log:viewLog,leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,overview:viewOverview,sales:viewSales,records:viewRecords,setup:viewSetup};
+const VIEWS={home:viewHome,todos:viewTodos,today:viewToday,temps:viewTemps,prep:viewPrep,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,periodic:viewPeriodic,log:viewLog,leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,overview:viewOverview,sales:viewSales,records:viewRecords,setup:viewSetup};
 function go(group,tab,cat){S.group=group; S.tab=tab; S.q=""; S.cat=cat||""; S.sup=""; render(); window.scrollTo(0,0);}
 function render(soft){
-  const L=lvl(), groups=NAV.map(g=>[g[0],g[1],g[2].filter(t=>t[2]<=L)]).filter(g=>g[2].length);
+  const groups=NAV.map(g=>[g[0],g[1],g[2].filter(mayOpen)]).filter(g=>g[2].length);
   let g=groups.find(x=>x[0]===S.group)||groups[0]; if(!g[2].some(t=>t[0]===S.tab)){ S.group=g[0]; S.tab=g[2][0][0]; }
   const ae=document.activeElement; if(soft&&ae&&ae.closest&&ae.closest("#main")&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)) return;
   calcCache=new Map();
@@ -1109,7 +1231,7 @@ let lastTouch=Date.now(); ["pointerdown","keydown"].forEach(ev=>document.addEven
 setInterval(()=>{ const w=who(); if(w&&Date.now()-lastTouch>(w.lvl>0?5:10)*60*1000&&!$("dlg").open){ Hub.lock(); render(); } },30000);
 $("dlg").addEventListener("click",e=>{ if(e.target===$("dlg")) closeDlg(); });
 /* ---------- talking to the Google Sheet ---------- */
-const SMAP={days:"days",stock:"stock",rota:"rota",staff:"staff",orders:"orders",leave:"leave",suppliers:"suppliers",cashups:"cashups",sales:"sales"};
+const SMAP={days:"days",stock:"stock",rota:"rota",staff:"staff",orders:"orders",leave:"leave",todos:"todos",suppliers:"suppliers",cashups:"cashups",sales:"sales"};
 const SLIST=["team","units","checks","dishes","ingredients","recipes"];
 const Hub=(()=>{
   const store={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch(e){}}};
@@ -1121,12 +1243,14 @@ const Hub=(()=>{
     try{ const r=await fetch(window.TBN_API,{method:"POST",body:JSON.stringify(Object.assign({device:device},body)),credentials:"omit",redirect:"follow",signal:c.signal}); if(!r.ok) throw new Error("http "+r.status); return JSON.parse(await r.text()); }
     finally{ clearTimeout(t); }
   }
-  /* Checks and readings wait on this device until they are saved, even if the hub is closed. Nothing about money is kept. */
-  const keepQ=()=>store.set("tbn-waiting",queue.some(q=>q.op.op==="entry")?JSON.stringify(queue.filter(q=>q.op.op==="entry").map(q=>({op:q.op,by:q.by,session:q.session}))):null);
+  /* Checks and readings wait on this device until they are saved, even if the hub is closed. Nothing about money is kept, and nor is a sign-in that could show it. */
+  const keepQ=()=>store.set("tbn-waiting",queue.some(q=>q.op.op==="entry")?JSON.stringify(queue.filter(q=>q.op.op==="entry").map(q=>({op:q.op,by:q.by,session:q.by.lvl?null:q.session}))):null);
   try{ JSON.parse(store.get("tbn-waiting")||"[]").forEach(q=>queue.push(Object.assign(q,{res:()=>{}}))); }catch(e){}
   const live=()=>queue.filter(q=>q.session);
   function take(r){
-    if(!r.data) return; revs=r.revs;
+    if(!r.data) return;
+    if(r.me&&S.me){ if(r.me.role!==S.me.role||r.me.costs!==S.me.costs||r.me.cash!==S.me.cash) forget(); S.me=r.me; }
+    revs=r.revs;
     for(const c of SLIST) if(r.data[c]) S[c]=Object.keys(r.data[c]).map(id=>Object.assign({id:id},r.data[c][id])).sort((a,b)=>(a.name||a.text||"").localeCompare(b.name||b.text||""));
     for(const c in SMAP) if(r.data[c]) S[c]=c==="days"&&older?Object.assign({},older.days,r.data[c]):r.data[c];
     if(r.data.settings){ S.settings=r.data.settings.main||{}; S.costImport=r.data.settings.costingImport||null; }
@@ -1134,7 +1258,7 @@ const Hub=(()=>{
     /* put back anything still waiting to save, so a tick never flickers off */
     queue.forEach(q=>{ if(q.op.op!=="entry") return; const k=dayKey(new Date(q.op.at)), d=S.days[k]=S.days[k]||{day:k,entries:{}}; if(q.op.data===null) delete d.entries[q.op.key]; else d.entries[q.op.key]=Object.assign({},q.op.data,{by:q.by.name,byId:q.by.id,at:q.op.at}); });
   }
-  function forget(){ revs=null; older=null; S.inv=null; S.invTried=false; ["orders","suppliers","cashups","staff","sales"].forEach(c=>{S[c]={};}); S.costImport=null; }
+  function forget(){ revs=null; older=null; S.inv=null; S.invTried=false; ["todos","orders","suppliers","cashups","staff","sales"].forEach(c=>{S[c]={};}); S.costImport=null; }
   function online(ok){ if(S.offline===!ok) return; S.offline=!ok; render(true); }
   function problem(r){ /* true if it was dealt with */
     if(r.ok) return false;
@@ -1148,17 +1272,17 @@ const Hub=(()=>{
     try{ const r=await post({do:"sync",session:session,known:revs}); if(mine!==epoch||running) return; online(true); if(problem(r)) return; take(r); S.gate=null; render(true); }
     catch(e){ if(mine!==epoch) return; online(false); }
   }
-  async function ask(body){ try{ const r=await post(Object.assign({session:session},body)); online(true); return problem(r)?null:r; }catch(e){ toast("No connection. Try again in a moment."); return null; } }
+  async function ask(body){ const mine=epoch; try{ const r=await post(Object.assign({session:session},body)); if(mine!==epoch) return null; online(true); return problem(r)?null:r; }catch(e){ toast("No connection. Try again in a moment."); return null; } }
   async function login(m,pin){
-    const known=S.me?null:revs?Object.assign({},revs,{days:null}):null, mine=++epoch;
-    let r; try{ r=await post({do:"login",id:m.id,pin:pin,known:(ROLES[m.role]||0)===(S.me?S.me.lvl:0)?known:null}); }catch(e){ toast("No connection. Try again in a moment."); return false; }
+    const known=S.me?null:revs, mine=++epoch;
+    let r; try{ r=await post({do:"login",id:m.id,pin:pin,known:known}); }catch(e){ toast("No connection. Try again in a moment."); return false; }
     if(mine!==epoch) return false; if(!r.ok){ if(r.code==="device") problem(r); else toast(r.message); return false; }
-    if(S.me&&S.me.lvl>r.me.lvl) forget(); session=r.session; S.me=r.me; queue.forEach(q=>{ if(!q.session&&q.by.id===r.me.id) q.session=session; }); take(r); keepQ(); run(); return true;
+    if(S.me&&S.me.id!==r.me.id) forget(); session=r.session; S.me=r.me; queue.forEach(q=>{ if(!q.session&&q.by.id===r.me.id) q.session=session; }); S.gate=null; take(r); keepQ(); run(); return true;
   }
   function lock(){ epoch++; session=null; S.me=null; forget(); S.ingredients=[]; S.recipes=[]; S.imap=new Map(); S.rmap=new Map(); S.gate="loading"; render(); sync(); }
   function save(ops){
     const by=S.me, s=session, btn=Hub.busyBtn; Hub.busyBtn=null; if(btn&&btn.isConnected) btn.disabled=true;
-    const ps=ops.map(op=>new Promise(res=>queue.push({op:op,res:res,session:s,by:{id:by.id,name:by.name}}))); keepQ(); run();
+    const ps=ops.map(op=>new Promise(res=>queue.push({op:op,res:res,session:s,by:{id:by.id,name:by.name,lvl:by.lvl}}))); keepQ(); run();
     return Promise.all(ps).finally(()=>{ if(btn) btn.disabled=false; });
   }
   async function run(){
