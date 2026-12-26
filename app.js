@@ -942,18 +942,18 @@ function cashDlg(c){
   const calc=()=>{ const a=num(tc.value)||0, b=num(cnt.value), f=num(fl.value)||0; if(b===null){res.textContent="Type what’s in the drawer to see the difference."; return null;} const diff=r2(b-f-a);
     res.textContent="Cash to bank: "+money(b-f)+". "+(Math.abs(diff)<0.005?"The drawer matches the till.":"The drawer is "+money(Math.abs(diff))+(diff>0?" over.":" short.")); return diff; };
   [tc,cnt,fl].forEach(i=>i.addEventListener("input",calc)); calc();
-  openDlg("Cash up",[field("Day",day),el("div",{class:"two"},field("Till says: cash sales, £",tc),field("Till says: card sales, £",td)),el("div",{class:"two"},field("Cash counted in the drawer, £",cnt),field("Float left in, £",fl)),res,field("Notes",notes)],
+  openDlg("Cash up",[field("Day",day),el("div",{class:"two"},field("Till says: cash sales, £",tc),lvl()>=2&&field("Till says: card sales, £",td)),el("div",{class:"two"},field("Cash counted in the drawer, £",cnt),field("Float left in, £",fl)),res,field(lvl()>=2?"Notes (managers can read these)":"Notes",notes)],
    [el("button",{class:"btn",type:"button",text:"Save cash-up",onclick:async()=>{ const diff=calc(); if(!day.value||diff===null){toast("Fill in the day and the cash counted."); return;}
-      if(await saveDoc("cashups",day.value,{day:day.value,tillCash:num(tc.value)||0,tillCard:num(td.value)||0,counted:num(cnt.value),float:num(fl.value)||0,diff:diff,notes:notes.value.trim(),by:who().name,at:Date.now()})){closeDlg(); toast("Cash-up saved");} }}),
+      if(await saveDoc("cashups",day.value,{day:day.value,tillCash:num(tc.value)||0,...(lvl()>=2?{tillCard:num(td.value)}:{}),counted:num(cnt.value),float:num(fl.value)||0,diff:diff,notes:notes.value.trim(),by:who().name,at:Date.now()})){closeDlg(); toast("Cash-up saved");} }}),
     c&&lvl()>=2&&el("button",{class:"btn quiet",type:"button",text:"Delete",onclick:()=>confirmDlg("Delete this cash-up?","","Delete",()=>delDoc("cashups",c.day))}),cancelBtn()]);
 }
 function viewCash(){
   const keys=Object.keys(S.cashups).sort().reverse();
   return [el("h2",{text:"Cash up"}),el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Cash up today",onclick:()=>cashDlg(S.cashups[today()]||null)})),
     el("div",{class:"sheet"},keys.length?keys.map(k=>{ const c=S.cashups[k], ok=Math.abs(c.diff||0)<1;
-      return el("button",{class:"row",type:"button",onclick:()=>cashDlg(c)},el("span",{class:"grow"},el("span",{text:shortDate(k)}),el("div",{class:"small muted",text:"cash "+money(c.tillCash)+" · card "+money(c.tillCard)+" · by "+(c.by||"someone")+(c.notes?" · "+c.notes:"")})),
-        el("span",{class:"tag "+(ok?"ok":"warn"),text:ok?"Balanced":money(Math.abs(c.diff))+((c.diff||0)>0?" over":" short")}),el("span",{class:"num",text:money((c.tillCash||0)+(c.tillCard||0))})); })
-      :emptyRow("No cash-ups yet. At close, type the till totals and what’s in the drawer."))];
+      return el("button",{class:"row",type:"button",onclick:()=>cashDlg(c)},el("span",{class:"grow"},el("span",{text:shortDate(k)}),el("div",{class:"small muted",text:"cash "+money(c.tillCash)+(lvl()<2?"":c.tillCard==null?" · card not added yet":" · card "+money(c.tillCard))+" · by "+(c.by||"someone")+(c.notes?" · "+c.notes:"")})),
+        el("span",{class:"tag "+(ok?"ok":"warn"),text:ok?"Balanced":money(Math.abs(c.diff))+((c.diff||0)>0?" over":" short")}),lvl()>=2&&el("span",{class:"num",text:c.tillCard==null?"":money((c.tillCash||0)+c.tillCard)})); })
+      :emptyRow("No cash-ups yet. At close, type the cash the till says and what’s in the drawer."))];
 }
 /* suppliers */
 function supplierDlg(name){
@@ -1176,10 +1176,10 @@ function viewSetup(){
   const gp=el("input",{type:"text",inputmode:"numeric",value:String(S.settings.targetGP||70)}), lt=el("input",{type:"text",inputmode:"numeric",value:String(S.settings.labourTarget||30)}), wst=el("input",{type:"text",inputmode:"decimal",value:String(S.settings.wastage!=null?S.settings.wastage:5)}), vat=el("input",{type:"checkbox",checked:vatOn()});
   out.push(el("h2",{text:"Targets"}),el("div",{class:"two"},field("Gross profit target, %",gp),field("Wages target, % of sales",lt)),field("Wastage allowance added to recipe costs, %",wst),el("label",{class:"c"},vat,"We’re VAT registered"),
     el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Save targets",onclick:async()=>{ if(await saveDoc("settings","main",{targetGP:Math.min(95,Math.max(1,num(gp.value)||70)),labourTarget:Math.min(95,Math.max(1,num(lt.value)||30)),wastage:Math.min(50,Math.max(0,num(wst.value)==null?5:num(wst.value))),vat:vat.checked})) toast("Targets saved"); }})));
-  const cc=el("input",{type:"checkbox",checked:S.settings.chefCosts===true}), mc=el("input",{type:"checkbox",checked:S.settings.managerCash===true});
-  out.push(el("h2",{text:"Who sees money"}),el("p",{class:"muted",text:"Sales, wages and profit are for directors only. These two are up to you."}),
-    el("label",{class:"c"},cc,"Chefs can see what ingredients and dishes cost, and menu prices"),el("label",{class:"c"},mc,"Managers can do today’s cash-up, so they see that day’s till figures"),
-    el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Save who sees money",onclick:async()=>{ if(await saveDoc("settings","main",{chefCosts:cc.checked,managerCash:mc.checked})) toast("Saved"); }})));
+  const cc=el("input",{type:"checkbox",checked:S.settings.chefCosts!==false});
+  out.push(el("h2",{text:"Who sees money"}),el("p",{class:"muted",text:"Sales, wages and profit are for directors only. Managers count the cash drawer each day but never see card sales."}),
+    el("label",{class:"c"},cc,"Chefs can see what ingredients and dishes cost, and menu prices"),
+    el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Save who sees money",onclick:async()=>{ if(await saveDoc("settings","main",{chefCosts:cc.checked})) toast("Saved"); }})));
   const mails=el("input",{type:"text",value:(S.settings.alertEmails||[]).join(", "),placeholder:"one or more email addresses"}), on=el("input",{type:"checkbox",checked:!!S.settings.alertsOn});
   const od=S.settings.openDays||[], dayBox=DAYS.map((t,i)=>{const v=(i+1)%7; return [v,el("input",{type:"checkbox",checked:od.includes(v)}),t];});
   const by=el("input",{type:"text",inputmode:"numeric",value:String(S.settings.openBy||10)}), cb=el("input",{type:"text",inputmode:"numeric",value:String(S.settings.closeBy||18)}), from=el("input",{type:"date",value:S.settings.alertsFrom||""});
