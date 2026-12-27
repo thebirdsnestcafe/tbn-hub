@@ -52,4 +52,4 @@ var algReady=function(c){ return !c.unchecked.size&&!c.unknown.size; };
 function mqType(id){ var c=/^nmq\d+[nt]$/.test(id)?String(id).slice(-1):"y"; return c==="n"?"no":c==="t"?"text":"yes"; }
 
 /* The café started its sales fresh in 2027. Nothing older is kept here. */
-var SALES_FROM="2027-01-01", TOO_EARLY="Sales on the hub start from 1 January 2027.";
+var SALES_FROM="2027-01-01", TOO_EARLY="Sales on HQ start from 1 January 2027.";

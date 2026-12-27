@@ -58,7 +58,7 @@ function deg(v){return (v<0?"−":"")+Math.abs(v)+"°C";}
 const money=n=>"£"+(Math.round((n||0)*100)/100).toFixed(2);
 const pct=n=>n==null||!isFinite(n)?"–":Math.round(n*100)+"%";
 const r2=n=>Math.round(n*100)/100;
-/* A director can hide sales, wages and takings with one tap. They start hidden every time the hub is opened or unlocked. */
+/* A director can hide sales, wages and takings with one tap. They start hidden every time HQ is opened or unlocked. */
 const figs=()=>lvl()<2||!!S.figs, cash=v=>figs()?money(v):"£•••";
 function showFigs(on){ S.figs=!!on; document.body.dataset.figs=on||lvl()<2?"":"off"; render(true); }
 const hiddenNote=t=>el("div",{class:"hush"},el("p",{class:"muted",text:t||"Figures are hidden."}),btnTo("Show figures",()=>showFigs(true)));
@@ -149,7 +149,7 @@ function pickWho(then){
     return;
   }
   openDlg(S.practice?"See it as":"Who’s logging?",el("div",{class:"names"},S.team.map(m=>el("button",{class:"btn ghost",type:"button",text:m.name,onclick:()=>{ m.pinHash&&!S.practice?pinDlg(m,then):setWho(m,"",then); }}))),
-    [who()&&el("button",{class:"btn quiet",type:"button",text:"Lock the hub",onclick:()=>{closeDlg(); Hub.lock(); go("kitchen","today");}}),cancelBtn()]);
+    [who()&&el("button",{class:"btn quiet",type:"button",text:"Lock HQ",onclick:()=>{closeDlg(); Hub.lock(); go("kitchen","today");}}),cancelBtn()]);
 }
 function pinDlg(m,then){
   const pin=el("input",{type:"password",inputmode:"numeric",autocomplete:"off",maxlength:"12"}), btn=el("button",{class:"btn",type:"button",text:"Unlock"});
@@ -352,7 +352,7 @@ function recipeDlg(rec,asType,idea){
    }}),rec&&el("button",{class:"btn ghost",type:"button",text:"See the card",onclick:()=>recipeCard(rec)}),
    rec&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+rec.name+"?","It comes off the costing, allergen list and prep list.","Remove",()=>delDoc("recipes",rec.id))}),cancelBtn()]);
 }
-/* A dish is only on the menu when someone has switched it on in the hub. Everything else is the recipe builder: old, in progress or practice. */
+/* A dish is only on the menu when someone has switched it on in HQ. Everything else is the recipe builder: old, in progress or practice. */
 const onMenu=r=>r.type==="dish"&&r.onMenu===true, menuState=r=>onMenu(r)?"on":r.status==="Developing"?"dev":"off", MENU_WORD={on:"On the menu",dev:"Being developed",off:"Not on the menu"};
 const uncheckedNames=c=>[...[...c.unchecked].map(id=>(ingById(id)||{}).name||"an ingredient"),...c.unknown];
 function recipeCard(r){
@@ -481,14 +481,14 @@ function importDlg(){
 }
 /* Past sales from two Lightspeed exports. The files are read here on the device: staff and customer names in them never leave it. */
 const salesFrom=()=>S.practice?"2000-01-01":SALES_FROM; /* practice has made-up December sales */
-const SALES_NOTE="Sales on the hub start from "+niceDate(SALES_FROM)+".";
+const SALES_NOTE="Sales on HQ start from "+niceDate(SALES_FROM)+".";
 function pastSalesDlg(){
   const rec=el("input",{type:"file",accept:".csv"}), lin=el("input",{type:"file",accept:".csv"}), out=el("div"), btn=el("button",{class:"btn",type:"button",text:"Save these days",disabled:true}); let days=null;
   const read=async()=>{ days=null; btn.disabled=true; if(!rec.files[0]||!lin.files[0]) return; out.replaceChildren(el("p",{class:"muted",text:"Reading the files…"}));
     try{ const r=LightspeedSales.read(await rec.files[0].text(),await lin.files[0].text(),today()); if(!r.days.length) throw {message:"There are no finished trading days in those files."};
       const early=r.days.filter(d=>d.day<salesFrom()).length; days=r.days.filter(d=>d.day>=salesFrom()); if(!days.length){ days=null; throw {message:SALES_NOTE+" Those files only have days before that."}; } const sum=k=>days.reduce((t,d)=>t+Math.round(d[k]*100),0)/100, again=days.filter(d=>S.sales[d.day]).length;
       out.replaceChildren(el("p",{class:"banner",text:days.length+" days, "+shortDate(days[0].day)+" to "+shortDate(days[days.length-1].day)+". "+money(sum("gross"))+" with VAT, "+money(sum("net"))+" before VAT. Check this against Lightspeed before you save."}),
-        early?el("p",{class:"banner",text:SALES_NOTE+" The "+early+" earlier day"+(early>1?"s":"")+" in these files will be left out."}):"",...r.warnings.map(t=>el("p",{class:"banner",text:t})),again?el("p",{class:"banner",text:again+" of these days are already in the hub and will be replaced."}):"",
+        early?el("p",{class:"banner",text:SALES_NOTE+" The "+early+" earlier day"+(early>1?"s":"")+" in these files will be left out."}):"",...r.warnings.map(t=>el("p",{class:"banner",text:t})),again?el("p",{class:"banner",text:again+" of these days are already in HQ and will be replaced."}):"",
         el("div",{class:"sheet"},days.map(d=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:shortDate(d.day)}),el("div",{class:"small muted",text:d.items.length+" items · "+d.bills+" bills · "+money(d.gross)+" with VAT"})),el("span",{class:"num",text:money(d.net)}))))); btn.disabled=false; }
     catch(e){ out.replaceChildren(el("p",{class:"banner",text:e&&e.message||"Those files can’t be read."})); } };
   [rec,lin].forEach(i=>i.addEventListener("change",read));
@@ -929,7 +929,7 @@ function qCard(q,a,set,locked,needText){
   if(a&&a.by) box.append(el("div",{class:"small muted by",text:stamp(a.by,a.at)}));
   return box;
 }
-/* Answers wait in S.draft until Save is pressed. They are kept on this device, so closing the hub doesn't lose them. */
+/* Answers wait in S.draft until Save is pressed. They are kept on this device, so closing HQ doesn't lose them. */
 const draftStore=()=>{ try{ S.draft?localStorage.setItem("tbn-draft",JSON.stringify(S.draft)):localStorage.removeItem("tbn-draft"); }catch(e){} };
 try{ const d=JSON.parse(localStorage.getItem("tbn-draft")||"null"); if(d&&d.key&&d.a&&d.at>Date.now()-7*864e5) S.draft=d; }catch(e){}
 const draftFor=key=>S.draft&&S.draft.key===key?S.draft.a:{};
@@ -1327,7 +1327,7 @@ function todoDlg(t,pre){
   const send=async()=>{ if(!tx.value.trim()){toast("Type what needs doing."); return;} if(rep.value==="days"&&!days){toast("Pick at least one day."); return;} if(rem.checked&&!tm.value){toast("Put in a time for the reminder."); return;} if(rem.checked) askNotify(); const was=v.steps||[];
     if(await save([{op:"todo",id:t?t.id:undefined,data:{text:tx.value.trim(),who:lvl()>=1?w.value:t?t.who:S.me.id,due:due.value,time:tm.value,repeat:rep.value,days:days,area:area,priority:pri,list:list.value.trim(),section:sec.value.trim(),notes:notes.value.trim(),remind:rem.checked,steps:steps.value.split("\n").map(x=>x.trim()).filter(Boolean).map(x=>({t:x,d:was.some(y=>y.t===x&&y.d)}))}}])){closeDlg(); toast(t?"Saved":"Added");} };
   openDlg(t?"Change this job":"Add a job",[field("What needs doing?",tx),ar,quick,el("div",{class:"two"},field("Day",due),field("Time (optional)",tm)),field("How often?",rep),dw,whoF,
-    el("details",{class:"more",open:!!(v.notes||v.list||(v.steps||[]).length||v.remind||pri<4)},el("summary",{text:"Steps, notes, list, priority and reminder"}),field("Steps",steps),field("Notes",notes),el("div",{class:"two"},field("List",list),field("Heading in the list",sec)),dl,ds,el("p",{class:"f",text:"Priority"}),pick("Priority",[[1,"First"],[2,"High"],[3,"Medium"],[4,"Normal"]],k=>pri===k,k=>{pri=k;}),el("label",{class:"chk"},rem," Remind me at that time, if the hub is open"))],
+    el("details",{class:"more",open:!!(v.notes||v.list||(v.steps||[]).length||v.remind||pri<4)},el("summary",{text:"Steps, notes, list, priority and reminder"}),field("Steps",steps),field("Notes",notes),el("div",{class:"two"},field("List",list),field("Heading in the list",sec)),dl,ds,el("p",{class:"f",text:"Priority"}),pick("Priority",[[1,"First"],[2,"High"],[3,"Medium"],[4,"Normal"]],k=>pri===k,k=>{pri=k;}),el("label",{class:"chk"},rem," Remind me at that time, if HQ is open"))],
    [el("button",{class:"btn",type:"button",text:t?"Save":"Add it",onclick:send}),t&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove this job?",t.text+(t.repeat?" It won’t come back again.":""),"Remove",()=>delDoc("todos",t.id))}),cancelBtn()]); if(!t&&!pre) tx.focus();
 }
 /* One line, typed fast. The day, time and repeat are read from the words and shown before it is added. */
@@ -1341,7 +1341,7 @@ function quickDlg(){
   const go1=el("button",{class:"btn",type:"button",text:"Add it",onclick:add}); tx.addEventListener("input",draw); tx.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); go1.click(); } }); draw();
   openDlg("Quick add",[field("What needs doing, and when?",tx),out,lvl()>=2&&seg],[go1,el("button",{class:"btn ghost",type:"button",text:"More details",onclick:()=>todoDlg(null,get())}),cancelBtn()]); tx.focus();
 }
-/* ----- reminders: while the hub is open on this device ----- */
+/* ----- reminders: while HQ is open on this device ----- */
 function askNotify(){ try{ if("Notification" in window&&Notification.permission==="default") Notification.requestPermission(); }catch(e){} }
 const reminded=new Set();
 function remindDue(){ if(!who()||!S.me) return; const now=time(Date.now()), from=time(Date.now()-6e5);
@@ -1567,7 +1567,7 @@ function viewHome(){
 }
 function viewOverview(){
   if(!figs()) return [el("h2",{text:"The last 7 days"}),hiddenNote(),el("h2",{text:"Needs your attention"}),alertRows(alerts())];
-  const a=periodStats(6,0), b=periodStats(13,7), tot=dailyList().length;
+  const late=S.sales[today()]?0:1, a=periodStats(6+late,late), b=periodStats(13+late,7+late) /* today only counts once its sales are in */, tot=dailyList().length;
   const delta=(x,y)=>y>0?(x>=y?"up ":"down ")+Math.abs(Math.round((x-y)/y*100))+"% on the week before":"";
   const fc=a.itemNet>0?a.cogs/a.itemNet:null, lab=a.net>0&&a.wages>0?a.wages/a.net:null /* only days with sales, so a missing day never makes wages look high */, lt=(S.settings.labourTarget||30)/100, ft=1-targetGP();
   const row=(label,value,note,tag)=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:label}),note&&el("div",{class:"small muted",text:note})),tag,el("span",{class:"num",text:value}));
@@ -1677,7 +1677,7 @@ function render(soft){
   $("sub").replaceChildren(...pageBtns(g)); Simple.nav();
   const w=who(); $("whoBtn").replaceChildren(...(w?[el("span",{class:"av","aria-hidden":"true",text:w.name.split(/\s+/).map(p=>p[0]).slice(0,2).join("")}),el("b",{text:w.name})]:["Who’s logging?"]));
   const out=[];
-  if(S.offline) out.push(el("p",{class:"banner",text:Hub.waiting()?"No connection. "+Hub.waiting()+" change"+(Hub.waiting()>1?"s are":" is")+" waiting to save. Keep the hub open.":"No connection. What you see may be out of date."}));
+  if(S.offline) out.push(el("p",{class:"banner",text:Hub.waiting()?"No connection. "+Hub.waiting()+" change"+(Hub.waiting()>1?"s are":" is")+" waiting to save. Keep HQ open.":"No connection. What you see may be out of date."}));
   const held=Hub.held(); if(held.length&&!S.gate) out.push(el("p",{class:"banner"},held.length+" record"+(held.length>1?"s":"")+" by "+[...new Set(held.map(q=>q.by.name))].join(" and ")+" didn’t save. They need to sign in again on this device to finish. ",w&&w.lvl>=1&&el("button",{class:"btn ghost",type:"button",text:"Throw them away",onclick:()=>confirmDlg("Throw these records away?",held.map(q=>q.by.name+": "+((q.op.data&&q.op.data.label)||"a check")).join(", "),"Throw away",()=>Hub.discard())})));
   if(w&&!S.gate&&(w.lvl>=2||S.tab!=="today")) out.push(el("button",{class:"fab",type:"button","aria-label":"Quick add a job",title:"Add a job",text:"+",onclick:quickDlg}));
   if(!w&&!S.gate&&!Simple.on()) out.push(el("p",{class:"banner",text:"Tap “Who’s logging?” and pick your name to tick checks or see more."}));
@@ -1685,7 +1685,7 @@ function render(soft){
   const eye=$("figBtn"), dir=!!w&&!S.gate&&lvl()>=2; eye.hidden=!dir; eye.setAttribute("aria-label",S.figs?"Hide figures":"Show figures"); eye.title=S.figs?"Hide figures":"Show figures"; eye.lastElementChild.textContent=S.figs?"Hide figures":"Show figures"; eye.classList.toggle("on",!!S.figs); document.body.dataset.figs=figs()?"":"off";
   document.body.dataset.gate=S.gate||""; document.body.dataset.practice=S.practice?"on":""; Try.bar();
   const v=S.gate?viewGate():Simple.view()||VIEWS[S.tab]();
-  const y=window.scrollY; const unfolded=[...document.querySelectorAll("#main details[data-k]")].map(d=>[d.dataset.k,d.open]); $("main").replaceChildren(...out.filter(Boolean),...v.filter(Boolean)); window.scrollTo(0,y);
+  const y=window.scrollY; const unfolded=[...document.querySelectorAll("#main details[data-k]")].map(d=>[d.dataset.k,d.open]); $("main").replaceChildren(...[out,v].flat(4).filter(Boolean)); window.scrollTo(0,y);
   document.querySelectorAll("#main details[data-k]").forEach(d=>{ const o=unfolded.find(x=>x[0]===d.dataset.k); if(o) d.open=o[1]; }); /* what was folded open stays open */
 }
 $("whoBtn").addEventListener("click",()=>guard(()=>pickWho()));
@@ -1708,8 +1708,8 @@ const Hub=(()=>{
     try{ const r=await fetch(window.TBN_API,{method:"POST",body:JSON.stringify(Object.assign({device:device},S.practice?{practice:true,as:S.as||undefined}:null,body)),credentials:"omit",redirect:"follow",signal:c.signal}); if(!r.ok) throw new Error("http "+r.status); return JSON.parse(await r.text()); }
     finally{ clearTimeout(t); }
   }
-  /* Checks and readings wait on this device until they are saved, even if the hub is closed. Nothing about money is kept, and nor is a sign-in that could show it. */
-  const keep=q=>q.op.op==="entry"&&!q.p.practice, now=()=>({practice:!!S.practice,as:S.as||null}), sameP=(a,b)=>a.practice===b.practice&&a.as===b.as; /* practice records are never kept, so they can never be saved to the real hub later */
+  /* Checks and readings wait on this device until they are saved, even if HQ is closed. Nothing about money is kept, and nor is a sign-in that could show it. */
+  const keep=q=>q.op.op==="entry"&&!q.p.practice, now=()=>({practice:!!S.practice,as:S.as||null}), sameP=(a,b)=>a.practice===b.practice&&a.as===b.as; /* practice records are never kept, so they can never be saved to the real HQ later */
   const keepQ=()=>store.set("tbn-waiting",queue.some(keep)?JSON.stringify(queue.filter(keep).map(q=>({op:q.op,by:q.by,session:q.by.lvl?null:q.session}))):null);
   try{ JSON.parse(store.get("tbn-waiting")||"[]").forEach(q=>queue.push(Object.assign(q,{p:{practice:false,as:null},res:()=>{}}))); }catch(e){}
   const live=()=>queue.filter(q=>q.session);
@@ -1786,11 +1786,11 @@ function codeDlg(code){ const t=el("input",{type:"text",readonly:true,value:code
 function gateBtn(label,fn){ const b=el("button",{class:"btn",type:"button",text:label}); b.addEventListener("click",async()=>{ b.disabled=true; try{await fn();}finally{b.disabled=false;} }); return b; }
 function viewGate(){
   const wrap=(...k)=>[el("div",{class:"gate"},el("img",{src:"bird.png",alt:""}),el("span",{class:"logo stack",role:"img","aria-label":"The Bird’s Nest Café"}),...k)];
-  if(S.gate==="pair"){ const c=el("input",{type:"password",autocomplete:"off",maxlength:"60"}); return wrap(el("h2",{text:"Welcome to TBN Hub",style:"margin:0"}),el("p",{class:"muted",text:"This phone or tablet is new here. Type the café code once and it will remember. Ask a manager if you don’t have it."}),field("Café code",c),gateBtn("Open the hub",()=>Hub.enter({do:"pair",code:c.value}))); }
+  if(S.gate==="pair"){ const c=el("input",{type:"password",autocomplete:"off",maxlength:"60"}); return wrap(el("h2",{text:"Welcome to TBN HQ",style:"margin:0"}),el("p",{class:"muted",text:"This phone or tablet is new here. Type the café code once and it will remember. Ask a manager if you don’t have it."}),field("Café code",c),gateBtn("Open HQ",()=>Hub.enter({do:"pair",code:c.value}))); }
   if(S.gate==="setup"){ const k=el("input",{type:"text",autocomplete:"off"}), n=el("input",{type:"text",autocomplete:"off"}), p=el("input",{type:"password",inputmode:"numeric",autocomplete:"new-password",maxlength:"12"});
     return wrap(el("h2",{text:"First-time set-up",style:"margin:0"}),field("Set-up key",k),field("Your full name",n),field("Choose your PIN, at least 6 numbers",p),gateBtn("Finish set-up",()=>Hub.enter({do:"setup",key:k.value,name:n.value,pin:p.value}))); }
-  if(S.gate==="setup0"||S.gate==="noapi") return wrap(el("p",{text:"The hub isn’t connected to its Google Sheet yet."}));
-  return wrap(el("p",{class:"muted",style:"text-align:center",text:"Opening the hub…"}));
+  if(S.gate==="setup0"||S.gate==="noapi") return wrap(el("p",{text:"HQ isn’t connected to its Google Sheet yet."}));
+  return wrap(el("p",{class:"muted",style:"text-align:center",text:"Opening HQ…"}));
 }
 S.gate="loading"; S.me=null; S.offline=false; render(); Hub.hello();
 setInterval(()=>{ if(!document.hidden) Hub.sync(); },60000);

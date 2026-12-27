@@ -1,5 +1,5 @@
 "use strict";
-/* ---- Trying the hub out ----
+/* ---- Trying HQ out ----
    Two things only directors see: practice mode, which is a separate set of made-up records, and notes, where you point at something on the page and say what should change. */
 const Try=(()=>{
   const KINDS={change:"Change this",broken:"Not working",idea:"New idea"};
@@ -12,7 +12,7 @@ const Try=(()=>{
   /* the bar along the bottom, and the practice strip along the top */
   function bar(){
     const kids=[];
-    if(S.practice) kids.push(el("div",{class:"prac"},el("b",{text:"Practice"}),el("span",{class:"grow",text:"Made-up data. Nothing here touches the real hub."}),btn("See it as…",()=>pickWho(),"ghost"),btn("Leave practice",leave,"ghost")));
+    if(S.practice) kids.push(el("div",{class:"prac"},el("b",{text:"Practice"}),el("span",{class:"grow",text:"Made-up data. Nothing here touches the real HQ."}),btn("See it as…",()=>pickWho(),"ghost"),btn("Leave practice",leave,"ghost")));
     if(S.mayNote&&!S.gate) kids.push(on?el("div",{class:"noting"},el("span",{class:"grow",text:"Tap anything you want to change."}),btn("Whole page",()=>write(null),"ghost"),btn("Stop",()=>start(false),"ghost")):el("button",{class:"notepill",type:"button","aria-label":"Notes and practice",onclick:menu},"Notes",el("span",{class:"long",text:" and practice"})));
     $("try").replaceChildren(...kids); document.body.classList.toggle("notemode",on);
   }
@@ -25,8 +25,8 @@ const Try=(()=>{
       el("div",{class:"bar"},btn("Point at something",()=>{ shut(); start(true); }),btn("My notes ("+open+")",list,"ghost")),
       el("h3",{text:"Practice"}),el("p",{class:"muted",text:S.practice?"You’re in practice now. Change anything you like.":"A separate copy with made-up December sales, checks, rota and jobs. Your real records stay exactly as they are."}),
       el("div",{class:"bar"},S.practice?btn("Leave practice",()=>{ shut(); leave(); },"ghost"):S.practiceMade?btn("Open practice",enter,"ghost"):btn("Make the practice set",make,"ghost"),
-        !S.practice&&S.practiceMade&&btn("Start it again",()=>ask("Start practice again?","Everything you changed in practice goes, and a fresh made-up set takes its place. The real hub isn’t touched.","Start again",make),"quiet"),
-        !S.practice&&S.practiceMade&&btn("Remove it",()=>ask("Remove the practice set?","All the made-up records go. The real hub and your notes stay.","Remove",async()=>{ if(await Hub.ask({do:"practice",step:"remove"})){ S.practiceMade=""; toast("Practice set removed"); } shut(); }),"quiet"))],[btn("Close",shut,"quiet")]);
+        !S.practice&&S.practiceMade&&btn("Start it again",()=>ask("Start practice again?","Everything you changed in practice goes, and a fresh made-up set takes its place. The real HQ isn’t touched.","Start again",make),"quiet"),
+        !S.practice&&S.practiceMade&&btn("Remove it",()=>ask("Remove the practice set?","All the made-up records go. The real HQ and your notes stay.","Remove",async()=>{ if(await Hub.ask({do:"practice",step:"remove"})){ S.practiceMade=""; toast("Practice set removed"); } shut(); }),"quiet"))],[btn("Close",shut,"quiet")]);
   }
   function ask(title,text,word,fn){ show(title,el("p",{text:text}),[el("button",{class:"btn danger",type:"button",text:word,onclick:fn}),btn("Cancel",menu,"quiet")]); }
   async function enter(){ shut(); if(await Hub.swap(true)) go("home","home"); }

@@ -1,6 +1,6 @@
 "use strict";
 /* ---- Social media: ideas for Instagram and Facebook, planned on the to-do list ----
-   Directors only. The hub never posts anything and isn't connected to any account: it writes, plans, copies and reminds.
+   Directors only. HQ never posts anything and isn't connected to any account: it writes, plans, copies and reminds.
    A planned post is an ordinary job on the list "Social media", so it shows on the day, the week ahead and the calendar. */
 const Social=(()=>{
   const LIST="Social media", OPEN="We’re open Tuesday to Saturday in Shrewsbury Market Hall.", TAGS="#TheBirdsNestCafe #Shrewsbury #ShrewsburyMarketHall #ShropshireFood", STEPS=["Take the photo or video","Post on Instagram","Post on Facebook"];
@@ -99,11 +99,11 @@ const Social=(()=>{
       late?el("span",{class:"tag fail",text:"Late"}):t.due===today()&&!t.done?el("span",{class:"tag warn",text:"Today"}):null); }
   function view(){
     const P=posts(), open=P.filter(t=>!t.done), done=P.filter(t=>t.done), T=three(), left=T.filter(i=>!has(i)), D=coming(), kinds=["Food","People","Behind the scenes","Fun"], cat=kinds.includes(S.cat)?S.cat:"";
-    return [el("div",{class:"head"},el("h2",{text:"Social media"}),el("div",{class:"bar"},btnTo("Write my own",()=>dlg(),true))),el("p",{class:"muted",text:"Pick an idea, change the words, plan the day. When it’s time, copy it into Instagram and Facebook. The hub never posts for you."}),
+    return [el("div",{class:"head"},el("h2",{text:"Social media"}),el("div",{class:"bar"},btnTo("Write my own",()=>dlg(),true))),el("p",{class:"muted",text:"Pick an idea, change the words, plan the day. When it’s time, copy it into Instagram and Facebook. HQ never posts for you."}),
       el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:"Your posts"}),open.length>0&&el("span",{class:"count",text:String(open.length)})),open.length?open.map(postRow):emptyRow("Nothing planned yet. Start with the three below.")),
       el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:today()<BACK?"Three for the first week back":"Three for "+(T[0].on>today()&&wday(today())===7?"next":"this")+" week"})),T.map(i=>ideaRow(i)),el("div",{class:"cardf"},el("button",{class:"btn quiet",type:"button",text:"Show me three others",onclick:()=>{ S.socSkip=(S.socSkip||0)+1; render(); }}),left.length>1&&btnTo("Plan all "+left.length,async()=>{ if(await save(left.map(i=>({op:"todo",data:data(i)})))) toast(left.length+" posts planned"); },true))),
       D.length>0&&el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:"Dates coming up"})),D.map(i=>ideaRow(i))),
-      el("h2",{text:"More ideas"}),pickChips([["","All"],...kinds.map(k=>[k,k])]),el("div",{class:"sheet"},all().filter(i=>!cat||i.k===cat).map(i=>ideaRow(i))),el("p",{class:"small muted",text:"Dishes come from the recipes in the hub. Check a dish is on that day before you post about it."}),
+      el("h2",{text:"More ideas"}),pickChips([["","All"],...kinds.map(k=>[k,k])]),el("div",{class:"sheet"},all().filter(i=>!cat||i.k===cat).map(i=>ideaRow(i))),el("p",{class:"small muted",text:"Dishes come from the recipes in HQ. Check a dish is on that day before you post about it."}),
       ...(done.length?[el("h2",{text:"Posted in the last two weeks"}),el("div",{class:"sheet"},done.map(postRow))]:[])];
   }
   return {view,isPost,open:dlg,ideas:all,dates,three};

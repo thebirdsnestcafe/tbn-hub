@@ -1,7 +1,7 @@
 "use strict";
 /* ---- The food safety report ----
    A PDF to show or send an inspector: a front page, one page a day, and the signed weekly and monthly reviews.
-   It is made on the device from the records already in the hub. Gaps, late entries and problems are always shown. */
+   It is made on the device from the records already in HQ. Gaps, late entries and problems are always shown. */
 const Rep=(()=>{
   const W=595,H=842,M=40,INK="0.10 0.18 0.17",MUTE="0.36 0.43 0.42",TEAL="0.118 0.42 0.392",SOFT="0.863 0.914 0.898",LINE="0.82 0.85 0.84",RED="0.66 0.21 0.15",AMB="0.98 0.94 0.82",WHITE="1 1 1";
   /* ---------- a very small PDF writer ---------- */
@@ -19,7 +19,7 @@ const Rep=(()=>{
   async function build(pages,title,art){
     const parts=[], at=[]; let len=0; const put=x=>{ const b=typeof x==="string"?bytes(x):x; parts.push(b); len+=b.length; }, obj=(n,x)=>{ at[n]=len; put(n+" 0 obj\n"); [].concat(x).forEach(put); put("\nendobj\n"); };
     put("%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n"); obj(1,"<</Type/Catalog/Pages 2 0 R/Lang(en-GB)>>");
-    obj(3,"<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>"); obj(4,"<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>"); obj(5,"<</Title("+esc(title)+")/Producer(TBN Hub)>>");
+    obj(3,"<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>"); obj(4,"<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>"); obj(5,"<</Title("+esc(title)+")/Producer(TBN HQ)>>");
     if(art) obj(6,["<</Type/XObject/Subtype/Image/Width "+art.w+"/Height "+art.h+"/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length "+art.b.length+">>stream\n",art.b,"\nendstream"]);
     const kids=[]; let n=7;
     for(const p of pages){ const raw=bytes(p.join("\n")), z=await squash(raw), b=z||raw; obj(n,["<<"+(z?"/Filter/FlateDecode":"")+"/Length "+b.length+">>stream\n",b,"\nendstream"]); obj(n+1,"<</Type/Page/Parent 2 0 R/MediaBox[0 0 "+W+" "+H+"]/Contents "+n+" 0 R/Resources<</Font<</R 3 0 R/B 4 0 R>>"+(art?"/XObject<</L 6 0 R>>":"")+">>>>"); kids.push((n+1)+" 0 R"); n+=2; }
@@ -53,7 +53,7 @@ const Rep=(()=>{
   }
   /* ---------- what goes in it ---------- */
   const CKN=["open","close","clean","deep"], LISTN=n=>n+(n===1?" time":" times"), when=(at,day)=>time(at)+(dayKey(new Date(at))!==day?", "+shortDate(dayKey(new Date(at))):"");
-  const late=e=>e.received?"Sent to the hub at "+e.received.slice(11)+(e.received.slice(0,10)!==e.when?.slice(0,10)?" on "+niceDate(e.received.slice(0,10)):"")+".":"";
+  const late=e=>e.received?"Sent to HQ at "+e.received.slice(11)+(e.received.slice(0,10)!==e.when?.slice(0,10)?" on "+niceDate(e.received.slice(0,10)):"")+".":"";
   const has=k=>dayClosed(k)||entriesOf(k).some(e=>!["clock","prep","waste"].includes(e.kind));
   const inDay=(at,k)=>at&&dayKey(new Date(at))===k;
   function dayPages(d,k,full){
@@ -98,7 +98,7 @@ const Rep=(()=>{
     if(gaps.length&&gaps.length<60){ d.title("Usual open days with no records"); d.para(gaps.map(shortDate).join(", ")+".",{x:M+8}); }
     if(o.docs){ const F=fileList(); if(F.length){ d.title("Documents and certificates"); d.table([["Name",330],["Runs out",185]],F.map(f=>[f.name,f.missing?"Not on file":f.expires?niceDate(f.expires)+(f.expires<today()?" (run out)":""):"No end date"])); }
       if(boss()&&S.team.length){ d.title("Team training"); const v=x=>x?niceDate(x)+(x<today()?" (run out)":""):"Not entered"; d.table([["Name",195],["Food hygiene, runs out",160],["Allergen training, runs out",160]],S.team.map(m=>{ const s=S.staff[m.id]||{}; return [m.name,v(s.foodHygiene),v(s.allergen)]; })); } }
-    if(o.alg){ d.title("Allergens on the menu","From the recipes and ingredient labels in the hub today."); d.table([["Dish",210],["Contains",165],["May contain",140]],allergenItems().sort((a,b)=>a.name.localeCompare(b.name)).map(x=>x.checked?[x.name,x.contains.map(aName).join(", ")||"None of the 14",x.may.map(aName).join(", ")||"–"]:[x.name,"Not checked yet","Not checked yet"])); }
+    if(o.alg){ d.title("Allergens on the menu","From the recipes and ingredient labels in HQ today."); d.table([["Dish",210],["Contains",165],["May contain",140]],allergenItems().sort((a,b)=>a.name.localeCompare(b.name)).map(x=>x.checked?[x.name,x.contains.map(aName).join(", ")||"None of the 14",x.may.map(aName).join(", ")||"–"]:[x.name,"Not checked yet","Not checked yet"])); }
     /* the days, with each review after its last day */
     const line=days.map(k=>[k+"a",()=>dayPages(d,k,o.full)]).concat(revs.map(r=>[r.end+(r.kind==="week"?"b":"c"),()=>review(d,r)])).sort((a,b)=>a[0].localeCompare(b[0]));
     for(let i=0;i<line.length;i++){ line[i][1](); if(i%20===19){ if(o.say) o.say("Making page "+d.pages.length+"…"); await new Promise(r=>setTimeout(r)); } }

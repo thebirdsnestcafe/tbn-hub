@@ -31,10 +31,10 @@ const Simple=(()=>{
 
   /* ---------- short pointers ---------- */
   const HOW={
-    now:["Your day in the hub",["Do the big green box first. It’s always the next job.","Answer each question, then press Save.","A green dot means finished. Orange is part done and red isn’t started.","Need something else? Tap “More” in the menu."]],
+    now:["Your day in HQ",["Do the big green box first. It’s always the next job.","Answer each question, then press Save.","A green dot means finished. Orange is part done and red isn’t started.","Need something else? Tap “More” in the menu."]],
     q:["How to do a checklist",["Tap Yes, No or Not applicable for each one.","If it’s No, say what’s wrong and what needs doing.","Press Save. You can save part way and come back."]],
     temps:["How to add temperatures",["Tap a fridge or freezer to open it.","Tap “Add new temp”, type the number and save.","Each one needs two readings a day.","Not using one? Turn its switch off."]],
-    food:["How to add a food temperature",["Tap the food to open it.","Tap “Add new temp”, type the number and save.","The hub tells you if it’s hot or cold enough."]],
+    food:["How to add a food temperature",["Tap the food to open it.","Tap “Add new temp”, type the number and save.","HQ tells you if it’s hot or cold enough."]],
     delivery:["How to check a delivery",["Tap Yes, No or Not applicable for each one.","If it’s No, say what’s wrong and what needs doing.","Press Save when you’ve finished."]],
     close:["How to close the day",["Answer the question.","Sign the box with your finger.","Press “Close the day”. That locks today’s records."]],
     allergens:["A customer asks about allergens",["Tap what they can’t have.","Look for the dish they want.","If it says “Not checked”, read the packets before you answer."]]};

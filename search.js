@@ -49,7 +49,7 @@ const Find=(()=>{
   }
   const ORDER=["Pages","Dishes","Labels","Jobs","Checks","Ingredients","Sub-recipes","Requests","People","Suppliers","Documents","HR","Equipment","Noticeboard","Food safety plan","Log book"], FEW=4;
   let all=[], more=new Set(), hits=[];
-  const d=el("dialog",{id:"find","aria-label":"Search the hub"}), box=el("input",{type:"search",id:"findBox",placeholder:"Search the hub","aria-label":"Search the hub",autocomplete:"off",autocapitalize:"off",spellcheck:"false",enterkeyhint:"search",maxlength:"80"}), list=el("div",{class:"found"}), said=el("p",{class:"small muted",role:"status"});
+  const d=el("dialog",{id:"find","aria-label":"Search HQ"}), box=el("input",{type:"search",id:"findBox",placeholder:"Search HQ","aria-label":"Search HQ",autocomplete:"off",autocapitalize:"off",spellcheck:"false",enterkeyhint:"search",maxlength:"80"}), list=el("div",{class:"found"}), said=el("p",{class:"small muted",role:"status"});
   d.append(el("div",{class:"findtop"},el("span",{class:"ic","aria-hidden":"true"}),box,el("button",{class:"btn quiet",type:"button",text:"Close",onclick:()=>shut()})),said,list); document.body.append(d);
   const shut=()=>{ wipe(); if(d.open) d.close(); }; /* clear first, so nothing is left behind even for a moment */
   function pick(x){ shut(); x.fn(); }
@@ -71,7 +71,7 @@ const Find=(()=>{
     if(e.key==="Enter"&&document.activeElement===box){ e.preventDefault(); if(hits[0]) pick(hits[0]); }
     else if(e.key==="ArrowDown"&&b.length){ e.preventDefault(); b[Math.min(i+1,b.length-1)].focus(); } else if(e.key==="ArrowUp"&&i>=0){ e.preventDefault(); i?b[i-1].focus():box.focus(); } });
   document.addEventListener("keydown",e=>{ if((e.key==="/"&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))||(e.key.toLowerCase()==="k"&&(e.metaKey||e.ctrlKey))){ e.preventDefault(); open(); } });
-  /* someone else signs in, or the hub locks itself: close, so nothing is left on the screen */
+  /* someone else signs in, or HQ locks itself: close, so nothing is left on the screen */
   let was=S.me&&S.me.id; new MutationObserver(()=>{ const now=S.me&&S.me.id; if(now!==was){ was=now; shut(); } }).observe($("whoBtn"),{childList:true,subtree:true,characterData:true});
   $("findBtn").addEventListener("click",open);
   return {open:open,items:items,search:q=>{ all=items(); const r=search(q).map(x=>x[1]); all=[]; return r; }};
