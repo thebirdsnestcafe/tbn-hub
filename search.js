@@ -45,8 +45,9 @@ const Find=(()=>{
   const ORDER=["Pages","Dishes","Jobs","Checks","Ingredients","Sub-recipes","Requests","People","Suppliers","Log book"], FEW=4;
   let all=[], more=new Set(), hits=[];
   const d=el("dialog",{id:"find","aria-label":"Search the hub"}), box=el("input",{type:"search",id:"findBox",placeholder:"Search the hub","aria-label":"Search the hub",autocomplete:"off",autocapitalize:"off",spellcheck:"false",enterkeyhint:"search",maxlength:"80"}), list=el("div",{class:"found"}), said=el("p",{class:"small muted",role:"status"});
-  d.append(el("div",{class:"findtop"},el("span",{class:"ic","aria-hidden":"true"}),box,el("button",{class:"btn quiet",type:"button",text:"Close",onclick:()=>d.close()})),said,list); document.body.append(d);
-  function pick(x){ d.close(); x.fn(); }
+  d.append(el("div",{class:"findtop"},el("span",{class:"ic","aria-hidden":"true"}),box,el("button",{class:"btn quiet",type:"button",text:"Close",onclick:()=>shut()})),said,list); document.body.append(d);
+  const shut=()=>{ wipe(); if(d.open) d.close(); }; /* clear first, so nothing is left behind even for a moment */
+  function pick(x){ shut(); x.fn(); }
   function search(q){ const n=norm(q), w=n.split(" ").filter(Boolean); if(!n) return []; const run=loose=>all.map(x=>[score(n,w,x.name,x.more+" "+x.g,loose),x]).filter(x=>x[0]); let r=run(false); if(r.length<5){ const got=new Set(r.map(x=>x[1])); r=r.concat(run(true).filter(x=>!got.has(x[1])).map(x=>[Math.min(x[0],1),x[1]])); } return r.sort((a,b)=>b[0]-a[0]||a[1].name.localeCompare(b[1].name)); }
   function draw(){
     const q=box.value, r=search(q), groups=ORDER.map(g=>[g,r.filter(x=>x[1].g===g)]).filter(g=>g[1].length).sort((a,b)=>b[1][0][0]-a[1][0][0]); hits=[];
@@ -60,13 +61,13 @@ const Find=(()=>{
   function wipe(){ all=[]; hits=[]; more.clear(); box.value=""; list.replaceChildren(); }
   box.addEventListener("input",()=>{ more.clear(); draw(); list.scrollTop=0; });
   d.addEventListener("close",wipe);
-  d.addEventListener("click",e=>{ if(e.target===d) d.close(); });
+  d.addEventListener("click",e=>{ if(e.target===d) shut(); });
   d.addEventListener("keydown",e=>{ const b=[...list.querySelectorAll("button")], i=b.indexOf(document.activeElement);
     if(e.key==="Enter"&&document.activeElement===box){ e.preventDefault(); if(hits[0]) pick(hits[0]); }
     else if(e.key==="ArrowDown"&&b.length){ e.preventDefault(); b[Math.min(i+1,b.length-1)].focus(); } else if(e.key==="ArrowUp"&&i>=0){ e.preventDefault(); i?b[i-1].focus():box.focus(); } });
   document.addEventListener("keydown",e=>{ if((e.key==="/"&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))||(e.key.toLowerCase()==="k"&&(e.metaKey||e.ctrlKey))){ e.preventDefault(); open(); } });
   /* someone else signs in, or the hub locks itself: close, so nothing is left on the screen */
-  let was=S.me&&S.me.id; new MutationObserver(()=>{ const now=S.me&&S.me.id; if(now!==was){ was=now; if(d.open) d.close(); wipe(); } }).observe($("whoBtn"),{childList:true,subtree:true,characterData:true});
+  let was=S.me&&S.me.id; new MutationObserver(()=>{ const now=S.me&&S.me.id; if(now!==was){ was=now; shut(); } }).observe($("whoBtn"),{childList:true,subtree:true,characterData:true});
   $("findBtn").addEventListener("click",open);
   return {open:open,items:items,search:q=>{ all=items(); const r=search(q).map(x=>x[1]); all=[]; return r; }};
 })();
