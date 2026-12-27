@@ -456,3 +456,5 @@ table.mx tr.msec th{text-align:left;background:var(--sunk);font-weight:700} tabl
 .holy{grid-template-columns:minmax(0,1fr) 6.2rem 5.6rem 5rem;gap:.5rem;padding:.35rem .2rem} .holy .num,.holh .r{text-align:right;font-size:inherit} .holsum{font-weight:700}
 .row .left{text-align:right} .row .left .num{display:block} .holin{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,13rem);gap:.3rem .8rem;align-items:center;padding:.6rem 1.1rem;border-top:1px solid var(--line)} .holin:first-child{border-top:0} .holin .wide{grid-column:1/-1}
 @media (max-width:26rem){.holh,.holr{grid-template-columns:minmax(0,1fr) 5.2rem 4.4rem;gap:.5rem} .holy{grid-template-columns:minmax(0,1fr) 5rem 4.2rem 4rem;gap:.35rem} .holin{grid-template-columns:1fr}}
+/* top and low performers */
+.perf{display:grid;gap:1.1rem;margin:.9rem 0} .perf h4{margin:0 0 .4rem} .perf .row{width:100%} .perfn{display:grid;justify-items:end;white-space:nowrap} .perfn b{font-weight:700}

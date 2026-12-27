@@ -127,8 +127,9 @@ const Simple=(()=>{
     guard(()=>{ day=k===now?null:k; at=""; go2("home","home"); });
   }
   const dayName=k=>k===today()?"Today":k===addDays(today(),-1)?"Yesterday":"";
-  function dayBar(k){ const n=dayName(k), past=k<today(), step=(d,t,label)=>el("button",{class:"step",type:"button","aria-label":label,text:t,disabled:d>0&&!past,onclick:()=>show(addDays(k,d))}), year=k.slice(0,4)!==today().slice(0,4)?" "+k.slice(0,4):"";
-    return el("div",{class:"daybar"+(past?" past":"")},step(-1,"‹","The day before"),el("div",{class:"grow","aria-live":"polite"},n&&el("b",{text:n}),el("span",{class:n?"muted":"only",text:longDate(k)+year})),step(1,"›","The day after"),past&&el("button",{class:"btn",type:"button",text:"Back to today",onclick:home})); }
+  /* The directors’ home page uses the same bar and the same list of checks, with its own way of moving. */
+  function dayBar(k,move,reset){ const n=dayName(k), past=k<today(), step=(d,t,label)=>el("button",{class:"step",type:"button","aria-label":label,text:t,disabled:d>0&&!past,onclick:()=>(move||show)(addDays(k,d))}), year=k.slice(0,4)!==today().slice(0,4)?" "+k.slice(0,4):"";
+    return el("div",{class:"daybar"+(past?" past":"")},step(-1,"‹","The day before"),el("div",{class:"grow","aria-live":"polite"},n&&el("b",{text:n}),el("span",{class:n?"muted":"only",text:longDate(k)+year})),step(1,"›","The day after"),past&&el("button",{class:"btn",type:"button",text:"Back to today",onclick:reset||home})); }
   function pastPage(k){
     const so=dayClosed(k), open=canFill(k), L=listsFor(k), en=entriesOf(k), any=!!so||daysBetween(k,k).length>0, more=EXTRA.filter(l=>!L.includes(l)&&ckItems(l).length), n=L.filter(l=>ckState(l,k).full).length;
     const line=l=>{ const s=ckState(l,k); return ckRow(dotOf(s.full,s.any),CK[l],(s.week?deepSay(s.week):s.full?"Finished":s.any?s.done+" of "+s.total+" done":open?"Not started":"Not filled in")+(s.last?" · last by "+stamp(s.last.by,s.last.at)+addedLate(s.last,k):""),()=>openList(k,l)); };
@@ -219,5 +220,5 @@ const Simple=(()=>{
   }
   const withHelp=k=>[pointer(k),...VIEWS[k]()];
   function progress(c){ const s=ckItems(c.list).filter(x=>c.day!==today()||mine(c.list,x)||!ckItems(c.list).some(y=>mine(c.list,y))), en=enOf(c.day), draft=draftFor(c.day+"/"+c.list), n=s.filter(q=>draft[q.id]||en["c_"+q.id]).length; return el("span",{class:"tag "+(n===s.length?"ok":"plain"),"aria-live":"polite",text:n+" of "+s.length+" answered"}); }
-  return {on,route,nav,view,home,more,jobsPage};
+  return {on,route,nav,view,home,more,jobsPage,dayBar,checksOn:k=>pastPage(k).slice(1)};
 })();

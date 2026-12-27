@@ -104,7 +104,7 @@ const costW=r=>portionCost(r)*(1+wasteOf(r));
 const recPrice=r=>costW(r)/(1-tgtOf(r))*((vatOn()&&!r.zeroVat)?1.2:1);
 function gpOf(r){const ex=exVat(r); return ex>0?(ex-costW(r))/ex:null;}
 function gpTag(g,r){ if(g==null) return el("span",{class:"tag plain",text:"No price"}); const t=tgtOf(r); return el("span",{class:"tag "+(g>=t?"ok":g>=t-0.05?"warn":"fail"),text:pct(g)+" GP"}); }
-function matchRec(n){n=String(n||"").trim().toLowerCase(); return S.recipes.find(r=>(r.tillName||"").trim().toLowerCase()===n)||S.recipes.find(r=>r.name.trim().toLowerCase()===n);}
+function matchRec(n){n=String(n||"").trim().toLowerCase(); if(!n) return undefined; return S.recipes.find(r=>(r.tillName||"").trim().toLowerCase()===n)||S.recipes.find(r=>r.name.trim().toLowerCase()===n)||S.recipes.find(r=>onMenu(r)&&(r.menuName||"").trim().toLowerCase()===n);}
 function hoursFor(key){ /* clocked hours per member for a day */
   const by={}, out={};
   entriesOf(key).forEach(e=>{ if(e.kind==="clock") (by[e.byId]=by[e.byId]||[]).push(e); });
@@ -1461,7 +1461,7 @@ function costCard(){
 }
 function homeDirector(){
   const o=(n,x)=>{ if(x) x.style.order=n; return x; };
-  return [el("div",{class:"cols"},el("div",null,o(1,mondayCard()),o(2,planCard()),o(3,requestCard()),o(6,weekAhead())),el("div",null,o(4,salesCard()),o(4,Week.card()),o(5,costCard()),el("h2",{text:"In the café today"}),homeChecks(),el("h3",{text:"Who’s on",style:"margin:1.2rem 0 .4rem"}),homeOn(),el("h2",{text:"Needs your attention"}),alertRows(alerts()),Changes.card()))];
+  return [el("div",{class:"cols"},el("div",null,o(1,mondayCard()),o(2,planCard()),o(3,requestCard()),o(6,weekAhead())),el("div",null,o(4,salesCard()),o(4,Day.sellers()),o(4,Week.card()),o(5,costCard()),el("h2",{text:"In the café today"}),homeChecks(),el("h3",{text:"Who’s on",style:"margin:1.2rem 0 .4rem"}),homeOn(),el("h2",{text:"Needs your attention"}),alertRows(alerts()),Changes.card()))];
 }
 function homeManager(){
   const so=dayClosed(today());
@@ -1488,8 +1488,9 @@ function homeTeam(){
     el("div",{class:"head"},el("h2",{text:"Your next shifts"}),TIMEOFF&&btnTo("Ask for time off",leaveDlg)),el("div",{class:"sheet"},mine.length?mine.map(([k,s])=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:k===today()?"Today":longDate(k)}),shiftAreas(s)&&el("div",{class:"small muted",text:shiftAreas(s)})),el("span",{class:"num",text:s.s+" to "+s.e}))):emptyRow("No shifts on the rota for the next 7 days."))];
 }
 function viewHome(){
+  if(lvl()>=2&&Day.on()) return Day.page();
   const h=new Date().getHours(), v={D:homeDirector,M:homeManager,C:homeChef,T:homeTeam}[role()]();
-  return [el("div",{class:"hello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),el("div",{class:"muted",text:longDate(today())}),lvl()>=2&&el("p",{class:"dayline",text:dayLine()})),...More.unread(),...v];
+  return [el("div",{class:"hello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),el("div",{class:"muted",text:longDate(today())}),lvl()>=2&&el("p",{class:"dayline",text:dayLine()})),lvl()>=2&&Day.bar(),...More.unread(),...v];
 }
 function viewOverview(){
   if(!figs()) return [el("h2",{text:"The last 7 days"}),hiddenNote(),el("h2",{text:"Needs your attention"}),alertRows(alerts())];
@@ -1603,7 +1604,7 @@ function render(soft){
   document.querySelectorAll("#main details[data-k]").forEach(d=>{ const o=unfolded.find(x=>x[0]===d.dataset.k); if(o) d.open=o[1]; }); /* what was folded open stays open */
 }
 $("whoBtn").addEventListener("click",()=>guard(()=>pickWho()));
-const goHome=()=>{ if(Simple.on()&&S.me) Simple.home(); else go(S.me?"home":"kitchen",S.me?"home":"today"); };
+const goHome=()=>{ Day.reset(); if(Simple.on()&&S.me) Simple.home(); else go(S.me?"home":"kitchen",S.me?"home":"today"); };
 $("homeBtn").addEventListener("click",goHome);
 $("figBtn").addEventListener("click",()=>showFigs(!S.figs));
 let lastTouch=Date.now(); ["pointerdown","keydown"].forEach(ev=>document.addEventListener(ev,()=>{lastTouch=Date.now();},true));
