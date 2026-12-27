@@ -88,7 +88,7 @@ const RecipePage=(()=>{
     const ta=(v,max)=>{const t=el("textarea",{maxlength:String(max||600)}); t.value=v||""; return t;};
     const method=ta(d.method,3000), storage=ta(d.storage), plating=ta(d.plating), algNote=ta(d.allergenNote);
     const shelf=el("input",{type:"text",maxlength:"80",value:d.shelf||""}), mname=el("input",{type:"text",maxlength:"80",value:d.menuName||"",placeholder:d.name});
-    const linesBox=el("div"), sum=el("p",{class:"banner sofar"}), whatGoes=el("h3"), whatFor=el("p",{class:"small muted"}), makes=el("span"), preview=el("p",{class:"banner"}), rows=[];
+    const linesBox=el("div"), sum=el("p",{class:"banner sofar"}), foot=el("dl",{class:"foot"}), whatGoes=el("h3"), whatFor=el("p",{class:"small muted"}), makes=el("span"), preview=el("p",{class:"banner"}), rows=[];
 
     /* ----- what goes in it ----- */
     const partOf=v=>{ if(!v) return null; const [k,id]=v.split(":"); return k==="r"?recById(id):ingById(id); };
@@ -134,11 +134,16 @@ const RecipePage=(()=>{
       const prep=type.value==="prep"; sell.hidden=prep; gpWrap.hidden=!costs()||lvl()<2; yWrap.hidden=!prep; const n=num(portions.value)||1;
       whatGoes.textContent=prep?"What goes in one batch?":"What goes in this dish?"; makes.textContent=prep?"One batch makes":"How many portions does it make?";
       whatFor.textContent=(prep?"":n===1?"Put in what one portion uses. ":"Put in what all "+n+" portions use. ")+"Weights in grams, liquids in ml, or a count.";
-      rows.forEach(r=>{ if(r.say) r.say(); }); drawAlg(); sum.hidden=!costs()||!collect().length; if(!costs()) return;
+      rows.forEach(r=>{ if(r.say) r.say(); }); drawAlg(); sum.hidden=foot.hidden=!costs()||!collect().length; if(!costs()) return;
       const tmp={portions:num(portions.value)||1,price:prep?0:num(price.value)||0,zeroVat:zero.checked,wastage:num(waste.value),targetGP:num(tgt.value),lines:collect()};
       if(!tmp.lines.length){ preview.textContent="Add ingredients and amounts to see the cost."; return; }
       const pc=portionCost(tmp), g=gpOf(tmp), gap=gapIn(recipeCalc(tmp))?"Some lines can’t be costed, so the real cost is higher. ":"";
       sum.textContent=gap+(prep?"So far a batch costs "+money(recipeCalc(tmp).cost)+", "+pence(pc)+" per "+yunit.value+".":"So far it costs "+money(recipeCalc(tmp).cost)+" to make"+(n===1?"":", "+money(pc)+" a portion")+". With wastage, "+money(costW(tmp))+(n===1?"":" a portion")+". "+(g==null?"Add a menu price to see the profit.":"Sold at "+money(tmp.price)+", it makes "+pct(g)+" gross profit."));
+      /* the same figures as the yellow box, set out like the foot of a receipt */
+      const row=(t,v,big)=>[el("dt",{class:big?"big":"",text:t}),el("dd",{class:big?"big":"",text:v})];
+      foot.replaceChildren(...[...row(prep?"Total for one batch":n===1?"Total to make":"Total for "+n+" portions",money(recipeCalc(tmp).cost),true),
+        ...(prep?row("Per "+yunit.value,pence(pc)):[...(n===1?[]:row("Per portion",money(pc))),...row("With "+Math.round(wasteOf(tmp)*1000)/10+"% wastage"+(n===1?"":", per portion"),money(costW(tmp)))]),
+        gap&&el("dt",{class:"small wide",text:"Not the full cost yet, because some lines have no price."})].filter(Boolean));
       preview.textContent=gap+(prep?"Costs "+money(recipeCalc(tmp).cost)+" a batch, "+(pc<0.1?"£"+pc.toFixed(4):money(pc))+" per "+yunit.value+"."
         :"Costs "+money(pc)+" a portion, "+money(costW(tmp))+" with wastage."+(g==null?"":" Makes "+pct(g)+" gross profit.")+" To hit "+pct(tgtOf(tmp))+", charge "+money(recPrice(tmp))+".");
     }
@@ -166,7 +171,7 @@ const RecipePage=(()=>{
     me.node=el("div",{class:"recpage"},crumb(rec?rec.name:d.type==="prep"?"Add a sub-recipe":"Add a recipe",rec?"Edit recipe":"",()=>leave(()=>{ render(); window.scrollTo(0,me.y); })),
       el("div",{class:"rcols"},
         el("div",null,card("The basics",field("Name",name),el("div",{class:"two"},field("What is it?",type),field("Category",section)),dls,el("div",{class:"two"},el("label",{class:"f"},makes,portions),yWrap)),
-          el("section",{class:"card pad1"},el("div",{class:"cardh"},whatGoes),el("div",{class:"in stack"},whatFor,linesBox,el("div",{class:"bar"},btnTo("Add a line",()=>{addLine(null); rows[rows.length-1].sel.box.focus();})),sum)),
+          el("section",{class:"card pad1"},el("div",{class:"cardh"},whatGoes),el("div",{class:"in stack"},whatFor,linesBox,el("div",{class:"bar"},btnTo("Add a line",()=>{addLine(null); rows[rows.length-1].sel.box.focus();})),sum,foot)),
           card("How to make it",field("Method",method),field("Plating and service",plating),el("div",{class:"two"},field("Storage",storage),field("Shelf life",shelf)),field("Keep this many ready each day (puts it on the prep list)",par))),
         el("div",null,card("Allergens",algSay,el("div",{class:"algs"},algs.map(a=>a.node)),field("Allergen and must-know notes",algNote)),costCard,sell)),extra,saveBtn);
     me.node.addEventListener("input",touch); me.node.addEventListener("change",touch);
