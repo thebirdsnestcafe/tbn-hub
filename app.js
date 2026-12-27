@@ -1276,8 +1276,8 @@ function alerts(){
     const lw=Object.keys(S.leave).filter(k=>S.leave[k].status==="asked").length; if(lw) add("warn",n(lw,"time off request is","time off requests are")+" waiting for an answer.","team","leave"); }
   if(boss()){
     const nx=dayKey(mondayOf(daysAgo(-7))), sh=(S.rota[nx]||{}).shifts||{}; if(S.team.length>1&&!Object.values(sh).some(d=>Object.values(d||{}).some(Boolean))) add("warn","Next week’s rota hasn’t been started.","team","rota");
-    fileList().forEach(f=>{ if(f.missing) return; const c=certState(f.expires); if(c==="fail") add("fail",f.name+" ran out on "+niceDate(f.expires)+".","biz","files"); else if(c==="warn") add("warn",f.name+" runs out on "+niceDate(f.expires)+".","biz","files"); });
-    const nf=fileList().filter(f=>f.missing).length; if(nf) add("warn",n(nf,"document isn’t","documents aren’t")+" on file yet.","biz","files");
+    fileList().forEach(f=>{ if(f.missing) return; const c=certState(f.expires); if(c==="fail") add("fail",f.name+(f.every?" was due on ":" ran out on ")+niceDate(f.expires)+".","biz","files"); else if(c==="warn") add("warn",f.name+(f.every?" is due on ":" runs out on ")+niceDate(f.expires)+".","biz","files"); });
+    const nf=fileList().filter(f=>f.missing&&!f.who).length; if(nf) add("warn",n(nf,"document or check has","documents and checks have")+" nothing on file yet.","biz","files");
     S.team.forEach(m=>{const st=S.staff[m.id]||{}; [["foodHygiene","food hygiene certificate"],["allergen","allergen training"]].forEach(([f,t])=>{const c=certState(st[f]), pg=lvl()>=2?["hr","people"]:[]; if(c==="fail") add("fail",m.name+"’s "+t+" has run out.",...pg); else if(c==="warn") add("warn",m.name+"’s "+t+" runs out on "+keyDate(st[f]).toLocaleDateString("en-GB")+".",...pg);});
       if(lvl()>=2&&m.role!=="Team"&&!m.pinHash) add("warn",m.name+" is a "+m.role+" with no PIN, so they can’t sign in yet.","hr","people"); });
   }
@@ -1607,25 +1607,9 @@ function viewRecords(){
   const rsel=el("select",{"aria-label":"How many days"},[[7,"Last 7 days"],[14,"Last 14 days"],[30,"Last 30 days"],[90,"Last 3 months"],[180,"Last 6 months"],[365,"Last 12 months"]].map(([v,t])=>el("option",{value:String(v),text:t,selected:v===14})));
   return [el("h2",{text:"The last 14 days"}),el("div",{class:"bar"},btnTo("Download a report for an inspector",()=>Rep.dlg(),true)),el("div",{class:"bar"},rsel,el("button",{class:"btn ghost",type:"button",text:"Read it on screen",onclick:async()=>{ const n=Number(rsel.value); if(n<=30||await Hub.history(dayKey(daysAgo(n)))) reportDlg(n); }})),el("p",{class:"muted",text:"Tap a day to see every check, reading and problem, with who logged it and when."}),el("div",{class:"days"},cells),el("div",{class:"legend small"},legend.map(([c,t])=>el("span",null,el("i",{style:"background:"+c}),t)))];
 }
-/* ----- documents: what an inspector may ask for, and when each one runs out ----- */
-const FGROUPS=["Risk assessments","Policies and insurance","Inspections and certificates","Training","Other"];
+/* ----- documents: the pages are in files.js ----- */
 const fileList=()=>Object.keys(S.files).map(id=>Object.assign({id:id},S.files[id]));
-const fileTag=f=>{ if(f.missing) return ["warn","Not on file"]; const c=certState(f.expires); return c==="fail"?["fail","Ran out "+niceDate(f.expires)]:c==="warn"?["warn","Runs out "+niceDate(f.expires)]:c==="ok"?["ok","In date until "+niceDate(f.expires)]:["plain","No end date"]; };
-function fileDlg(f){
-  const d=f||{name:"",group:"Other"}, name=el("input",{type:"text",maxlength:"120",value:d.name}), grp=el("select",null,FGROUPS.map(g=>el("option",{value:g,text:g,selected:g===d.group}))), exp=el("input",{type:"date",value:d.expires||""}), link=el("input",{type:"url",maxlength:"600",value:d.link||"",placeholder:"https://"}), notes=el("textarea",{maxlength:"600"}), have=el("input",{type:"checkbox",checked:!d.missing}); notes.value=d.notes||"";
-  openDlg(f?"Edit document":"Add document",[field("Name",name),field("Kind",grp),el("label",{class:"c"},have,"We have this one"),field("Runs out on (leave blank if it doesn’t)",exp),field("Link to the file, such as in Google Drive",link),field("Notes",notes)],
-   [el("button",{class:"btn",type:"button",text:"Save document",onclick:async()=>{ if(!name.value.trim()){toast("Type a name."); return;} if(link.value.trim()&&!/^https:\/\//.test(link.value.trim())){toast("The link needs to start with https://"); return;}
-      if(await saveDoc("files",f?f.id:null,{name:name.value.trim(),group:grp.value,expires:exp.value,link:link.value.trim(),notes:notes.value.trim(),missing:!have.checked})){ closeDlg(); toast("Document saved"); } }}),
-    f&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+f.name+"?","It comes off this list. The file itself isn’t touched.","Remove",()=>delDoc("files",f.id))}),cancelBtn()]);
-}
-function viewFiles(){
-  const L=fileList(), can=boss(), rk=f=>{const c=fileTag(f)[0]; return c==="fail"?0:c==="warn"?1:2;}, bad=L.filter(f=>rk(f)===0).length;
-  return [el("h2",{text:"Documents"}),bad?el("p",{class:"banner",text:bad+(bad===1?" document has":" documents have")+" run out. An inspector may ask to see "+(bad===1?"it.":"them.")}):null,
-    can&&el("div",{class:"bar"},btnTo("Add document",()=>fileDlg(null),true)),
-    ...FGROUPS.map(g=>{ const F=L.filter(f=>(FGROUPS.includes(f.group)?f.group:"Other")===g).sort((a,b)=>rk(a)-rk(b)||(a.expires||"9").localeCompare(b.expires||"9")||a.name.localeCompare(b.name)); return F.length?section(g,F.length,F.map(f=>{ const t=fileTag(f); return el("div",{class:"row",style:"flex-wrap:wrap"},el("div",{class:"grow"},el("div",{text:f.name}),f.notes&&el("div",{class:"small muted",text:f.notes})),el("span",{class:"tag "+t[0],text:t[1]}),
-      /^https:\/\//.test(f.link||"")&&el("a",{class:"btn ghost",href:f.link,target:"_blank",rel:"noopener noreferrer",text:"Open"}),can&&el("button",{class:"btn quiet",type:"button","aria-label":"Edit "+f.name,text:"Edit",onclick:()=>fileDlg(f)})); }),""):null; }),
-    !L.length&&el("div",{class:"sheet"},emptyRow("No documents yet."))];
-}
+const fileTag=f=>Docs.tag(f);
 function viewSetup(){
   const rm=(col,item,label)=>el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+label+"?","Past records keep the name. It just stops appearing from now on.","Remove",()=>delDoc(col,item.id))});
   const out=[];
@@ -1664,7 +1648,7 @@ function viewSetup(){
 }
 
 /* ---------- shell ---------- */
-const VIEWS={home:viewHome,todos:viewTodos,requests:viewRequests,social:()=>Social.view(),weekrep:()=>Week.report(),today:viewToday,prep:viewPrep,onmenu:viewOnMenu,roles:viewRoles,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:viewLog,leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,hrdocs:()=>Hr.docs(),training:()=>Hr.training(),sheets:()=>Hr.sheets(),board:()=>More.board(),gear:()=>More.gear(),plan:()=>More.plan(),tips:()=>More.tips(),overview:viewOverview,sales:viewSales,records:viewRecords,files:viewFiles,setup:viewSetup};
+const VIEWS={home:viewHome,todos:viewTodos,requests:viewRequests,social:()=>Social.view(),weekrep:()=>Week.report(),today:viewToday,prep:viewPrep,onmenu:viewOnMenu,roles:viewRoles,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:viewLog,leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,hrdocs:()=>Hr.docs(),training:()=>Hr.training(),sheets:()=>Hr.sheets(),board:()=>More.board(),gear:()=>More.gear(),plan:()=>More.plan(),tips:()=>More.tips(),overview:viewOverview,sales:viewSales,records:viewRecords,files:()=>Docs.view(),setup:viewSetup};
 function go(group,tab,cat){ guard(()=>{ if(tab==="today") S.ck=cat==="temps"?{page:"list",day:today(),list:"temps"}:{page:"week"}; go2(group,tab,tab==="today"?"":cat); }); }
 function go2(group,tab,cat){S.group=group; S.tab=tab; S.q=""; S.cat=cat||""; S.sup=""; render(); window.scrollTo(0,0);}
 function render(soft){
@@ -1709,7 +1693,7 @@ const Hub=(()=>{
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
   async function post(body){
     /* Plain text and no cookies: this is what lets a page on our own address talk to Google Apps Script. */
-    const c=new AbortController(), t=setTimeout(()=>c.abort(),body.do==="practice"?240000:45000);
+    const c=new AbortController(), t=setTimeout(()=>c.abort(),body.do==="practice"?240000:/^file(Add|Get)$/.test(body.do)?150000:45000);
     try{ const r=await fetch(window.TBN_API,{method:"POST",body:JSON.stringify(Object.assign({device:device},S.practice?{practice:true,as:S.as||undefined}:null,body)),credentials:"omit",redirect:"follow",signal:c.signal}); if(!r.ok) throw new Error("http "+r.status); return JSON.parse(await r.text()); }
     finally{ clearTimeout(t); }
   }
@@ -1784,8 +1768,10 @@ const Hub=(()=>{
     catch(e){ online(false); render(); setTimeout(hello,5000); }
   }
   async function enter(body){ let r; try{ r=await post(body); }catch(e){ toast("No connection. Try again in a moment."); return false; } if(!r.ok){ toast(r.message); return false; } device=r.device; store.set("tbn-device",device); S.gate="loading"; render(); await sync(); if(r.code) codeDlg(r.code); if(live().length) run(); return true; }
+  /* documents: a file goes up or comes off, and the new list comes straight back */
+  async function docs(body){ const r=await ask(Object.assign({known:revs},body)); if(!r) return false; take(r); render(true); return true; }
   async function newCode(){ const r=await ask({do:"newCafeCode"}); if(!r) return null; device=r.device; store.set("tbn-device",device); return r.code; }
-  return {save,login,lock,swap,sync,ask,history,hello,enter,newCode,busyBtn:null,covers:k=>!!(older&&older.since<=k),waiting:()=>live().length,held:()=>queue.filter(q=>!q.session),discard:()=>{ queue=queue.filter(q=>q.session); keepQ(); sync(); render(); }};
+  return {save,login,lock,swap,sync,ask,docs,history,hello,enter,newCode,busyBtn:null,covers:k=>!!(older&&older.since<=k),waiting:()=>live().length,held:()=>queue.filter(q=>!q.session),discard:()=>{ queue=queue.filter(q=>q.session); keepQ(); sync(); render(); }};
 })();
 function codeDlg(code){ const t=el("input",{type:"text",readonly:true,value:code,"aria-label":"Café code"}); openDlg("Your café code",[el("p",{text:"Every phone or tablet needs this once. Write it down now, because it won’t be shown again. If you lose it, make a new one in Set-up."}),t],[el("button",{class:"btn",type:"button",text:"Copy it",onclick:async()=>{ try{await navigator.clipboard.writeText(code); toast("Copied");}catch(e){t.select();} }}),el("button",{class:"btn ghost",type:"button",text:"I’ve got it",onclick:closeDlg})]); }
 function gateBtn(label,fn){ const b=el("button",{class:"btn",type:"button",text:label}); b.addEventListener("click",async()=>{ b.disabled=true; try{await fn();}finally{b.disabled=false;} }); return b; }

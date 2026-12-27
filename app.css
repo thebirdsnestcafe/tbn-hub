@@ -245,7 +245,7 @@ details>summary{cursor:pointer;min-height:2.75rem;display:flex;align-items:cente
 .chip[aria-pressed="true"]{background:var(--fail);border-color:var(--fail);color:var(--surface);font-weight:700}
 .chip.pick[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 label.f{display:block;font-weight:700} label.f span{display:block;margin-bottom:.3rem} label.f :is(input,select,textarea){font-weight:400}
-input[type=text],input[type=number],input[type=date],input[type=time],input[type=password],input[type=file],input[type=search],input[type=tel],input[type=email],select,textarea{width:100%;padding:.65rem .85rem;border:1.5px solid var(--edge);border-radius:12px;background:var(--surface);min-height:3.1rem}
+input[type=text],input[type=number],input[type=date],input[type=time],input[type=password],input[type=file],input[type=search],input[type=tel],input[type=email],input[type=url],select,textarea{width:100%;padding:.65rem .85rem;border:1.5px solid var(--edge);border-radius:12px;background:var(--surface);min-height:3.1rem}
 textarea{min-height:5.500rem;resize:vertical}
 label.c{display:flex;gap:.7rem;align-items:center;min-height:2.9rem} input[type=checkbox],input[type=radio]{accent-color:var(--accent)} label.c input{width:1.5rem;height:1.5rem;flex:none}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;align-items:end}
@@ -384,11 +384,14 @@ details.step{border-top:1px solid var(--line)} details.step summary{display:flex
 .theirs{margin-top:1rem;border:1px solid var(--line);border-radius:18px;background:var(--surface)} .theirs[open]{background:none} .theirs>.qs{padding:.8rem} .jobq{padding:.7rem 0;border-top:1px solid var(--line)} .jobq p{margin:0 0 .5rem} .jobs .in .chips{margin:.2rem 0 .6rem}
 :is(.jobs details,.theirs)>summary{justify-content:space-between;color:var(--soft-ink);font-weight:700} :is(.jobs details,.theirs)>summary::after{content:"⌄";font-size:1.3rem;line-height:1} :is(.jobs details,.theirs)[open]>summary::after{content:"⌃"}
 @media (max-width:560px){.uses .row.sun .grow{flex-basis:100%}}
+/* ---- documents ---- */
+.docrow{flex-wrap:wrap;align-items:flex-start} .docrow .label{font-weight:700} .docrow .tags{margin-top:.35rem} .docrow .grow{flex:1 1 18rem} .docrow .acts{flex-basis:auto} .why{margin-top:.3rem} .why summary{cursor:pointer;color:var(--soft-ink);padding:.35rem 0} .why p{margin:.1rem 0 .3rem;max-width:44rem;line-height:1.5} .docimg{display:block;max-width:100%;height:auto;margin-top:1rem;border-radius:12px}
+@media (max-width:43.74rem){.docrow .acts{flex-basis:100%}}
+/* ---- the logo takes you home ---- */
+.homeb{display:flex;align-items:center;gap:inherit;padding:0;border:0;background:none;color:inherit;font:inherit;min-height:3rem;border-radius:14px}
 /* what the law says */
 .crumb:has(.law){flex-wrap:wrap} .crumb:has(.law)>:not(.law):not(button){flex:1 1 0;min-width:0} .law{flex:1 0 100%;margin:.6rem 0 0} .law>summary{display:inline-flex;align-items:center;gap:.4rem;min-height:2.75rem;cursor:pointer;font-weight:700;color:var(--soft-ink);list-style:none} .law>summary::-webkit-details-marker{display:none} .law>summary::after{content:"⌄";font-size:1.3rem;line-height:1} .law[open]>summary::after{content:"⌃"}
 .lawin{padding:1rem 1.1rem;border:1px solid var(--line);border-radius:18px;background:var(--surface)} .lawpart+.lawpart{margin-top:1rem;padding-top:1rem;border-top:1px solid var(--line)} .lawpart h4{margin:0 0 .4rem;font-family:var(--display);font-size:1rem} .lawpart ul{margin:0;padding-left:1.2rem} .lawpart li+li{margin-top:.45rem} .lawin>p{margin:1rem 0 0} .lawin a{display:block;width:fit-content;color:var(--muted);font-size:.85rem;font-weight:400;text-underline-offset:2px}
 /* three answers fit on a narrow phone */ @media(max-width:30rem){.q{min-width:0} .q h3{overflow-wrap:anywhere} .yn{flex-wrap:wrap}}
-/* ---- the logo takes you home ---- */
-.homeb{display:flex;align-items:center;gap:inherit;padding:0;border:0;background:none;color:inherit;font:inherit;min-height:3rem;border-radius:14px}
 /* ---- messages while a pop-up is open go at the top of the screen, inside it ---- */
 dialog #toast{top:calc(.9rem + env(safe-area-inset-top,0px));bottom:auto;border-radius:16px;background:#A93526;color:#fff;font-weight:700;box-shadow:0 6px 24px rgba(0,0,0,.35)}
