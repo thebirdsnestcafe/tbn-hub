@@ -4,21 +4,21 @@
    It only changes what is shown first. Who may open what is still decided by mayOpen() and by the server. */
 const Simple=(()=>{
   const store={get(k){ try{ return JSON.parse(localStorage.getItem(k)||"[]"); }catch(e){ return []; } },set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }};
-  let at="", last=null, costing=false; /* costing: the Menu page is showing Costing instead of the dish cards */ /* at: "" is Today, "more" is Everything else, "week" is looking back over the week */
+  let at="", last=null, costing=false, day=null; /* day: the day the first page is showing, or null for today */ /* costing: the Menu page is showing Costing instead of the dish cards */ /* at: "" is Today, "more" is Everything else, "week" is looking back over the week */
   const on=()=>!window.TBN_FULL&&!S.gate&&lvl()<2;
   const pages=()=>NAV.flatMap(g=>g[2].filter(mayOpen).map(t=>({group:g[0],tab:t[0],name:t[1]})));
   const find=tab=>pages().find(p=>p.tab===tab);
 
   /* ---------- where people are ---------- */
-  const home=()=>guard(()=>{ at=""; go2("home","home"); }), more=()=>guard(()=>{ at="more"; go2("home","home"); }), menu=()=>guard(()=>{ costing=false; go2("menu","recipes"); });
+  const home=()=>guard(()=>{ at=""; day=null; go2("home","home"); }), more=()=>guard(()=>{ at="more"; go2("home","home"); }), menu=()=>guard(()=>{ costing=false; go2("menu","recipes"); });
   function week(){ guard(()=>{ at="week"; S.ck={page:"week"}; go2("kitchen","today"); }); }
   const open=p=>p.tab==="today"?week():p.tab==="recipes"?menu():go(p.group,p.tab);
   /* Runs before every draw. Today's checks live on the Today page, so the day page only opens for closing the day. */
   function route(){
     if(!on()) return; const id=S.me?S.me.id:null;
-    if(id!==last){ last=id; at=""; if(id&&S.tab==="today"&&!S.draft){ S.group="home"; S.tab="home"; } }
+    if(day&&day>=today()) day=null; if(id!==last){ last=id; at=""; day=null; if(id&&S.tab==="today"&&!S.draft){ S.group="home"; S.tab="home"; } }
     if(!id||S.tab!=="today") return; const c=S.ck;
-    if((c.page==="day"&&c.day===today()&&!c.close)||(c.page==="week"&&at!=="week")){ at=""; S.group="home"; S.tab="home"; }
+    if((c.page==="day"&&!c.close&&(c.day===today()||at!=="week"))||(c.page==="week"&&at!=="week")){ if(c.page==="day") day=c.day<today()?c.day:null; at=""; S.group="home"; S.tab="home"; } /* finishing with another day's list goes back to that day */
   }
   /* The menu for each role. WIDE ones drop into More on a phone. COSTING pages are opened from the Costing side of the Menu page. */
   const BAR={T:["allergens","board","todos"],C:["prep","allergens","recipes","board","todos","requests"],M:["allergens","recipes","board","todos","requests"],"-":["allergens"]}, WIDE=["board","todos","requests"], COSTING=["onmenu","subs","ingredients","tocheck","menugp","prices"], ICON={allergens:"allergens",prep:"prep",recipes:"menu",board:"board",todos:"todos",requests:"requests"};
@@ -101,8 +101,8 @@ const Simple=(()=>{
     const inside=[el("span",{class:"grow"},el("span",{class:"small",text:n.done?"":"Do this next"}),el("span",{class:"big",text:n.title}),el("span",{text:n.sub})),!n.done&&el("span",{class:"chev","aria-hidden":"true",text:"›"})];
     const past=lvl()>=1?daysBetween(dayKey(daysAgo(7)),dayKey(daysAgo(1))).filter(d=>!dayClosed(d)).length:0, off=TIMEOFF&&lvl()>=1&&boss()?askedLeave().length:0, told=find("requests")?reqs().filter(r=>["yes","no","done","back"].includes(r.status)).length:0, jobs=todos().filter(t=>mineToo(t)&&!t.done&&t.due&&t.due<=k).length;
     const also=[past&&["warn",past===1?"One day in the last week isn’t closed":past+" days in the last week aren’t closed",week],told&&["warn",told===1?"You have an answer to a request":"You have answers to "+told+" requests",()=>go("home","requests")],off&&["warn",off===1?"Someone has asked for time off":off+" people have asked for time off",()=>go("team","leave")],jobs&&["warn",jobs===1?"You have 1 job today":"You have "+jobs+" jobs today",()=>go("home","todos")]].filter(Boolean);
-    return [el("div",{class:"hello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),el("div",{class:"muted",text:longDate(k)+(shift?". You’re on "+shift.s.s+" to "+shift.s.e+".":"")})),
-      pointer("now"),...More.unread(),
+    return [el("div",{class:"hello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),shift&&el("div",{class:"muted",text:"You’re on "+shift.s.s+" to "+shift.s.e+"."})),
+      dayBar(k),pointer("now"),...More.unread(),
       n.done?el("div",{class:"nextup done"},inside):el("button",{class:"nextup",type:"button",onclick:n.go},inside),
       food.length>0&&el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:"Every time you cook, reheat or cool food"})),food.map(l=>ckRow(null,FOOD[l][0],FOOD[l][1],()=>addFood(l,k)))),
       el("section",{class:"card today5"},el("div",{class:"cardh"},el("h3",{text:theirs.length||L.some(l=>part(l,k,false).total)?"Your checks today":"Today’s checks"}),my.length>0&&el("span",{class:"count",text:my.filter(l=>part(l,k,true).full).length+" of "+my.length})),
@@ -115,6 +115,31 @@ const Simple=(()=>{
       el("div",{class:"big2"},btnTo("A delivery has come",deliveryDlg),btnTo("Something’s wrong",problemDlg),
         rest.map(l=>btnTo(FOOD[l][0],()=>addFood(l,k))),
         btnTo(clockedIn(S.me.id)?"Clock out":"Clock in",clockToggle))].filter(Boolean);
+  }
+
+  /* ---------- another day ----------
+     The arrows on the first page look back over other days. Nothing here changes the rules: a day can still only be filled in for a week, and never once it is closed. */
+  const FAR=395; /* sign-offs are only sent for the last 400 days */
+  async function show(k){
+    const now=today(), first=dayKey(daysAgo(FAR)); if(k>now) k=now; if(k<first){ toast("That’s as far back as HQ goes here."); return; }
+    if(k<dayKey(daysAgo(34))&&!Hub.covers(k)&&!await Hub.history(addDays(k,-31)>first?addDays(k,-31):first)) return; /* a month at a time, so stepping back doesn't wait on every tap */
+    guard(()=>{ day=k===now?null:k; at=""; go2("home","home"); });
+  }
+  const dayName=k=>k===today()?"Today":k===addDays(today(),-1)?"Yesterday":"";
+  function dayBar(k){ const n=dayName(k), past=k<today(), step=(d,t,label)=>el("button",{class:"step",type:"button","aria-label":label,text:t,disabled:d>0&&!past,onclick:()=>show(addDays(k,d))}), year=k.slice(0,4)!==today().slice(0,4)?" "+k.slice(0,4):"";
+    return el("div",{class:"daybar"+(past?" past":"")},step(-1,"‹","The day before"),el("div",{class:"grow","aria-live":"polite"},n&&el("b",{text:n}),el("span",{class:n?"muted":"only",text:longDate(k)+year})),step(1,"›","The day after"),past&&el("button",{class:"btn",type:"button",text:"Back to today",onclick:home})); }
+  function pastPage(k){
+    const so=dayClosed(k), open=canFill(k), L=listsFor(k), en=entriesOf(k), any=!!so||daysBetween(k,k).length>0, more=EXTRA.filter(l=>!L.includes(l)&&ckItems(l).length), n=L.filter(l=>ckState(l,k).full).length;
+    const line=l=>{ const s=ckState(l,k); return ckRow(dotOf(s.full,s.any),CK[l],(s.full?"Finished":s.any?s.done+" of "+s.total+" done":open?"Not started":"Not filled in")+(s.last?" · last by "+stamp(s.last.by,s.last.at)+addedLate(s.last,k):""),()=>openList(k,l)); };
+    const wrong=en.filter(e=>e.kind==="problem"||e.kind==="log"||(e.status==="fail"&&["check","temp","probe","cool"].includes(e.kind))), came=Object.keys(S.deliveries).map(id=>Object.assign({id:id},S.deliveries[id])).filter(d=>dayKey(new Date(d.at))===k).sort((a,b)=>a.at-b.at);
+    return [dayBar(k),
+      el("p",{class:"banner"},el("b",{text:so?"This day is closed. ":open?"This day isn’t closed yet. ":any?"This day was never closed. ":"Nothing was written down for this day. "}),so?"Closed by "+stamp(so.by,so.at)+". You can look, but not change it.":open?"You can still fill in what was missed. HQ keeps the date and time you really add it.":any?"It’s more than a week ago, so you can look but not change it.":""),
+      (any||open)&&el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:"Checks"}),el("span",{class:"count",text:n+" of "+L.length+" finished"})),L.map(line),
+        open&&lvl()>=1&&ckRow(dotOf(false,false),"Close this day","Once everything that can be filled in is done",()=>ck({page:"day",day:k,close:true})),
+        so&&lvl()>=1&&ckRow(dotOf(true,true),"How the day was closed","By "+so.by,()=>ck({page:"day",day:k,close:true})),
+        open&&more.length>0&&el("div",{class:"cardf"},more.map(l=>btnTo("Add: "+CK[l].toLowerCase(),()=>addFood(l,k))))),
+      wrong.length>0&&section("What went wrong",wrong.length,wrong.map(e=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{class:"label",text:e.label+(e.value!=null?", "+deg(e.value):"")}),e.reason&&el("div",{class:"small",text:"What was wrong: "+e.reason}),e.action&&el("div",{class:"small",text:"What was done or needs doing: "+e.action}),el("div",{class:"small muted",text:stamp(e.by,e.at)+(e.resolvedBy?" · sorted by "+e.resolvedBy:"")}))))),
+      came.length>0&&section("Deliveries",came.length,came.map(d=>ckRow(dotOf(d.done,true),d.supplier,stamp(d.by,d.at),()=>ck({page:"delivery",id:d.id}))))].filter(Boolean);
   }
 
   /* ---------- everything else ---------- */
@@ -166,14 +191,14 @@ const Simple=(()=>{
   function view(){
     if(!on()) return null;
     if(!S.me) return S.tab==="allergens"?withHelp("allergens"):door();
-    if(S.tab==="home") return at==="more"?morePage():nowPage();
+    if(S.tab==="home") return at==="more"?morePage():day?pastPage(day):nowPage();
     if(S.tab==="allergens") return withHelp("allergens");
     const c=S.ck, v=()=>VIEWS[S.tab]();
     if(S.tab==="today"){
       if(c.page==="week") return [crumb("This week’s checks",null,more),...v()];
       if(c.page==="review") return v();
       const out=v(), locked=c.page==="delivery"?!S.deliveries[c.id]||S.deliveries[c.id].done:!canFill(c.day), k=c.page==="delivery"?"delivery":c.page==="day"?"close":QLISTS.includes(c.list)?"q":c.list==="temps"?"temps":"food";
-      if(c.page==="day"){ if(c.day===today()&&c.close) out.splice(0,dayClosed(c.day)||lvl()<1?2:3,Law.under(crumb("Close the day",longDate(c.day),home,!!dayClosed(c.day)),"day")); if(locked||lvl()<1||c.day!==today()) return out; }
+      if(c.page==="day"){ if(c.close) out.splice(0,dayClosed(c.day)||lvl()<1?2:3,Law.under(crumb(c.day===today()?"Close the day":dayClosed(c.day)?"How the day was closed":"Close this day",longDate(c.day),()=>show(c.day),!!dayClosed(c.day)),"day")); if(locked||lvl()<1||c.day!==today()) return out; }
       if(c.page==="list"&&!locked) split(c,out);
       if(!locked) out.splice(1,0,el("div",{class:"howrow"},pointer(k),c.page==="list"&&k==="q"&&progress(c)));
       return out;

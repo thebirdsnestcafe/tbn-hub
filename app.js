@@ -801,6 +801,8 @@ const addDays=(k,n)=>{const d=keyDate(k); d.setDate(d.getDate()+n); return dayKe
 const canFill=day=>!dayClosed(day)&&day<=today()&&day>=dayKey(daysAgo(7));
 const ckItems=list=>list==="temps"?S.units:checkList().filter(c=>c.list===list);
 const ckNeed=list=>list==="temps"?2:1;
+/* A reading keeps the time it was taken. If it only reached HQ on a later day, say so, so it never looks as if it was written down at the time. */
+const addedLate=(e,day)=>e.received&&e.received.slice(0,10)>day?" · written down later, "+niceDate(e.received.slice(0,10))+" at "+e.received.slice(11,16):"";
 /* The readings for one fridge or one food on one day */
 function readings(list,id,day){ const out=[], en=enOf(day); for(const k in en){ const e=en[k]; if(!e||e.unit!==id) continue;
     if(list==="temps"?e.kind==="temp":list==="cook"?e.kind==="probe"&&(e.type==="cook"||e.type==="reheat"):list==="hothold"?e.kind==="probe"&&e.type==="hot":e.kind==="cool"&&e.type==="start") out.push(Object.assign({key:k,fin:list==="cool"?en["cf_"+k.slice(3)]:null},e)); }
@@ -929,8 +931,8 @@ function readingRow(list,x,e,day,locked){
   const bin=(k,what)=>!locked&&who()&&(e.byId===who().id||lvl()>=1)&&el("button",{class:"bin",type:"button","aria-label":"Remove "+what,text:"✕",onclick:()=>confirmDlg("Remove this reading?","It stays in the record of changes with your name.","Remove",()=>logEntry(k,null,{day:day}))});
   const col=st=>el("span",{class:"deg "+st});
   const line=(v,st,at,extra)=>{const b=col(st); b.textContent=deg(v); return el("div",null,b," at "+time(at)+(extra?" · "+extra:""));};
-  if(list==="cool"){ const f=e.fin; return el("div",{class:"rd"},el("div",{class:"grow"},el("div",{text:"Start: "+deg(e.value)+" at "+time(e.at)}),f?line(f.value,f.status,f.at,"finished in "+(f.qty||Math.round((f.at-e.at)/60000)+" minutes")):!locked&&el("button",{class:"btn ghost",type:"button",text:"Add finish temp",onclick:()=>readingDlg(list,x,day,e)}),f&&f.action&&el("div",{class:"small",text:"Action: "+f.action}),el("div",{class:"small muted",text:stamp((f||e).by,(f||e).at)})),f?bin("cf_"+e.key.slice(3),"finish temperature"):bin(e.key,"start temperature")); }
-  return el("div",{class:"rd"},el("div",{class:"grow"},line(e.value,e.status,e.at,list==="cook"?PROBE_TYPES[e.type]+(e.qty?", "+e.qty:""):""),e.action&&el("div",{class:"small",text:"Action: "+e.action}),el("div",{class:"small muted",text:stamp(e.by,e.at)})),bin(e.key,"reading"));
+  if(list==="cool"){ const f=e.fin; return el("div",{class:"rd"},el("div",{class:"grow"},el("div",{text:"Start: "+deg(e.value)+" at "+time(e.at)}),f?line(f.value,f.status,f.at,"finished in "+(f.qty||Math.round((f.at-e.at)/60000)+" minutes")):!locked&&el("button",{class:"btn ghost",type:"button",text:"Add finish temp",onclick:()=>readingDlg(list,x,day,e)}),f&&f.action&&el("div",{class:"small",text:"Action: "+f.action}),el("div",{class:"small muted",text:stamp((f||e).by,(f||e).at)+addedLate(f||e,day)})),f?bin("cf_"+e.key.slice(3),"finish temperature"):bin(e.key,"start temperature")); }
+  return el("div",{class:"rd"},el("div",{class:"grow"},line(e.value,e.status,e.at,list==="cook"?PROBE_TYPES[e.type]+(e.qty?", "+e.qty:""):""),e.action&&el("div",{class:"small",text:"Action: "+e.action}),el("div",{class:"small muted",text:stamp(e.by,e.at)+addedLate(e,day)})),bin(e.key,"reading"));
 }
 function readingDlg(list,x,day,start){
   if(!needWho(()=>readingDlg(list,x,day,start))) return;
