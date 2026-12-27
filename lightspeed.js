@@ -25,18 +25,20 @@ var LightspeedSales=(function(){
   function dayOf(v){ var m=/^(\d\d)\/(\d\d)\/(\d\d) \d\d:\d\d/.exec(v); if(!m||+m[2]>12||+m[1]>31) throw new Problem("There is a date that can’t be read: "+String(v).slice(0,20)); return "20"+m[3]+"-"+m[2]+"-"+m[1]; }
   function odd(list,known,type){ if(known.indexOf(type)<0&&list.indexOf(type)<0) list.push(type); }
   function money(p){ return (p<0?"-":"")+"£"+(Math.abs(p)/100).toFixed(2); }
+  /* Sales with VAT by the hour each line was rung in. */
+  function hoursOf(h){ var o={}; Object.keys(h).forEach(function(k){ if(h[k]) o[k]=h[k]/100; }); return o; }
   /* today: yyyy-mm-dd. Today is left out because it isn't finished. */
   function read(receipts,lines,today){
     var R=table(receipts,NEED_R,"receipts"), T=table(lines,NEED_T,"transactions"), D={}, billsR={}, billsT={}, warn=[], oddR=[], oddT=[], training=0;
-    function at(day){ return D[day]||(D[day]={r:0,net:0,t:0,disc:0,ref:0,cov:0,bills:0,items:{}}); }
+    function at(day){ return D[day]||(D[day]={r:0,net:0,t:0,disc:0,ref:0,cov:0,bills:0,orders:0,hours:{},items:{}}); }
     R.forEach(function(f){
       if(f("Mode")!=="Prod"){ training++; return; } odd(oddR,KNOWN_R,f("Type")); if(f("Type")==="FLOAT") return;
       var d=at(dayOf(f("Date"))), tot=pence(f,"Total"); d.r+=tot; d.cov+=number(f("Covers"),"Covers");
-      if(tot<0) d.ref-=tot; if(tot>0) d.bills++; billsR[f("Account")]=(billsR[f("Account")]||0)+tot;
+      if(tot<0) d.ref-=tot; if(tot>0) d.bills++; if(f("Type")==="SALE") d.orders++; billsR[f("Account")]=(billsR[f("Account")]||0)+tot;
     });
     T.forEach(function(f){
       if(f("Mode")!=="Prod") return; odd(oddT,KNOWN_T,f("Type"));
-      var d=at(dayOf(f("Date"))), p=pence(f,"FinalPrice"), n=f("Item").trim(); d.t+=p; d.net+=number(f("PreTax"),"PreTax")*100; d.disc+=pence(f,"Discount"); billsT[f("Account")]=(billsT[f("Account")]||0)+p;
+      var d=at(dayOf(f("Date"))), p=pence(f,"FinalPrice"), n=f("Item").trim(), h=+f("Date").slice(9,11); d.t+=p; d.hours[h]=(d.hours[h]||0)+p; d.net+=number(f("PreTax"),"PreTax")*100; d.disc+=pence(f,"Discount"); billsT[f("Account")]=(billsT[f("Account")]||0)+p;
       if(!n) n="(no name)"; var k="k"+n, i=d.items[k]||(d.items[k]={n:n,q:0,t:0}); i.q+=number(f("Qty"),"Qty"); i.t+=p;
     });
     if(oddR.length||oddT.length) warn.push("New kinds of line, not seen before: "+oddR.concat(oddT).join(", ")+". Check these days against Lightspeed.");
@@ -45,7 +47,7 @@ var LightspeedSales=(function(){
     Object.keys(D).sort().forEach(function(day){
       var d=D[day]; if(d.r!==d.t) bad.push(day+" ("+money(d.r)+" and "+money(d.t)+")");
       d.net=Math.round(d.net+(d.net<0?-1e-6:1e-6)); if(today&&day>=today) return; if(!d.r&&!Object.keys(d.items).length) return; /* closed days get no row, so they never look like a £0 day */
-      days.push({day:day,gross:d.r/100,net:d.net/100,vat:(d.r-d.net)/100,discounts:d.disc/100,refunds:d.ref/100,covers:Math.round(d.cov),bills:d.bills,
+      days.push({day:day,gross:d.r/100,net:d.net/100,vat:(d.r-d.net)/100,discounts:d.disc/100,refunds:d.ref/100,covers:Math.round(d.cov),bills:d.bills,orders:d.orders,hours:hoursOf(d.hours),
         items:Object.keys(d.items).map(function(k){ var i=d.items[k]; return {n:i.n.slice(0,120),q:Math.round(i.q*100)/100,t:i.t/100}; }).filter(function(i){ return i.q||i.t; }).sort(function(a,b){ return b.t-a.t||b.q-a.q||(a.n<b.n?-1:1); })});
     });
     if(bad.length) throw new Problem("The two files don’t agree, so nothing was imported. Check both cover the same dates: "+bad.slice(0,5).join("; ")+(bad.length>5?" and "+(bad.length-5)+" more":"")+".");
