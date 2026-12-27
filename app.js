@@ -39,7 +39,7 @@ const NAV=[
 /* ---------- state ---------- */
 const S={db:null,user:null,canEdit:false,confirmed:false,slow:false,dead:false,
   team:[],units:[],checks:[],dishes:[],ingredients:[],recipes:[],days:{},stock:{},staff:{},sales:{},rota:{},settings:{},
-  whoId:null,group:"kitchen",tab:"today",avoid:new Set(),open:new Set(),week:0,q:"",cat:"",sup:"",sort:"gap",inv:null,invTried:false,orders:{},sun:null,todos:{},requests:{},leave:{},cashups:{},signoffs:{},deliveries:{},files:{},ncass:{},algchanges:{},people:{},hr:{},hrlog:{},posts:{},gear:{},tips:{},hols:{},plan:{},backup:null,rev:null,ck:{page:"week"},ckView:"0",ckAdd:{},ckOpen:new Set(),draft:null,sig:null,suppliers:{},banking:null,costImport:null,imap:new Map(),rmap:new Map()};
+  whoId:null,group:"kitchen",tab:"today",avoid:new Set(),open:new Set(),week:0,q:"",cat:"",sup:"",sort:"gap",inv:null,invTried:false,orders:{},sun:null,todos:{},requests:{},leave:{},cashups:{},signoffs:{},deliveries:{},files:{},ncass:{},algchanges:{},people:{},hr:{},hrlog:{},posts:{},gear:{},tips:{},hols:{},mails:{},plan:{},backup:null,rev:null,ck:{page:"week"},ckView:"0",ckAdd:{},ckOpen:new Set(),draft:null,sig:null,suppliers:{},banking:null,costImport:null,imap:new Map(),rmap:new Map()};
 const $=id=>document.getElementById(id);
 function el(tag,props,...kids){
   const n=document.createElement(tag);
@@ -1461,7 +1461,7 @@ function costCard(){
 }
 function homeDirector(){
   const o=(n,x)=>{ if(x) x.style.order=n; return x; };
-  return [el("div",{class:"cols"},el("div",null,o(1,mondayCard()),o(2,planCard()),o(3,requestCard()),o(6,weekAhead())),el("div",null,o(4,salesCard()),o(4,Day.sellers()),o(4,Week.card()),o(5,costCard()),el("h2",{text:"In the café today"}),homeChecks(),el("h3",{text:"Who’s on",style:"margin:1.2rem 0 .4rem"}),homeOn(),el("h2",{text:"Needs your attention"}),alertRows(alerts()),Changes.card()))];
+  return [el("div",{class:"cols"},el("div",null,o(1,mondayCard()),o(2,planCard()),o(3,requestCard()),o(3,Mails.card()),o(6,weekAhead())),el("div",null,o(4,salesCard()),o(4,Day.sellers()),o(4,Week.card()),o(5,costCard()),el("h2",{text:"In the café today"}),homeChecks(),el("h3",{text:"Who’s on",style:"margin:1.2rem 0 .4rem"}),homeOn(),el("h2",{text:"Needs your attention"}),alertRows(alerts()),Changes.card()))];
 }
 function homeManager(){
   const so=dayClosed(today());
@@ -1551,7 +1551,7 @@ function viewSetup(){
   const mails=el("input",{type:"text",value:(S.settings.alertEmails||[]).join(", "),placeholder:"one or more email addresses"}), on=el("input",{type:"checkbox",checked:!!S.settings.alertsOn});
   const od=S.settings.openDays||[], dayBox=DAYS.map((t,i)=>{const v=(i+1)%7; return [v,el("input",{type:"checkbox",checked:od.includes(v)}),t];});
   const by=el("input",{type:"text",inputmode:"numeric",value:String(S.settings.openBy||10)}), cb=el("input",{type:"text",inputmode:"numeric",value:String(S.settings.closeBy||18)}), from=el("input",{type:"date",value:S.settings.alertsFrom||""});
-  out.push(el("h2",{text:"Email alerts"}),el("p",{class:"muted",text:"A problem emails you straight away. Missed checks, missed temperatures and a forgotten weekly order email you once that day. So does a job with a reminder on it, and anything about to run out or due a service. A new request or time off request is emailed as it comes in. What the team changed is emailed once each evening. A round-up comes on Mondays. Nothing about HR, home jobs or amounts of money is ever emailed."}),
+  out.push(el("h2",{text:"Email alerts"}),el("p",{class:"muted",text:"A problem emails you straight away. Missed checks, missed temperatures and a forgotten weekly order email you once that day. So does a job with a reminder on it, and anything about to run out or due a service. A new request is emailed with what it says, as it comes in. For staffing requests and time off, the reasons stay in HQ. What the team changed is emailed once each evening. A round-up comes on Mondays. Nothing about HR, home jobs or amounts of money is ever emailed."}),
     el("label",{class:"c"},on,"Send email alerts"),field("Send them to",mails),el("p",{text:"Days we’re open"}),el("div",{class:"chips"},dayBox.map(x=>el("label",{class:"c"},x[1],x[2]))),
     el("div",{class:"two"},field("Opening checks done by (hour, 24h)",by),field("Closing checks done by (hour, 24h)",cb)),field("Start missed-check alerts from",from),
     el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Save alerts",onclick:async()=>{ const list=mails.value.split(/[,;\s]+/).filter(Boolean); if(on.checked&&!list.length){toast("Add an email address first."); return;} const hr=(n,d)=>{const v=num(n.value); return v!=null&&v>=0&&v<=23?Math.round(v):d;};
@@ -1613,7 +1613,7 @@ $("dlg").addEventListener("click",e=>{ if(e.target===$("dlg")) closeDlg(); });
 window.addEventListener("beforeprint",()=>{ const d=$("dlg").querySelector(".dlg"), r=RecipePage.paper(); $("print").replaceChildren(...($("dlg").open&&d?[d.cloneNode(true)]:r?[el("div",{class:"dlg"},r.cloneNode(true))]:[])); });
 window.addEventListener("afterprint",()=>$("print").replaceChildren());
 /* ---------- talking to the Google Sheet ---------- */
-const SMAP={days:"days",stock:"stock",rota:"rota",staff:"staff",orders:"orders",leave:"leave",todos:"todos",requests:"requests",suppliers:"suppliers",cashups:"cashups",banking:"banking",sales:"sales",signoffs:"signoffs",deliveries:"deliveries",files:"files",ncass:"ncass",algchanges:"algchanges",feedback:"feedback",hr:"hr",hrlog:"hrlog",people:"people",posts:"posts",gear:"gear",tips:"tips",hols:"hols",plan:"plan"};
+const SMAP={days:"days",stock:"stock",rota:"rota",staff:"staff",orders:"orders",leave:"leave",todos:"todos",requests:"requests",suppliers:"suppliers",cashups:"cashups",banking:"banking",sales:"sales",signoffs:"signoffs",deliveries:"deliveries",files:"files",ncass:"ncass",algchanges:"algchanges",feedback:"feedback",hr:"hr",hrlog:"hrlog",people:"people",posts:"posts",gear:"gear",tips:"tips",hols:"hols",mails:"mails",plan:"plan"};
 const SLIST=["team","units","checks","dishes","ingredients","recipes"];
 const Hub=(()=>{
   const store={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch(e){}}};
@@ -1641,7 +1641,7 @@ const Hub=(()=>{
     /* put back anything still waiting to save, so a tick never flickers off */
     queue.forEach(q=>{ if(q.op.op!=="entry"||!sameP(q.p,now())) return; const k=q.op.day||dayKey(new Date(q.op.at)), d=S.days[k]=S.days[k]||{day:k,entries:{}}; if(q.op.data===null) delete d.entries[q.op.key]; else d.entries[q.op.key]=Object.assign({},q.op.data,{by:q.by.name,byId:q.by.id,at:q.op.at}); });
   }
-  function forget(){ revs=null; older=null; S.inv=null; S.invTried=false; ["todos","requests","deliveries","orders","suppliers","cashups","staff","sales","feedback","hr","hrlog","people","posts","gear","tips","hols","plan"].forEach(c=>{S[c]={};}); S.banking=null; S.bankWk=null; S.costImport=null; S.backup=null; S.hrDown=""; S.hrUrl=""; if(typeof Hr!=="undefined") Hr.leave(); }
+  function forget(){ revs=null; older=null; S.inv=null; S.invTried=false; ["todos","requests","deliveries","orders","suppliers","cashups","staff","sales","feedback","hr","hrlog","people","posts","gear","tips","hols","mails","plan"].forEach(c=>{S[c]={};}); S.banking=null; S.bankWk=null; S.costImport=null; S.backup=null; S.hrDown=""; S.hrUrl=""; if(typeof Hr!=="undefined") Hr.leave(); }
   function online(ok){ if(S.offline===!ok) return; S.offline=!ok; render(true); }
   function problem(r){ /* true if it was dealt with */
     if(r.ok) return false;
