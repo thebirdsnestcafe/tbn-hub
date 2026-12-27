@@ -81,6 +81,7 @@ var PdfText=(function(){
 
   /* ---------- turning the letters back into text ---------- */
   var HI={128:"€",130:"‚",133:"…",145:"‘",146:"’",147:"“",148:"”",149:"•",150:"–",151:"—",153:"™"}, NAMES={space:" ",pound:"£",sterling:"£",hyphen:"-",period:".",comma:",",slash:"/",colon:":",semicolon:";",parenleft:"(",parenright:")",ampersand:"&",percent:"%",asterisk:"*",plus:"+",quotesingle:"'",quoteright:"’",quoteleft:"‘",underscore:"_",at:"@",numbersign:"#",equal:"=",exclam:"!",question:"?",bar:"|",Euro:"€",eacute:"é",zero:"0",one:"1",two:"2",three:"3",four:"4",five:"5",six:"6",seven:"7",eight:"8",nine:"9"};
+  var INTER={0xe081:"(",0xe082:")",0xe083:"[",0xe084:"]",0xe088:"-",0xe092:":",0xe09d:"+"};
   function uni(s){ var o="",i; for(i=0;i+1<s.length;i+=2) o+=String.fromCharCode(s.charCodeAt(i)<<8|s.charCodeAt(i+1)); return o; }
   function code(s){ var v=0,i; for(i=0;i<s.length;i++) v=v*256+s.charCodeAt(i); return v; }
   function cmap(d){ var M={},L=lexer(d,0),st=[],v,i; M.wide=/begincodespacerange\s*<[0-9a-f]{4}>/i.test(d);
@@ -95,6 +96,7 @@ var PdfText=(function(){
     else { var fc=g(f["/FirstChar"])||0; (g(f["/Widths"])||[]).forEach(function(x,j){ R.w[fc+j]=g(x); }); if(sub==="Type3"){ var fm=g(f["/FontMatrix"]); if(fm) R.scale=Math.abs(g(fm[0]))||0.001; } if(/courier/i.test((g(f["/BaseFont"])||{}).s||"")) R.dw=600; }
     var enc=g(f["/Encoding"]), diff={}; if(enc&&enc["/Differences"]){ var at=0; g(enc["/Differences"]).forEach(function(x){ x=g(x); if(typeof x==="number") at=x; else { var s=x.s; diff[at++]=NAMES[s]!==undefined?NAMES[s]:s.length===1?s:/^uni[0-9A-F]{4}$/.test(s)?String.fromCharCode(parseInt(s.slice(3),16)):""; } }); }
     R.ch=function(c){ if(M&&M[c]!==undefined) return M[c]; if(R.wide) return M?"":String.fromCharCode(c); if(diff[c]!==undefined) return diff[c]; return HI[c]||String.fromCharCode(c); };
+    if(/\bInter/.test((g(f["/BaseFont"])||{}).s||"")){ var ch0=R.ch; R.ch=function(c){ return ch0(c).replace(/[\ue081-\ue09d]/g,function(x){ return INTER[x.charCodeAt(0)]||x; }); }; } /* this font keeps its capital-height marks under private numbers */
     R.known=!R.wide||!!M; return R;
   }
   function mul(a,b){ return [a[0]*b[0]+a[1]*b[2],a[0]*b[1]+a[1]*b[3],a[2]*b[0]+a[3]*b[2],a[2]*b[1]+a[3]*b[3],a[4]*b[0]+a[5]*b[2]+b[4],a[4]*b[1]+a[5]*b[3]+b[5]]; }
