@@ -48,3 +48,5 @@ function calcRecipe(r,ingById,recById,depth){
 /* Changes if an allergen OR an ingredient changes, so a swap always clears the dish's "checked" mark. */
 function algSig(c){ return Array.from(c.contains).sort().join(",")+"|"+Array.from(c.may).sort().join(",")+"|"+Array.from(c.ids).sort().join(","); }
 var algReady=function(c){ return !c.unchecked.size&&!c.unknown.size; };
+/* A monthly review question: which answer is the good one, or "text" for one you type. The last letter of its id says. */
+function mqType(id){ var c=/^nmq\d+[nt]$/.test(id)?String(id).slice(-1):"y"; return c==="n"?"no":c==="t"?"text":"yes"; }
