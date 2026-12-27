@@ -30,7 +30,7 @@ const NAV=[
  ["menu","Menu",[["onmenu","On the menu","CMD"],["menugp","Menu profit","$"],["recipes","Recipes","CMD"],["subs","Sub-recipes","CMD"],["ingredients","Ingredients","CMD"],["prices","Prices","$"],["tocheck","To check","CMD"]]],
  ["team","Team",[["rota","Rota",ALL],["roles","Roles and tasks","TCMD"],["leave","Time off",ALL],["times","Timesheets","MD"]]],
  ["hr","HR",[["people","Staff profiles","D"],["hrdocs","HR documents","h"],["training","Training","h"],["sheets","Check sheets","h"]]],
- ["biz","Business",[["overview","Overview","D"],["sales","Sales","D"],["cash","Cash up","c"],["tips","Tips","D"],["records","Records","CMD"],["files","Documents","CMD"],["setup","Set-up","D"]]]];
+ ["biz","Business",[["overview","Overview","D"],["sales","Sales","D"],["cash","Cash up","c"],["weekrep","Week report","D"],["tips","Tips","D"],["records","Records","CMD"],["files","Documents","CMD"],["setup","Set-up","D"]]]];
 
 /* ---------- state ---------- */
 const S={db:null,user:null,canEdit:false,confirmed:false,slow:false,dead:false,
@@ -1179,20 +1179,21 @@ function viewTimes(){
 function cashDlg(c){
   if(!needWho(()=>cashDlg(c))) return; const d=c||{day:today()};
   const day=el("input",{type:"date",value:d.day}), mk=v=>el("input",{type:"text",inputmode:"decimal",value:v!=null?String(v):""});
-  const tc=mk(d.tillCash), td=mk(d.tillCard), cnt=mk(d.counted), fl=mk(d.float!=null?d.float:(S.settings.float||"")), notes=el("input",{type:"text",maxlength:"200",value:d.notes||""}), res=el("p",{class:"banner"});
+  const tc=mk(d.tillCash), td=mk(d.tillCard), cnt=mk(d.counted), fl=mk(d.float!=null?d.float:(S.settings.float||"")), notes=el("input",{type:"text",maxlength:"200",value:d.notes||""}), note=el("textarea",{rows:"3",maxlength:"600",placeholder:"Like: really busy at 11:30, sent someone home at 2pm"}), res=el("p",{class:"banner"});
+  note.value=d.dayNote||"";
   const calc=()=>{ const a=num(tc.value)||0, b=num(cnt.value), f=num(fl.value)||0; if(b===null){res.textContent="Type what’s in the drawer to see the difference."; return null;} const diff=r2(b-f-a);
     res.textContent="Cash to bank: "+money(b-f)+". "+(Math.abs(diff)<0.005?"The drawer matches the till.":"The drawer is "+money(Math.abs(diff))+(diff>0?" over.":" short.")); return diff; };
   [tc,cnt,fl].forEach(i=>i.addEventListener("input",calc)); calc();
-  openDlg("Cash up",[field("Day",day),el("div",{class:"two"},field("Till says: cash sales, £",tc),lvl()>=2&&field("Till says: card sales, £",td)),el("div",{class:"two"},field("Cash counted in the drawer, £",cnt),field("Float left in, £",fl)),res,field(lvl()>=2?"Notes (managers can read these)":"Notes",notes)],
+  openDlg("Cash up",[field("Day",day),el("div",{class:"two"},field("Till says: cash sales, £",tc),lvl()>=2&&field("Till says: card sales, £",td)),el("div",{class:"two"},field("Cash counted in the drawer, £",cnt),field("Float left in, £",fl)),res,field("Anything about the cash (optional)",notes),field("How was the day? (optional)",note),el("p",{class:"small muted",text:"Managers and directors can read both notes."})],
    [el("button",{class:"btn",type:"button",text:"Save cash-up",onclick:async()=>{ const diff=calc(); if(!day.value||diff===null){toast("Fill in the day and the cash counted."); return;}
-      if(await saveDoc("cashups",day.value,{day:day.value,tillCash:num(tc.value)||0,...(lvl()>=2?{tillCard:num(td.value)}:{}),counted:num(cnt.value),float:num(fl.value)||0,diff:diff,notes:notes.value.trim(),by:who().name,at:Date.now()})){closeDlg(); toast("Cash-up saved");} }}),
+      if(await saveDoc("cashups",day.value,{day:day.value,tillCash:num(tc.value)||0,...(lvl()>=2?{tillCard:num(td.value)}:{}),counted:num(cnt.value),float:num(fl.value)||0,diff:diff,notes:notes.value.trim(),dayNote:note.value.trim(),by:who().name,at:Date.now()})){closeDlg(); toast("Cash-up saved");} }}),
     c&&lvl()>=2&&el("button",{class:"btn quiet",type:"button",text:"Delete",onclick:()=>confirmDlg("Delete this cash-up?","","Delete",()=>delDoc("cashups",c.day))}),cancelBtn()]);
 }
 function viewCash(){
   const keys=Object.keys(S.cashups).sort().reverse();
   return [el("h2",{text:"Cash up"}),!figs()&&hiddenNote("Takings are hidden."),el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Cash up today",onclick:()=>cashDlg(S.cashups[today()]||null)})),
     el("div",{class:"sheet"},keys.length?keys.map(k=>{ const c=S.cashups[k], ok=Math.abs(c.diff||0)<1;
-      return el("button",{class:"row",type:"button",onclick:()=>cashDlg(c)},el("span",{class:"grow"},el("span",{text:shortDate(k)}),el("div",{class:"small muted",text:"cash "+cash(c.tillCash)+(lvl()<2?"":c.tillCard==null?" · card not added yet":" · card "+cash(c.tillCard))+" · by "+(c.by||"someone")+(c.notes?" · "+c.notes:"")})),
+      return el("button",{class:"row",type:"button",onclick:()=>cashDlg(c)},el("span",{class:"grow"},el("span",{text:shortDate(k)}),el("div",{class:"small muted",text:"cash "+cash(c.tillCash)+(lvl()<2?"":c.tillCard==null?" · card not added yet":" · card "+cash(c.tillCard))+" · by "+(c.by||"someone")+(c.notes?" · "+c.notes:"")}),c.dayNote&&el("div",{class:"small pre",text:c.dayNote})),
         el("span",{class:"tag "+(ok?"ok":"warn"),text:ok?"Balanced":cash(Math.abs(c.diff))+((c.diff||0)>0?" over":" short")}),lvl()>=2&&el("span",{class:"num",text:c.tillCard==null?"":cash((c.tillCash||0)+c.tillCard)})); })
       :emptyRow("No cash-ups yet. At close, type the cash the till says and what’s in the drawer."))];
 }
@@ -1514,6 +1515,7 @@ function mondayCard(){
     row(!!sent.length,"Weekly order",sent.length?sent.length+" sent, "+cash(sent.reduce((n,o)=>n+(o.total||0),0)):"Not sent yet",()=>go("stock","sunday")),
     row(false,"Wages for last week",a.hours>0?r2(a.hours)+" clocked hours, "+cash(a.labour)+(noRate?". "+noRate+" with no pay rate, so this is too low":""):"No clocked hours last week",()=>go("team","times")),
     t>=salesFrom()&&row(sl.n>0,"Last week’s sales",sl.n?cash(sl.net)+" before VAT over "+sl.n+" days":"Not added yet",()=>{S.per="last"; sl.n?render():go("biz","sales");}),
+    row(false,"Read last week’s report","Sales, the till and the notes for each day",()=>{ S.repWk=f; go("biz","weekrep"); }),
     row(!!so,"Food safety review",so?"Signed by "+so.by:"Last week isn’t signed yet",()=>ck({page:"review",kind:"week",start:f})),
     row(sh,"Next week’s rota",sh?"Started":"Not started",()=>go("team","rota")));
 }
@@ -1531,7 +1533,7 @@ function costCard(){
 }
 function homeDirector(){
   const o=(n,x)=>{ if(x) x.style.order=n; return x; };
-  return [el("div",{class:"cols"},el("div",null,o(1,mondayCard()),o(2,planCard()),o(3,requestCard()),o(6,weekAhead())),el("div",null,o(4,salesCard()),o(5,costCard()),el("h2",{text:"In the café today"}),homeChecks(),el("h3",{text:"Who’s on",style:"margin:1.2rem 0 .4rem"}),homeOn(),el("h2",{text:"Needs your attention"}),alertRows(alerts())))];
+  return [el("div",{class:"cols"},el("div",null,o(1,mondayCard()),o(2,planCard()),o(3,requestCard()),o(6,weekAhead())),el("div",null,o(4,salesCard()),o(4,Week.card()),o(5,costCard()),el("h2",{text:"In the café today"}),homeChecks(),el("h3",{text:"Who’s on",style:"margin:1.2rem 0 .4rem"}),homeOn(),el("h2",{text:"Needs your attention"}),alertRows(alerts())))];
 }
 function homeManager(){
   const so=dayClosed(today());
@@ -1659,10 +1661,11 @@ function viewSetup(){
 }
 
 /* ---------- shell ---------- */
-const VIEWS={home:viewHome,todos:viewTodos,requests:viewRequests,social:()=>Social.view(),today:viewToday,prep:viewPrep,onmenu:viewOnMenu,roles:viewRoles,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:viewLog,leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,hrdocs:()=>Hr.docs(),training:()=>Hr.training(),sheets:()=>Hr.sheets(),board:()=>More.board(),gear:()=>More.gear(),plan:()=>More.plan(),tips:()=>More.tips(),overview:viewOverview,sales:viewSales,records:viewRecords,files:viewFiles,setup:viewSetup};
+const VIEWS={home:viewHome,todos:viewTodos,requests:viewRequests,social:()=>Social.view(),weekrep:()=>Week.report(),today:viewToday,prep:viewPrep,onmenu:viewOnMenu,roles:viewRoles,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:viewLog,leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,hrdocs:()=>Hr.docs(),training:()=>Hr.training(),sheets:()=>Hr.sheets(),board:()=>More.board(),gear:()=>More.gear(),plan:()=>More.plan(),tips:()=>More.tips(),overview:viewOverview,sales:viewSales,records:viewRecords,files:viewFiles,setup:viewSetup};
 function go(group,tab,cat){ guard(()=>{ if(tab==="today") S.ck=cat==="temps"?{page:"list",day:today(),list:"temps"}:{page:"week"}; go2(group,tab,tab==="today"?"":cat); }); }
 function go2(group,tab,cat){S.group=group; S.tab=tab; S.q=""; S.cat=cat||""; S.sup=""; render(); window.scrollTo(0,0);}
 function render(soft){
+  Simple.route();
   const groups=NAV.map(g=>[g[0],g[1],g[2].filter(mayOpen)]).filter(g=>g[2].length);
   let g=groups.find(x=>x[0]===S.group)||groups[0]; if(!g[2].some(t=>t[0]===S.tab)){ S.group=g[0]; S.tab=g[2][0][0]; }
   const ae=document.activeElement; if(soft&&ae&&ae.closest&&ae.closest("#main")&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)&&ae.type!=="checkbox") return;
@@ -1671,17 +1674,17 @@ function render(soft){
   document.body.dataset.group=S.group;
   const pageBtns=x=>x[2].map(t=>el("button",{type:"button","aria-current":x[0]===S.group&&t[0]===S.tab?"page":null,text:t[1],onclick:()=>go(x[0],t[0])}));
   $("tabs").replaceChildren(...groups.map(x=>el("div",{class:"navg"+(x[0]===S.group?" on":"")},el("button",{type:"button","data-g":x[0],"aria-current":x[0]===S.group?"true":null,onclick:()=>go(x[0],x[2][0][0])},el("span",{class:"ic","aria-hidden":"true"}),x[1]),x[0]===S.group&&el("div",{class:"navsub"},pageBtns(x)))));
-  $("sub").replaceChildren(...pageBtns(g));
+  $("sub").replaceChildren(...pageBtns(g)); Simple.nav();
   const w=who(); $("whoBtn").replaceChildren(...(w?[el("span",{class:"av","aria-hidden":"true",text:w.name.split(/\s+/).map(p=>p[0]).slice(0,2).join("")}),el("b",{text:w.name})]:["Who’s logging?"]));
   const out=[];
   if(S.offline) out.push(el("p",{class:"banner",text:Hub.waiting()?"No connection. "+Hub.waiting()+" change"+(Hub.waiting()>1?"s are":" is")+" waiting to save. Keep the hub open.":"No connection. What you see may be out of date."}));
   const held=Hub.held(); if(held.length&&!S.gate) out.push(el("p",{class:"banner"},held.length+" record"+(held.length>1?"s":"")+" by "+[...new Set(held.map(q=>q.by.name))].join(" and ")+" didn’t save. They need to sign in again on this device to finish. ",w&&w.lvl>=1&&el("button",{class:"btn ghost",type:"button",text:"Throw them away",onclick:()=>confirmDlg("Throw these records away?",held.map(q=>q.by.name+": "+((q.op.data&&q.op.data.label)||"a check")).join(", "),"Throw away",()=>Hub.discard())})));
   if(w&&!S.gate&&(w.lvl>=2||S.tab!=="today")) out.push(el("button",{class:"fab",type:"button","aria-label":"Quick add a job",title:"Add a job",text:"+",onclick:quickDlg}));
-  if(!w&&!S.gate) out.push(el("p",{class:"banner",text:"Tap “Who’s logging?” and pick your name to tick checks or see more."}));
+  if(!w&&!S.gate&&!Simple.on()) out.push(el("p",{class:"banner",text:"Tap “Who’s logging?” and pick your name to tick checks or see more."}));
   if(w&&!S.gate) out.push(Hr.kept());
   const eye=$("figBtn"), dir=!!w&&!S.gate&&lvl()>=2; eye.hidden=!dir; eye.setAttribute("aria-label",S.figs?"Hide figures":"Show figures"); eye.title=S.figs?"Hide figures":"Show figures"; eye.lastElementChild.textContent=S.figs?"Hide figures":"Show figures"; eye.classList.toggle("on",!!S.figs); document.body.dataset.figs=figs()?"":"off";
   document.body.dataset.gate=S.gate||""; document.body.dataset.practice=S.practice?"on":""; Try.bar();
-  const v=S.gate?viewGate():VIEWS[S.tab]();
+  const v=S.gate?viewGate():Simple.view()||VIEWS[S.tab]();
   const y=window.scrollY; const unfolded=[...document.querySelectorAll("#main details[data-k]")].map(d=>[d.dataset.k,d.open]); $("main").replaceChildren(...out.filter(Boolean),...v.filter(Boolean)); window.scrollTo(0,y);
   document.querySelectorAll("#main details[data-k]").forEach(d=>{ const o=unfolded.find(x=>x[0]===d.dataset.k); if(o) d.open=o[1]; }); /* what was folded open stays open */
 }

@@ -362,3 +362,24 @@ details.step{border-top:1px solid var(--line)} details.step summary{display:flex
 /* staff profiles and roles */
 .pre{white-space:pre-wrap;overflow-wrap:anywhere} .rolein{padding:.2rem 1.1rem .9rem} .rolein ul{margin:.2rem 0 .6rem;padding-left:1.2rem} .subh{margin:0;padding:.8rem 1.1rem .2rem;font-size:.95rem;color:var(--soft-ink)} .banner.good{background:var(--ok-bg,var(--soft));color:var(--ok,var(--soft-ink))}
 .dlg>*{flex-shrink:0}
+/* the directors' week: what to order, and the report */
+.usec h4{margin:1.3rem 0 .3rem} .uses .row{padding-left:0;padding-right:0} .uses .mini{width:4.2rem} .usec .row .btn{flex:none} .plainl{margin:0 0 .8rem;padding-left:1.2rem;line-height:1.55} .repd{align-items:flex-start} .repd .pre{margin:.35rem 0 .1rem}
+
+/* ---- the simple hub for the team ---- */
+[data-g="more"]{--i:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M4.500 4.500h6v6h-6zM13.500 4.500h6v6h-6zM4.500 13.500h6v6h-6zM13.500 13.500h6v6h-6z%22/%3E%3C/svg%3E")}
+[data-g="allergens"]{--i:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 4 21 19.500H3z%22/%3E%3Cpath d=%22M12 10v4.500M12 17v.1%22/%3E%3C/svg%3E")}
+:is([data-simple="on"],[data-simple="door"]) :is(.sub,.fab){display:none} [data-simple="door"] #whoBtn{display:none} :is([data-simple="on"],[data-simple="door"]) .top+.nav+.sub+main{margin-top:0}
+.nextup{display:flex;align-items:center;gap:1rem;width:100%;margin:0 0 1.2rem;padding:1.3rem 1.4rem;min-height:7rem;border:0;border-radius:22px;background:var(--accent);color:var(--accent-ink);text-align:left}
+.nextup .grow>span{display:block} .nextup .big{font:800 clamp(1.5rem,5vw,2rem)/1.15 var(--display);margin:.15rem 0 .3rem;text-wrap:balance} .nextup .chev{font-size:2.4rem;color:inherit}
+.nextup.done{background:var(--ok-bg);color:var(--ok)} .nextup.done .small{display:none}
+.today5 .row{min-height:4.2rem} .today5 .label{font-weight:700;font-size:1.1rem}
+.big2{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.7rem} .big2 .btn{min-height:4rem;border-radius:18px;white-space:normal;line-height:1.2}
+.door{display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:.8rem} .door .btn{display:flex;align-items:center;justify-content:flex-start;gap:.9rem;min-height:4.6rem;border-radius:20px;font-size:1.2rem;text-align:left}
+.door .av{flex:none;display:grid;place-items:center;width:2.8rem;height:2.8rem;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:1rem}
+.howcard{margin:0 0 1.2rem;padding:1.1rem 1.3rem;border-radius:18px;background:var(--soft);color:var(--soft-ink)} .how{margin:.6rem 0 1rem;padding-left:1.5rem} .how li{margin:.4rem 0;padding-left:.2rem} .how li::marker{font-weight:700}
+.howbtn,.backbtn{margin:0 0 .9rem} .howrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem;margin-bottom:.4rem} .howrow .howbtn{margin:0} .howrow .howcard{flex:1 1 100%;margin-bottom:.4rem}
+/* the "saved" message never sits on top of the Save button */
+@media (max-width:43.74rem){body:has(.savefab) #toast{bottom:calc(var(--bar) + 5.2rem + env(safe-area-inset-bottom,0px))}}
+.theirs{margin-top:1rem;border:1px solid var(--line);border-radius:18px;background:var(--surface)} .theirs[open]{background:none} .theirs>.qs{padding:.8rem} .jobq{padding:.7rem 0;border-top:1px solid var(--line)} .jobq p{margin:0 0 .5rem} .jobs .in .chips{margin:.2rem 0 .6rem}
+:is(.jobs details,.theirs)>summary{justify-content:space-between;color:var(--soft-ink);font-weight:700} :is(.jobs details,.theirs)>summary::after{content:"⌄";font-size:1.3rem;line-height:1} :is(.jobs details,.theirs)[open]>summary::after{content:"⌃"}
+@media (max-width:560px){.uses .row.sun .grow{flex-basis:100%}}

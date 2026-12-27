@@ -87,7 +87,7 @@ const People=(()=>{
           el("div",{class:"in rolein"},text?el("ul",null,text.split("\n").filter(x=>x.trim()).map(x=>el("li",{text:x.replace(/^\s*[-•*]\s*/,"")}))):lvl()>=2?el("p",{class:"muted",text:"Nobody has written down what this role covers yet."}):null,lvl()>=2&&btnTo(text?"Change what the role is":"Say what the role is",()=>roleDlg(r))),
           L.map(m=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{class:"label",text:m.name}),m.title&&el("div",{class:"small muted",text:m.title})),el("span",{class:on[m.id]?"tag ok":"small muted",text:on[m.id]?"On today, "+on[m.id]:"Not on today"}))),!L.length&&emptyRow("Nobody yet."),
           see&&jobs.length>0&&el("h4",{class:"subh",text:"Tasks"}),see&&rows(jobs),see&&!jobs.length&&emptyRow("No tasks for this role right now."),see&&boss()&&el("div",{class:"cardf"},add("role:"+r,"Add a task for "+(r==="Director"?"both directors":"every "+ONE[r])))); }),
-      section("Jobs for everyone",all.length,rows(all),"Nothing for everyone right now.",add("all"))];
+      section("Jobs for everyone",all.length,rows(all),"Nothing for everyone right now.",add("all"))].concat(Simple.jobsPage()||[]);
   }
   return {view,roles,open};
 })();
