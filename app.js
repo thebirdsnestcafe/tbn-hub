@@ -57,6 +57,11 @@ function deg(v){return (v<0?"−":"")+Math.abs(v)+"°C";}
 const money=n=>"£"+(Math.round((n||0)*100)/100).toFixed(2);
 const pct=n=>n==null||!isFinite(n)?"–":Math.round(n*100)+"%";
 const r2=n=>Math.round(n*100)/100;
+/* A director can hide sales, wages and takings with one tap. They start hidden every time the hub is opened or unlocked. */
+const figs=()=>lvl()<2||!!S.figs, cash=v=>figs()?money(v):"£•••";
+function showFigs(on){ S.figs=!!on; document.body.dataset.figs=on||lvl()<2?"":"off"; render(true); }
+const hiddenNote=t=>el("div",{class:"hush"},el("p",{class:"muted",text:t||"Figures are hidden."}),btnTo("Show figures",()=>showFigs(true)));
+document.addEventListener("visibilitychange",()=>{ if(document.hidden&&S.figs) showFigs(false); });
 function num(s){ if(typeof s==="number") return s; s=String(s==null?"":s).trim().replace(/[£$€\s]/g,"").replace("−","-").replace(/,(?=\d{3}(\D|$))/g,"").replace(",","."); return s===""||isNaN(Number(s))?null:Number(s); }
 function mondayOf(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()); x.setDate(x.getDate()-((x.getDay()+6)%7)); return x;}
 let toastT;
@@ -501,7 +506,7 @@ async function salesDetailDlg(key,got){
   openDlg(longDate(key)+" "+key.slice(0,4),[el("p",{text:"Sales before VAT: "+money(s.net)+(s.gross!=null?". With VAT: "+money(s.gross)+".":"")}),
     items.length?el("div",{class:"sheet"},items.map(it=>{const r=matchRec(it.n); return el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:it.n}),el("div",{class:"small muted",text:it.q+" sold"})),!r&&el("span",{class:"tag warn",text:"No recipe"}),el("span",{class:"num",text:money(it.t)}));}))
       :el("p",{class:"muted",text:s.trimmed?"The "+s.trimmed+" items sold that day couldn’t be loaded. Close this and try again.":"Only the day’s total was entered. Import the Lightspeed file to see each item."})],
-   [el("button",{class:"btn",type:"button",text:"Close",onclick:closeDlg}),el("button",{class:"btn quiet",type:"button",text:"Delete this day",onclick:()=>confirmDlg("Delete sales for "+shortDate(key)+"?","Any stock these sales took off goes back on.","Delete",()=>delDoc("sales",key))})]);
+   [el("button",{class:"btn",type:"button",text:"Close",onclick:closeDlg}),el("button",{class:"btn ghost",type:"button",text:"Hide figures",onclick:()=>{closeDlg(); showFigs(false);}}),el("button",{class:"btn quiet",type:"button",text:"Delete this day",onclick:()=>confirmDlg("Delete sales for "+shortDate(key)+"?","Any stock these sales took off goes back on.","Delete",()=>delDoc("sales",key))})]);
 }
 
 /* ---------- views: kitchen ---------- */
@@ -1134,13 +1139,13 @@ function viewTimes(){
   const gone={}; let flags=0; keys.forEach(k=>entriesOf(k).forEach(e=>{ if(e.kind==="clock"&&!S.team.some(m=>m.id===e.byId)) gone[e.byId]={id:e.byId,name:e.by+" (left)"}; }));
   const flagOf=(id,k)=>{ const c=entriesOf(k).filter(e=>e.kind==="clock"&&e.byId===id); if(!c.length) return ""; if(c[c.length-1].dir==="in"&&k!==today()) return "no clock out"; return c.some(e=>e.received)?"sent late":""; };
   const body=S.team.concat(Object.values(gone)).map(m=>{ let h=0; const cells=hrs.map((x,ix)=>{const v=x[m.id]||0, fl=flagOf(m.id,keys[ix]); if(fl) flags++; h+=v; return el("td",null,v?String(r2(v)):"–",fl&&el("div",null,el("span",{class:"tag warn",text:fl})));}); const rate=(S.staff[m.id]||{}).rate||0; tot+=h; pay+=h*rate;
-    lines.push(m.name+": "+r2(h)+" hours"+(rate?" at "+money(rate)+" = "+money(h*rate):"")+(keys.some(k=>flagOf(m.id,k))?" (check: some clock times are missing or late)":"")); return el("tr",null,el("td",{text:m.name}),cells,el("td",null,el("b",{text:r2(h)+" h"})),pays&&el("td",{text:rate?money(h*rate):"–"})); });
+    lines.push(m.name+": "+r2(h)+" hours"+(rate?" at "+money(rate)+" = "+money(h*rate):"")+(keys.some(k=>flagOf(m.id,k))?" (check: some clock times are missing or late)":"")); return el("tr",null,el("td",{text:m.name}),cells,el("td",null,el("b",{text:r2(h)+" h"})),pays&&el("td",{text:rate?cash(h*rate):"–"})); });
   const title=mon.toLocaleDateString("en-GB",{day:"numeric",month:"short"})+" to "+end.toLocaleDateString("en-GB",{day:"numeric",month:"short"});
   const text="Timesheet, "+title+"\n"+lines.join("\n")+"\nTotal: "+r2(tot)+" hours"+(pays?", "+money(pay):"");
   return [el("h2",{text:"Timesheets"}),el("div",{class:"bar"},el("button",{class:"btn quiet",type:"button",text:"Earlier week",onclick:()=>{S.week--; render();}}),el("strong",{text:title}),el("button",{class:"btn quiet",type:"button",text:"Later week",onclick:()=>{S.week++; render();}})),
     el("p",{class:"muted",text:"Hours come from clocking in and out on the Today screen. “No clock out” means those hours are missing. “Sent late” means the tablet sent it over 5 minutes after the time shown."}),flags?el("p",{class:"banner",text:flags+" day"+(flags>1?"s need":" needs")+" a look before you pay anyone."}):null,
     S.team.length?el("div",{class:"scroll"},el("table",{class:"rota"},el("thead",null,el("tr",null,el("th",{text:"Name"}),DAYS.map(d=>el("th",{text:d})),el("th",{text:"Hours"}),pays&&el("th",{text:"Pay"}))),el("tbody",null,body))):el("div",{class:"sheet"},emptyRow("Add the team first, under People.")),
-    el("p",{class:"muted",text:r2(tot)+" hours"+(pays?", "+money(pay)+" before tax and holiday pay.":".")}),el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:pays?"Copy for payroll":"Copy the hours",onclick:()=>copyText(text)}))];
+    el("p",{class:"muted",text:r2(tot)+" hours"+(pays?", "+cash(pay)+" before tax and holiday pay.":".")}),el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:pays?"Copy for payroll":"Copy the hours",onclick:()=>copyText(text)}))];
 }
 /* cash-up */
 function cashDlg(c){
@@ -1157,10 +1162,10 @@ function cashDlg(c){
 }
 function viewCash(){
   const keys=Object.keys(S.cashups).sort().reverse();
-  return [el("h2",{text:"Cash up"}),el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Cash up today",onclick:()=>cashDlg(S.cashups[today()]||null)})),
+  return [el("h2",{text:"Cash up"}),!figs()&&hiddenNote("Takings are hidden."),el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Cash up today",onclick:()=>cashDlg(S.cashups[today()]||null)})),
     el("div",{class:"sheet"},keys.length?keys.map(k=>{ const c=S.cashups[k], ok=Math.abs(c.diff||0)<1;
-      return el("button",{class:"row",type:"button",onclick:()=>cashDlg(c)},el("span",{class:"grow"},el("span",{text:shortDate(k)}),el("div",{class:"small muted",text:"cash "+money(c.tillCash)+(lvl()<2?"":c.tillCard==null?" · card not added yet":" · card "+money(c.tillCard))+" · by "+(c.by||"someone")+(c.notes?" · "+c.notes:"")})),
-        el("span",{class:"tag "+(ok?"ok":"warn"),text:ok?"Balanced":money(Math.abs(c.diff))+((c.diff||0)>0?" over":" short")}),lvl()>=2&&el("span",{class:"num",text:c.tillCard==null?"":money((c.tillCash||0)+c.tillCard)})); })
+      return el("button",{class:"row",type:"button",onclick:()=>cashDlg(c)},el("span",{class:"grow"},el("span",{text:shortDate(k)}),el("div",{class:"small muted",text:"cash "+cash(c.tillCash)+(lvl()<2?"":c.tillCard==null?" · card not added yet":" · card "+cash(c.tillCard))+" · by "+(c.by||"someone")+(c.notes?" · "+c.notes:"")})),
+        el("span",{class:"tag "+(ok?"ok":"warn"),text:ok?"Balanced":cash(Math.abs(c.diff))+((c.diff||0)>0?" over":" short")}),lvl()>=2&&el("span",{class:"num",text:c.tillCard==null?"":cash((c.tillCash||0)+c.tillCard)})); })
       :emptyRow("No cash-ups yet. At close, type the cash the till says and what’s in the drawer."))];
 }
 /* suppliers */
@@ -1192,7 +1197,7 @@ function viewRota(){
     total+=h; cost+=h*((S.staff[m.id]||{}).rate||0);
     return el("tr",null,el("td",null,m.name),cells,el("td",null,r2(h)+" h")); });
   out.push(el("div",{class:"scroll"},el("table",{class:"rota"},el("thead",null,el("tr",null,el("th",{text:"Name"}),DAYS.map(d=>el("th",{text:d})),el("th",{text:"Hours"}))),el("tbody",null,body))));
-  out.push(el("p",{class:"muted",text:r2(total)+" hours planned"+(dir?", about "+money(cost)+" in wages.":".")}));
+  out.push(el("p",{class:"muted",text:r2(total)+" hours planned"+(dir?", about "+cash(cost)+" in wages.":".")}));
   if(mgr){ const prev=new Date(mon); prev.setDate(prev.getDate()-7); const pk=dayKey(prev);
     if(S.rota[pk]&&!S.rota[wk]) out.push(el("div",{class:"bar"},el("button",{class:"btn ghost",type:"button",text:"Copy last week’s rota",onclick:async()=>{ if(await saveDoc("rota",wk,{week:wk,shifts:JSON.parse(JSON.stringify(S.rota[pk].shifts||{}))})) toast("Copied"); }}))); }
   return out;
@@ -1452,6 +1457,7 @@ function weekTable(pr,P,f,a,b){
 }
 function salesCard(){
   const pr=salesPer(), wk=pr==="week"||pr==="last", P=periodOf(pr), a=salesIn(P.from,P.to), b=salesIn(P.pf,P.pt), like=a.n>0&&b.n>0&&(wk||Math.abs(a.n-b.n)<=b.n*0.1), vat=a.gd===a.n&&(b.n===0||b.gd===b.n), sell=()=>go("biz","sales");
+  if(!figs()) return el("section",{class:"card pad1"},el("div",{class:"cardh"},el("h3",{text:"Sales"})),el("div",{class:"in"},hiddenNote("Sales are hidden.")));
   const chips=el("div",{class:"chips",role:"group","aria-label":"Which days"},PERIODS.map(([k,t])=>el("button",{class:"chip",type:"button","aria-pressed":String(k===pr),text:k==="yest"&&lastOpen()!==addDays(today(),-1)?keyDate(lastOpen()).toLocaleDateString("en-GB",{weekday:"long"}):t,onclick:()=>{S.per=k; render();}})));
   if(!a.n) return el("section",{class:"card pad1"},el("div",{class:"cardh"},el("h3",{text:"Sales"})),el("div",{class:"in"},chips,el("p",{text:P.from>P.to?"This "+pr+" has only just started. Figures show from tomorrow.":P.to<salesFrom()?SALES_NOTE+" Figures show here once the first day is in.":"No sales added for "+(pr==="yest"?shortDate(P.from):"these days")+" yet."}),btnTo("Add sales",sell)));
   const T=(label,v,p,fmt,ok,note)=>{ const has=v!=null&&isFinite(v)&&ok, cmp=has&&like&&p>0, d=cmp?v-p:0, up=d>=0; return el("div",{class:"stat"},el("span",{class:"small muted",text:label}),el("span",{class:"tv"+(has?"":" none"),text:has?fmt(v):"Not known"}),cmp&&Math.abs(d)<0.005?el("span",{class:"small muted",text:"Same"}):cmp?el("span",{class:"small delta "+(up?"up":"down"),text:(up?"▲ ":"▼ ")+fmt(Math.abs(d))+" ("+Math.round(Math.abs(d)/p*100)+"%)"}):has?null:el("span",{class:"small muted",text:note||""})); };
@@ -1460,7 +1466,7 @@ function salesCard(){
   else if(pr==="year"){ for(let m=0;m<12;m++){ const mm=pad(m+1), sum=(yr,end)=>{const x=salesIn(yr+"-"+mm+"-01",[yr+"-"+mm+"-31",end].sort()[0]); return x.n?x[f]:null;}, yr=+today().slice(0,4), d=new Date(yr,m,1); cols.push({n:d.toLocaleDateString("en-GB",{month:"long"}),s:d.toLocaleDateString("en-GB",{month:"short"}),v:sum(yr,P.to),p:sum(yr-1,P.pt)}); } }
   else { const end=pr==="week"?addDays(P.from,6):pr==="last"?P.to:addDays(monthOf(addDays(P.from,31)),-1); for(let k=P.from,i=0;k<=end;k=addDays(k,1),i++){ let q=addDays(P.pf,i); if(q>P.pt) q=""; if(openOn(k)||at(k)!=null||(q&&at(q)!=null)) cols.push({n:shortDate(k),s:pr==="month"?String(+k.slice(8)):keyDate(k).toLocaleDateString("en-GB",{weekday:"short"}),v:at(k),p:q?at(q):null}); } }
   const best=[...a.items].sort((x,y)=>y[1].t-x[1].t||y[1].q-x[1].q).slice(0,5);
-  return el("section",{class:"card pad1"},el("div",{class:"cardh"},el("h3",{text:"Sales"}),el("span",{class:"small muted",text:pr==="yest"?shortDate(P.from):a.n+" day"+(a.n>1?"s":"")+" of sales"})),el("div",{class:"in"},chips,
+  return el("section",{class:"card pad1 figc"},el("div",{class:"cardh"},el("h3",{text:"Sales"}),el("span",{class:"small muted",text:pr==="yest"?shortDate(P.from):a.n+" day"+(a.n>1?"s":"")+" of sales"})),el("div",{class:"in"},chips,
     el("div",{class:"stats"},T("Sales with VAT",a.gross,b.gross,whole,vat,"some days were typed in without VAT"),T("Sales before VAT",a.net,b.net,whole,true),T("Orders",a.orders,b.orders,n0,a.od===a.n&&(!like||b.od===b.n),"comes with the Lightspeed files"),T("Average order",a.og/a.orders,b.og/b.orders,pounds,a.od===a.n&&a.orders>0&&(!like||b.od===b.n),"comes with the Lightspeed files"),T("Customers",a.covers,b.covers,n0,a.covers>0),T("Average per customer",a.cg/a.covers,b.cg/b.covers,pounds,vat&&a.covers>0)),
     el("p",{class:"small muted",text:like?"Arrows compare with "+P.was+"."+(a.n!==b.n?" Careful: this has "+a.n+" day"+(a.n>1?"s":"")+" of sales added and that has "+b.n+".":""):b.n?"Not compared with "+P.was+", because that has "+b.n+" day"+(b.n>1?"s":"")+" of sales and this has "+a.n+".":P.pf<salesFrom()?"Nothing to compare with yet. "+SALES_NOTE:"Nothing to compare with yet: no sales added for "+P.was+"."}),
     wk&&weekTable(pr,P,f,a,b),
@@ -1486,17 +1492,18 @@ function mondayCard(){
   if(wday(today())!==1) return null; const f=addDays(today(),-7), t=addDays(today(),-1), a=periodStats(7,1), noRate=S.team.filter(m=>!((S.staff[m.id]||{}).rate)&&[0,1,2,3,4,5,6].some(i=>hoursFor(addDays(f,i))[m.id])).length, sent=weekOrders(), so=S.signoffs["week-"+f], sh=Object.values((S.rota[dayKey(mondayOf(daysAgo(-7)))]||{}).shifts||{}).some(d=>Object.values(d||{}).some(Boolean)), sl=salesIn(f,t);
   const row=(ok,title,sub,fn)=>ckRow(dotOf(ok,true),title,sub,fn);
   return el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:"Monday admin"})),
-    row(!!sent.length,"Weekly order",sent.length?sent.length+" sent, "+money(sent.reduce((n,o)=>n+(o.total||0),0)):"Not sent yet",()=>go("stock","sunday")),
-    row(false,"Wages for last week",a.hours>0?r2(a.hours)+" clocked hours, "+money(a.labour)+(noRate?". "+noRate+" with no pay rate, so this is too low":""):"No clocked hours last week",()=>go("team","times")),
-    t>=salesFrom()&&row(sl.n>0,"Last week’s sales",sl.n?money(sl.net)+" before VAT over "+sl.n+" days":"Not added yet",()=>{S.per="last"; sl.n?render():go("biz","sales");}),
+    row(!!sent.length,"Weekly order",sent.length?sent.length+" sent, "+cash(sent.reduce((n,o)=>n+(o.total||0),0)):"Not sent yet",()=>go("stock","sunday")),
+    row(false,"Wages for last week",a.hours>0?r2(a.hours)+" clocked hours, "+cash(a.labour)+(noRate?". "+noRate+" with no pay rate, so this is too low":""):"No clocked hours last week",()=>go("team","times")),
+    t>=salesFrom()&&row(sl.n>0,"Last week’s sales",sl.n?cash(sl.net)+" before VAT over "+sl.n+" days":"Not added yet",()=>{S.per="last"; sl.n?render():go("biz","sales");}),
     row(!!so,"Food safety review",so?"Signed by "+so.by:"Last week isn’t signed yet",()=>ck({page:"review",kind:"week",start:f})),
     row(sh,"Next week’s rota",sh?"Started":"Not started",()=>go("team","rota")));
 }
 function costCard(){
+  if(!figs()) return null; /* the sales card above says they are hidden and has the button */
   const pr=salesPer(), W=periodOf(pr==="last"?"last":"week"), ago=k=>daysApart(k,today()), a=periodStats(ago(W.from),W.to>=W.from?ago(W.to>addDays(today(),-1)?today():W.to):0), keys=[]; for(let k=W.from;k<=addDays(W.from,6)&&k<=today();k=addDays(k,1)) keys.push(k);
   const od=Object.values(S.orders).filter(o=>o.date>=W.from&&o.date<=addDays(W.from,6)), spend=od.reduce((t,o)=>t+(o.total||0),0), fc=a.itemNet>0?a.cogs/a.itemNet:null, lab=a.net>0&&a.wages>0?a.wages/a.net:null /* only days with sales, so a missing day never makes wages look high */, lt=(S.settings.labourTarget||30)/100, ft=1-targetGP();
   const priced=S.recipes.filter(r=>r.type==="dish"&&r.live!==false&&gpOf(r)!=null), hit=priced.filter(r=>gpOf(r)>=tgtOf(r)).length, gaps=priced.filter(r=>gapIn(recipeCalc(r))).length, wl=keys.reduce((n,k)=>n+entriesOf(k).filter(e=>e.kind==="waste").length,0);
-  return el("section",{class:"card pad1"},el("div",{class:"cardh"},el("h3",{text:pr==="last"?"Costs, last week":"Costs, this week"})),el("div",{class:"in"},el("div",{class:"tiles"},
+  return el("section",{class:"card pad1 figc"},el("div",{class:"cardh"},el("h3",{text:pr==="last"?"Costs, last week":"Costs, this week"})),el("div",{class:"in"},el("div",{class:"tiles"},
       tile("Food cost",fc==null?"Not known yet":pct(fc),fc==null?"needs item sales from Lightspeed":"aim for "+pct(ft)+" or less"+(a.noRec||a.gaps?" · not complete":""),()=>go("biz","overview"),fc!=null&&fc>ft?"over":""),
       tile("Wages",a.labour>0?money(a.labour):"Not known yet",a.labour>0?r2(a.hours)+" hours"+(lab==null?"":" · "+pct(lab)+" of sales, aim for "+pct(lt)+" or less"):"needs pay rates and clocked hours",()=>go("team","times"),lab!=null&&lab>lt?"over":""),
       tile("Orders sent",od.length?money(spend):"None yet",od.length?od.length+" order"+(od.length>1?"s":"")+" to suppliers":"",()=>go("stock","sunday")),
@@ -1538,6 +1545,7 @@ function viewHome(){
   return [el("div",{class:"hello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),el("div",{class:"muted",text:longDate(today())}),lvl()>=2&&el("p",{class:"dayline",text:dayLine()})),...v];
 }
 function viewOverview(){
+  if(!figs()) return [el("h2",{text:"The last 7 days"}),hiddenNote(),el("h2",{text:"Needs your attention"}),alertRows(alerts())];
   const a=periodStats(6,0), b=periodStats(13,7), tot=dailyList().length;
   const delta=(x,y)=>y>0?(x>=y?"up ":"down ")+Math.abs(Math.round((x-y)/y*100))+"% on the week before":"";
   const fc=a.itemNet>0?a.cogs/a.itemNet:null, lab=a.net>0&&a.wages>0?a.wages/a.net:null /* only days with sales, so a missing day never makes wages look high */, lt=(S.settings.labourTarget||30)/100, ft=1-targetGP();
@@ -1557,6 +1565,7 @@ function viewOverview(){
 }
 function viewSales(){
   const out=[el("h2",{text:"Sales"}),el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Import from Lightspeed",onclick:importDlg}),el("button",{class:"btn ghost",type:"button",text:"Bring in past sales",onclick:pastSalesDlg}),el("button",{class:"btn ghost",type:"button",text:"Add a day’s total",onclick:salesDayDlg}))];
+  if(!figs()) return out.concat(hiddenNote("Sales are hidden."));
   const all=Object.keys(S.sales).sort().reverse(), months=[...new Set(all.map(k=>k.slice(0,7)))], mo=months.includes(S.salesMonth)?S.salesMonth:months[0], keys=all.filter(k=>k.slice(0,7)===mo);
   if(months.length) out.push(field("Month",el("select",{onchange:e=>{ S.salesMonth=e.target.value; e.target.blur(); render(); }},months.map(m=>el("option",{value:m,text:keyDate(m+"-01").toLocaleDateString("en-GB",{month:"long",year:"numeric"}),selected:m===mo})))),el("p",{class:"muted",text:keys.length+(keys.length===1?" day":" days")+", "+pounds(keys.reduce((t,k)=>t+(S.sales[k].net||0),0))+" before VAT."}));
   out.push(el("div",{class:"sheet"},keys.length?keys.map(k=>{const s=S.sales[k]; const un=(s.items||[]).filter(it=>!matchRec(it.n)).length;
@@ -1572,7 +1581,7 @@ function viewRecords(){
     cells.push(el("button",{class:"day "+cls,type:"button","aria-label":longDate(key),onclick:()=>dayDlg(key)},el("div",{class:"small muted",text:dt.toLocaleDateString("en-GB",{weekday:"short"})}),el("div",{class:"d",text:dt.getDate()}),el("span",{class:"dot"}),el("div",{class:"small muted",text:ents.length?n+" checks, "+temps+" temps":"Nothing"}))); }
   const legend=[["var(--ok)","All done, or closed"],["var(--yolk)","Some missed"],["var(--fail)","A problem was logged"],["var(--line)","Nothing recorded"]];
   const rsel=el("select",{"aria-label":"How many days"},[[7,"Last 7 days"],[14,"Last 14 days"],[30,"Last 30 days"],[90,"Last 3 months"],[180,"Last 6 months"],[365,"Last 12 months"]].map(([v,t])=>el("option",{value:String(v),text:t,selected:v===14})));
-  return [el("h2",{text:"The last 14 days"}),el("div",{class:"bar"},rsel,el("button",{class:"btn",type:"button",text:"Open the report for an inspector",onclick:async()=>{ const n=Number(rsel.value); if(n<=30||await Hub.history(dayKey(daysAgo(n)))) reportDlg(n); }})),el("p",{class:"muted",text:"Tap a day to see every check, reading and problem, with who logged it and when."}),el("div",{class:"days"},cells),el("div",{class:"legend small"},legend.map(([c,t])=>el("span",null,el("i",{style:"background:"+c}),t)))];
+  return [el("h2",{text:"The last 14 days"}),el("div",{class:"bar"},btnTo("Download a report for an inspector",()=>Rep.dlg(),true)),el("div",{class:"bar"},rsel,el("button",{class:"btn ghost",type:"button",text:"Read it on screen",onclick:async()=>{ const n=Number(rsel.value); if(n<=30||await Hub.history(dayKey(daysAgo(n)))) reportDlg(n); }})),el("p",{class:"muted",text:"Tap a day to see every check, reading and problem, with who logged it and when."}),el("div",{class:"days"},cells),el("div",{class:"legend small"},legend.map(([c,t])=>el("span",null,el("i",{style:"background:"+c}),t)))];
 }
 /* ----- documents: what an inspector may ask for, and when each one runs out ----- */
 const FGROUPS=["Risk assessments","Policies and insurance","Inspections and certificates","Training","Other"];
@@ -1649,12 +1658,14 @@ function render(soft){
   const held=Hub.held(); if(held.length&&!S.gate) out.push(el("p",{class:"banner"},held.length+" record"+(held.length>1?"s":"")+" by "+[...new Set(held.map(q=>q.by.name))].join(" and ")+" didn’t save. They need to sign in again on this device to finish. ",w&&w.lvl>=1&&el("button",{class:"btn ghost",type:"button",text:"Throw them away",onclick:()=>confirmDlg("Throw these records away?",held.map(q=>q.by.name+": "+((q.op.data&&q.op.data.label)||"a check")).join(", "),"Throw away",()=>Hub.discard())})));
   if(w&&!S.gate&&(w.lvl>=2||S.tab!=="today")) out.push(el("button",{class:"fab",type:"button","aria-label":"Quick add a job",title:"Add a job",text:"+",onclick:quickDlg}));
   if(!w&&!S.gate) out.push(el("p",{class:"banner",text:"Tap “Who’s logging?” and pick your name to tick checks or see more."}));
+  const eye=$("figBtn"), dir=!!w&&!S.gate&&lvl()>=2; eye.hidden=!dir; eye.setAttribute("aria-label",S.figs?"Hide figures":"Show figures"); eye.title=S.figs?"Hide figures":"Show figures"; eye.lastElementChild.textContent=S.figs?"Hide figures":"Show figures"; eye.classList.toggle("on",!!S.figs); document.body.dataset.figs=figs()?"":"off";
   document.body.dataset.gate=S.gate||""; document.body.dataset.practice=S.practice?"on":""; Try.bar();
   const v=S.gate?viewGate():VIEWS[S.tab]();
   const y=window.scrollY; const unfolded=[...document.querySelectorAll("#main details[data-k]")].map(d=>[d.dataset.k,d.open]); $("main").replaceChildren(...out,...v.filter(Boolean)); window.scrollTo(0,y);
   document.querySelectorAll("#main details[data-k]").forEach(d=>{ const o=unfolded.find(x=>x[0]===d.dataset.k); if(o) d.open=o[1]; }); /* what was folded open stays open */
 }
 $("whoBtn").addEventListener("click",()=>guard(()=>pickWho()));
+$("figBtn").addEventListener("click",()=>showFigs(!S.figs));
 let lastTouch=Date.now(); ["pointerdown","keydown"].forEach(ev=>document.addEventListener(ev,()=>{lastTouch=Date.now();},true));
 setInterval(()=>{ const w=who(); if(w&&Date.now()-lastTouch>(w.lvl>0?5:10)*60*1000&&!$("dlg").open){ if(S.draft) saveDraft(true); S.sig=null; Hub.lock(); render(); } },30000);
 $("dlg").addEventListener("click",e=>{ if(e.target===$("dlg")) closeDlg(); });
@@ -1707,10 +1718,10 @@ const Hub=(()=>{
     const known=S.me?null:revs, mine=++epoch;
     let r; try{ r=await post({do:"login",id:m.id,pin:pin,known:known}); }catch(e){ toast("No connection. Try again in a moment."); return false; }
     if(mine!==epoch) return false; if(!r.ok){ if(r.code==="device") problem(r); else toast(r.message); return false; }
-    if(S.me&&S.me.id!==r.me.id) forget(); session=r.session; S.me=r.me; queue.forEach(q=>{ if(!q.session&&q.by.id===r.me.id) q.session=session; }); S.gate=null; take(r); keepQ(); run(); return true;
+    if(S.me&&S.me.id!==r.me.id) forget(); session=r.session; S.me=r.me; S.figs=false; queue.forEach(q=>{ if(!q.session&&q.by.id===r.me.id) q.session=session; }); S.gate=null; take(r); keepQ(); run(); return true;
   }
   function wipe(){ epoch++; forget(); S.ingredients=[]; S.recipes=[]; S.imap=new Map(); S.rmap=new Map(); S.gate="loading"; }
-  function lock(){ wipe(); session=null; S.me=null; S.practice=false; S.as=null; S.mayNote=false; render(); return sync(); }
+  function lock(){ wipe(); session=null; S.me=null; S.figs=false; S.practice=false; S.as=null; S.mayNote=false; render(); return sync(); }
   /* Into practice, out of it, or on to another made-up person. Everything on the screen is fetched again, so the two never mix. */
   async function swap(on,as){ if(running){ toast("Still saving. Try again in a moment."); return false; } wipe(); S.practice=!!on; S.as=as||null; S.draft=null; S.sig=null; S.sun=null; S.costImport=null; S.days={}; S.rota={}; S.leave={}; S.signoffs={}; S.batches={}; S.stock={}; render(); await sync(); return true; }
   function save(ops){
