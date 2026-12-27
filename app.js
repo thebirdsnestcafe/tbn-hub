@@ -24,7 +24,7 @@ const ROLES={Team:0,Chef:1,Manager:1,Director:2};
 /* Who gets each page, by the first letter of their role. "-" is nobody signed in, "$" needs costs, "c" needs the cash-up. */
 const ALL="-TCMD";
 const NAV=[
- ["home","Home",[["home","Home","TCMD"],["todos","To-do list","TCMD"],["requests","Requests","CMD"]]],
+ ["home","Home",[["home","Home","TCMD"],["todos","To-do list","TCMD"],["requests","Requests","CMD"],["social","Social media","D"]]],
  ["kitchen","Kitchen",[["today","Daily checks",ALL],["prep","Prep",ALL],["labels","Labels",ALL],["allergens","Allergens",ALL],["log","Log book",ALL]]],
  ["stock","Stock",[["count","Count",ALL],["waste","Waste",ALL],["sunday","Weekly order","CMD"],["orders","Low stock","CMD"],["suppliers","Suppliers","CMD"]]],
  ["menu","Menu",[["menugp","Menu profit","$"],["recipes","Recipes","CMD"],["subs","Sub-recipes","CMD"],["ingredients","Ingredients","CMD"],["prices","Prices","$"],["tocheck","To check","CMD"]]],
@@ -612,7 +612,7 @@ function viewOrders(){
     const text="Order for The Bird’s Nest\n"+g[sup].map(l=>l.packs+" x "+l.i.name+" ("+(bigQty(l.i,l.i.packQty).trim()||l.i.packQty+" each")+" pack)").join("\n");
     const ta=el("textarea",{readonly:true,rows:String(g[sup].length+1)}); ta.value=text;
     out.push(el("h3",{text:sup+(costs()?" · "+money(g[sup].reduce((s,l)=>s+l.cost,0)):""),style:"margin:1.2rem 0 .4rem"}),ta,
-      el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Copy order",onclick:async()=>{ try{await navigator.clipboard.writeText(text); toast("Order copied");}catch(e){ta.focus(); ta.select(); toast("Select and copy the text above.");} }})));
+      el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Copy order",onclick:async()=>{ try{await navigator.clipboard.writeText(text); toast(said||"Copied");}catch(e){ta.focus(); ta.select(); toast("Select and copy the text above.");} }})));
   });
   return out;
 }
@@ -736,7 +736,7 @@ function weekAvg(i){ if(!S.inv||!i.sku) return null; const L=S.inv.filter(l=>l.s
 const sunSuggest=(i,d)=>Math.max(0,Math.ceil((i.usual||0)-(num(d.have[i.id])||0)-1e-9));
 const sunQty=(i,d)=>d.order[i.id]!=null&&d.order[i.id]!==""?Math.max(0,num(d.order[i.id])||0):sunSuggest(i,d);
 const sunText=lines=>"Order for The Bird’s Nest, "+longDate(today())+"\n"+lines.map(x=>x.q+" x "+x.i.name+(x.i.pack?" ("+x.i.pack+")":"")).join("\n");
-async function copyText(text){ if(S.practice) text="PRACTICE ONLY, MADE-UP DATA\n"+text; try{await navigator.clipboard.writeText(text); toast("Order copied");}catch(e){ const ta=el("textarea",{readonly:true,rows:"10"}); ta.value=text; openDlg("Copy this order",ta,[el("button",{class:"btn",type:"button",text:"Close",onclick:closeDlg})]); ta.focus(); ta.select(); } }
+async function copyText(text,said){ if(S.practice) text="PRACTICE ONLY, MADE-UP DATA\n"+text; try{await navigator.clipboard.writeText(text); toast(said||"Copied");}catch(e){ const ta=el("textarea",{readonly:true,rows:"10"}); ta.value=text; openDlg("Copy this",ta,[el("button",{class:"btn",type:"button",text:"Close",onclick:closeDlg})]); ta.focus(); ta.select(); } }
 async function sunSend(sup,L,d){
   if(!needWho(()=>sunSend(sup,L,d))) return;
   const lines=L.map(i=>({i,q:sunQty(i,d)})).filter(x=>x.q>0); if(!lines.length){toast("Nothing to order from "+sup+"."); return;}
@@ -1289,12 +1289,13 @@ function todoRow(t,done){ const fin=done===true||t.done, late=!fin&&t.due&&t.due
   const home=S.tab==="home", sub=fin?"Done by "+((t.repeat?t.lastBy:t.doneBy)||"someone"):[lvl()>=2&&!S.area&&(t.area==="home"?"Home":t.who===S.me.id&&"Work"),t.list&&S.tv!=="lists"&&t.list,t.who!==S.me.id&&"For "+todoFor(t).replace(/^(You|Everyone|All|Both)/,x=>x.toLowerCase()),t.byId!==S.me.id&&"from "+t.by,t.due&&t.due!==today()&&shortDate(t.due),t.time&&S.tab!=="home"&&t.time,repeatWord(t)].filter(Boolean).join(" · ");
   return el("div",{class:"row"+(fin?" done":"")},el("button",{class:"tick",type:"button","aria-pressed":String(!!fin),"aria-label":(fin?"Not done yet: ":"Done: ")+t.text,text:fin?"✓":"",onclick:()=>todoTick(t,!!fin)}),
     S.tab==="home"&&!fin&&el("span",{class:"at"+(now?" now":""),text:t.due===today()&&t.time||""}),
-    el(can&&!fin?"button":"div",{class:"grow plain",type:can&&!fin?"button":null,onclick:can&&!fin?()=>todoDlg(t):null},el("span",{class:"label",text:t.text}),sub&&el("div",{class:"small muted",text:sub}),t.notes&&!fin&&el("div",{class:"small",text:t.notes})),
+    el(can&&!fin?"button":"div",{class:"grow plain",type:can&&!fin?"button":null,onclick:can&&!fin?()=>todoDlg(t):null},el("span",{class:"label",text:t.text}),sub&&el("div",{class:"small muted",text:sub}),t.notes&&!fin&&!Social.isPost(t)&&el("div",{class:"small",text:t.notes})),
     !fin&&priTag(t),
     late?el("span",{class:"tag fail",text:"Late"}):now?el("span",{class:"tag warn",text:"Due now"}):t.due===today()&&!fin&&S.tab!=="home"?el("span",{class:"tag warn",text:"Today"}):null,
-    !fin&&(t.steps||[]).length>0&&el("div",{class:"steps"},t.steps.map(x=>el("label",null,el("input",{type:"checkbox",checked:x.d,onchange:e=>stepTick(t,x.t,e.target.checked)}),el("span",{class:x.d?"off":"",text:x.t}))))); }
+    !fin&&!Social.isPost(t)&&(t.steps||[]).length>0&&el("div",{class:"steps"},t.steps.map(x=>el("label",null,el("input",{type:"checkbox",checked:x.d,onchange:e=>stepTick(t,x.t,e.target.checked)}),el("span",{class:x.d?"off":"",text:x.t}))))); }
 async function stepTick(t,s,on){ const c=S.todos[t.id], x=c&&(c.steps||[]).find(y=>y.t===s); if(!x) return; x.d=on; render(true); if(!await save([{op:"todoStep",id:t.id,t:s,done:on}])){ x.d=!on; render(true); } }
 function todoDlg(t,pre){
+  if(Social.isPost(t)&&lvl()>=2) return Social.open(t);
   const v=t||pre||{area:S.area==="home"?"home":""}, tx=el("input",{type:"text",maxlength:"200",value:v.text||""}), due=el("input",{type:"date",value:v.due||""}), tm=el("input",{type:"time",value:v.time||""}); let days=v.days&&v.repeat==="days"?v.days:"", area=v.area==="home"?"home":"", pri=v.priority||4;
   const opts=[[S.me.id,"Me"],["all","Everyone"],["role:Director","Directors"],["role:Manager","Managers"],["role:Chef","Chefs"],["role:Team","Team members"],...S.team.filter(m=>m.id!==S.me.id).map(m=>[m.id,m.name])];
   const w=el("select",null,opts.map(([k,x])=>el("option",{value:k,text:x,selected:k===v.who}))), rep=el("select",null,[["","Just once"],["days","Certain days"],["week","Every week"],["2week","Every 2 weeks"],["month","Every month"],["quarter","Every 3 months"]].map(([k,x])=>el("option",{value:k,text:x,selected:k===(v.repeat||"")})));
@@ -1363,7 +1364,7 @@ function calendar(open){
 /* Today, split by time of day */
 function planCard(full){
   const now=time(Date.now()), k=today(), mine=todos().filter(mineToo).filter(inArea), open=mine.filter(t=>!t.done), done=mine.filter(t=>t.repeat?isToday(t.lastDone):t.done&&isToday(t.doneAt)), td=open.filter(t=>t.due===k), other=lvl()>=1?todos().filter(t=>!mineToo(t)&&!t.done).length:0;
-  const part=t=>!t.time?"any":t.time<"12:00"?"am":t.time<"17:00"?"pm":"eve", cur=now<"12:00"?"am":now<"17:00"?"pm":"eve", G=[["Late",open.filter(t=>t.due&&t.due<k)],["Morning",td.filter(t=>part(t)==="am"),"am"],["Afternoon",td.filter(t=>part(t)==="pm"),"pm"],["Evening",td.filter(t=>part(t)==="eve"),"eve"],["Any time today",td.filter(t=>part(t)==="any")],["No date yet",open.filter(t=>!t.due)]].filter(g=>g[1].length);
+  const part=t=>!t.time?"any":t.time<"12:00"?"am":t.time<"17:00"?"pm":"eve", cur=now<"12:00"?"am":now<"17:00"?"pm":"eve", G=[["Late",open.filter(t=>t.due&&t.due<k)],["Morning",td.filter(t=>part(t)==="am"),"am"],["Afternoon",td.filter(t=>part(t)==="pm"),"pm"],["Evening",td.filter(t=>part(t)==="eve"),"eve"],["Any time today",td.filter(t=>part(t)==="any")],["No date yet",open.filter(t=>!t.due&&!Social.isPost(t))]].filter(g=>g[1].length);
   const tot=td.length+done.length+G.filter(g=>g[0]==="Late").reduce((n,g)=>n+g[1].length,0);
   return el("section",{class:"card plan"},el("div",{class:"cardh"},el("h3",{text:"Your day"}),tot>0&&el("span",{class:"count",text:done.length+" of "+tot+" done"})),!full&&lvl()>=2&&el("div",{class:"in"},areaChips()),
     G.length?G.map(([n,L,p])=>[el("h4",{class:"part"+(n==="Late"?" late":""),text:n},p===cur&&el("span",{class:"small muted",text:" now"})),L.map(t=>todoRow(t))]):emptyRow(done.length?"Everything’s done for today. Good vibes only.":"Nothing on your list today."),
@@ -1639,7 +1640,7 @@ function viewSetup(){
 }
 
 /* ---------- shell ---------- */
-const VIEWS={home:viewHome,todos:viewTodos,requests:viewRequests,today:viewToday,prep:viewPrep,labels:viewLabels,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:viewLog,leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,overview:viewOverview,sales:viewSales,records:viewRecords,files:viewFiles,setup:viewSetup};
+const VIEWS={home:viewHome,todos:viewTodos,requests:viewRequests,social:()=>Social.view(),today:viewToday,prep:viewPrep,labels:viewLabels,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:viewLog,leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,overview:viewOverview,sales:viewSales,records:viewRecords,files:viewFiles,setup:viewSetup};
 function go(group,tab,cat){ guard(()=>{ if(tab==="today") S.ck=cat==="temps"?{page:"list",day:today(),list:"temps"}:{page:"week"}; go2(group,tab,tab==="today"?"":cat); }); }
 function go2(group,tab,cat){S.group=group; S.tab=tab; S.q=""; S.cat=cat||""; S.sup=""; render(); window.scrollTo(0,0);}
 function render(soft){
