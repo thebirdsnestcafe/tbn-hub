@@ -106,7 +106,9 @@ function hoursFor(key){ /* clocked hours per member for a day */
   return out;
 }
 function clockedIn(id){let on=false; entriesOf(today()).forEach(e=>{ if(e.kind==="clock"&&e.byId===id) on=e.dir==="in"; }); return on;}
-function shiftHours(s){ if(!s||!s.s||!s.e) return 0; const [a,b]=s.s.split(":").map(Number),[c,d]=s.e.split(":").map(Number); return Math.max(0,(c*60+d-a*60-b)/60); }
+function shiftHours(s){ if(s&&s.parts) return s.parts.reduce((n,p)=>n+shiftHours({s:p.s,e:p.e}),0); if(!s||!s.s||!s.e) return 0; const [a,b]=s.s.split(":").map(Number),[c,d]=s.e.split(":").map(Number); return Math.max(0,(c*60+d-a*60-b)/60); }
+/* where someone is working: "Admin, then Kitchen" */
+const shiftAreas=s=>s&&s.parts?s.parts.map(p=>p.a).filter((a,i,L)=>a&&a!==L[i-1]).join(", then "):"";
 function rotaFor(date){const wk=dayKey(mondayOf(date)); const idx=(date.getDay()+6)%7; const sh=(S.rota[wk]||{}).shifts||{}; const out=[]; S.team.forEach(m=>{const s=(sh[m.id]||{})[idx]; if(s&&s.s&&!onLeave(m.id,dayKey(date))) out.push({m,s});}); return out;}
 function certState(d){ if(!d) return null; const days=(keyDate(d)-new Date())/864e5; return days<0?"fail":days<60?"warn":"ok"; }
 function avgSold(r){let q=0,n=0; for(const k in S.sales){const s=S.sales[k]; if(!(s.items||[]).length) continue; n++; s.items.forEach(it=>{ if(matchRec(it.n)===r) q+=it.q||0; });} return n?q/n:null;}
@@ -432,7 +434,7 @@ function shiftDlg(wk,m,idx){
   const cur=((((S.rota[wk]||{}).shifts||{})[m.id])||{})[idx]||{};
   const s=el("input",{type:"time",value:cur.s||"08:00"}), e=el("input",{type:"time",value:cur.e||"16:00"});
   const saveShift=async val=>{ if(await save([{op:"set",col:"rota",id:wk,data:{week:wk,shiftSet:{who:m.id,idx:idx,val:val}}}])) closeDlg(); };
-  openDlg(m.name+", "+DAYS[idx],el("div",{class:"two"},field("Starts",s),field("Finishes",e)),
+  openDlg(m.name+", "+DAYS[idx],[cur.parts&&el("div",{class:"sheet"},cur.parts.map(p=>el("div",{class:"row"},el("div",{class:"grow",text:p.a||"Shift"}),el("span",{class:"num",text:p.s+" to "+p.e})))),cur.parts&&el("p",{class:"small muted",text:"From RotaCloud. Saving a change here puts in one plain shift instead."}),el("div",{class:"two"},field("Starts",s),field("Finishes",e))],
    [el("button",{class:"btn",type:"button",text:"Save shift",onclick:()=>{ if(!s.value||!e.value||e.value<=s.value){toast("The finish time must be after the start."); return;} saveShift({s:s.value,e:e.value}); }}),el("button",{class:"btn ghost",type:"button",text:"Day off",onclick:()=>saveShift(null)}),cancelBtn()]);
 }
 
@@ -1190,10 +1192,11 @@ function viewRota(){
   const out=[el("h2",{text:"Rota"}),el("div",{class:"bar"},el("button",{class:"btn quiet",type:"button",text:"Earlier week",onclick:()=>{S.week--; render();}}),
     el("strong",{text:mon.toLocaleDateString("en-GB",{day:"numeric",month:"short"})+" to "+end.toLocaleDateString("en-GB",{day:"numeric",month:"short"})}),
     el("button",{class:"btn quiet",type:"button",text:"Later week",onclick:()=>{S.week++; render();}}))];
+  if(mgr) out.push(el("div",{class:"bar"},btnTo("Bring in a RotaCloud rota",()=>RotaIn.dlg())));
   if(!S.team.length){ out.push(el("div",{class:"sheet"},el("div",{class:"empty",text:"Add the team first, under People."}))); return out; }
   let total=0,cost=0;
-  const body=S.team.map(m=>{ let h=0; const cells=DAYS.map((d,idx)=>{ const off=onLeave(m.id,dayKey(new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+idx))); const s=off?null:(sh[m.id]||{})[idx]; h+=shiftHours(s); const txt=off?"Holiday":s&&s.s?s.s+"–"+s.e:"Off";
-      return el("td",null,mgr?el("button",{type:"button",class:s&&s.s?"on":"",text:txt,"aria-label":m.name+" "+d+" "+txt,onclick:()=>shiftDlg(wk,m,idx)}):el("span",{class:s&&s.s?"on":"muted",text:txt})); });
+  const body=S.team.map(m=>{ let h=0; const cells=DAYS.map((d,idx)=>{ const off=onLeave(m.id,dayKey(new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+idx))); const s=off?null:(sh[m.id]||{})[idx]; h+=shiftHours(s); const txt=off?"Holiday":s&&s.off?"Time off":s&&s.s?s.s+"–"+s.e:"Off", ar=s&&s.parts?shiftAreas(s):"";
+      return el("td",null,mgr?el("button",{type:"button",class:s&&s.s?"on":"","aria-label":m.name+" "+d+" "+txt+(ar?" "+ar:""),onclick:()=>shiftDlg(wk,m,idx)},txt,ar&&el("span",{class:"area",text:ar})):el("span",{class:s&&s.s?"on":"muted"},txt,ar&&el("span",{class:"area",text:ar}))); });
     total+=h; cost+=h*((S.staff[m.id]||{}).rate||0);
     return el("tr",null,el("td",null,m.name),cells,el("td",null,r2(h)+" h")); });
   out.push(el("div",{class:"scroll"},el("table",{class:"rota"},el("thead",null,el("tr",null,el("th",{text:"Name"}),DAYS.map(d=>el("th",{text:d})),el("th",{text:"Hours"}))),el("tbody",null,body))));
@@ -1481,7 +1484,7 @@ const tile=(label,value,note,go2,cls)=>el("button",{class:"tile"+(cls?" "+cls:""
 function homeChecks(){ const k=today(), L=listsFor(k), st=L.map(l=>ckState(l,k)), n=st.filter(s=>s.full).length, so=dayClosed(k), all=n===L.length;
   return el("button",{class:"hero",type:"button",onclick:()=>openDay(k)},all&&L.length?thumb():egg(st.reduce((t,s)=>t+(s.total?s.done/s.total:1),0)/Math.max(1,L.length)),el("span",null,el("span",{class:"big",text:so?"Today is closed":!openOn(k)&&!st.some(x=>x.any)?"Not an open day":all?"All checks done":n+" of "+L.length+" checklists done"}),el("span",{class:"muted",text:so?"Closed by "+so.by+" at "+time(so.at)+".":all?"Good vibes only. "+(lvl()>=1?"Tap to close the day.":""):"Tap to carry on with today’s checks."}))); }
 function homeOn(){ const r=rotaFor(new Date()), inNow=S.team.filter(m=>clockedIn(m.id));
-  return el("div",{class:"sheet"},r.length?r.map(x=>el("div",{class:"row"},el("div",{class:"grow",text:x.m.name}),clockedIn(x.m.id)&&el("span",{class:"tag ok",text:"In now"}),el("span",{class:"num",text:x.s.s+" to "+x.s.e}))):emptyRow("Nobody is on the rota today."),
+  return el("div",{class:"sheet"},r.length?r.map(x=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:x.m.name}),shiftAreas(x.s)&&el("div",{class:"small muted",text:shiftAreas(x.s)})),clockedIn(x.m.id)&&el("span",{class:"tag ok",text:"In now"}),el("span",{class:"num",text:x.s.s+" to "+x.s.e}))):emptyRow("Nobody is on the rota today."),
     inNow.filter(m=>!r.some(x=>x.m.id===m.id)).map(m=>el("div",{class:"row"},el("div",{class:"grow",text:m.name}),el("span",{class:"tag ok",text:"In now, not on the rota"})))); }
 const btnTo=(t,fn,main)=>el("button",{class:"btn"+(main?"":" ghost"),type:"button",text:t,onclick:fn});
 const clockBtn=()=>btnTo(clockedIn(S.me.id)?"Clock out":"Clock in",clockToggle,true);
@@ -1539,7 +1542,7 @@ function homeChef(){
 function homeTeam(){
   const now=new Date(), mine=[]; for(let i=0;i<7;i++){ const d=daysAgo(-i), x=rotaFor(d).find(r=>r.m.id===S.me.id); if(x) mine.push([dayKey(d),x.s]); }
   return [homeChecks(),el("div",{class:"bar"},clockBtn(),btnTo("Report a problem",problemDlg),btnTo("Allergens",()=>go("kitchen","allergens"))),planCard(),
-    el("div",{class:"head"},el("h2",{text:"Your next shifts"}),btnTo("Ask for time off",leaveDlg)),el("div",{class:"sheet"},mine.length?mine.map(([k,s])=>el("div",{class:"row"},el("div",{class:"grow",text:k===today()?"Today":longDate(k)}),el("span",{class:"num",text:s.s+" to "+s.e}))):emptyRow("No shifts on the rota for the next 7 days."))];
+    el("div",{class:"head"},el("h2",{text:"Your next shifts"}),btnTo("Ask for time off",leaveDlg)),el("div",{class:"sheet"},mine.length?mine.map(([k,s])=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:k===today()?"Today":longDate(k)}),shiftAreas(s)&&el("div",{class:"small muted",text:shiftAreas(s)})),el("span",{class:"num",text:s.s+" to "+s.e}))):emptyRow("No shifts on the rota for the next 7 days."))];
 }
 function viewHome(){
   const h=new Date().getHours(), v={D:homeDirector,M:homeManager,C:homeChef,T:homeTeam}[role()]();

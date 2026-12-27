@@ -339,3 +339,6 @@ body[data-figs="off"] .figc .in{visibility:hidden}
 
 .soc{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;margin:.8rem 0;padding:0} .idea .label{font-weight:700}
 @media (max-width:29.99rem){.idea{flex-wrap:wrap}.idea .grow{flex-basis:100%}}
+
+table.rota .area{display:block;font-weight:400;font-size:.8rem;line-height:1.25}
+.rotain td{vertical-align:top;font-size:.88rem} .rotain td>div+div{margin-top:.3rem} .rotain select{display:block;margin-top:.3rem;max-width:11rem;min-height:2.75rem}
