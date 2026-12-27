@@ -66,7 +66,7 @@ const Social=(()=>{
     ["xmas",y+"-12-20",0,"Christmas hours","Our Christmas hours: [add your last day and first day back].\n\nThank you for a brilliant year. Good vibes only.","The café with the lights on"]];
     if(y===2027) L.push(["back1","2027-01-05",3,"We’re back on Tuesday","Missed us? We’ve missed you.\n\nWe’re back on Tuesday 5 January. "+OPEN+"\n\nWhat are you ordering first?","The front of the café, or the bird"],["back2","2027-01-05",0,"We’re open","Doors open, coffee on, we’re back.\n\nCome and say happy new year.","The first plate or the first coffee of the year"],["back3","2027-01-08",0,"First week back","That’s our first week back nearly done. Thank you to everyone who came in to say hello.\n\nNot been yet? "+OPEN,"A busy table"]);
     return L.map(([id,day,before,title,cap,photo])=>({id:id,k:"Dates",day:day,on:addDays(day,-before),t:title,c:cap,p:photo})); }
-  const all=()=>IDEAS.filter(x=>!x[5]||S.recipes.some(r=>r.type==="dish"&&r.live!==false&&new RegExp(x[5],"i").test(r.name))).map(x=>({id:x[0],k:x[1],t:x[2],c:x[3],p:x[4]}));
+  const all=()=>IDEAS.filter(x=>!x[5]||S.recipes.some(r=>onMenu(r)&&new RegExp(x[5],"i").test(r.name))).map(x=>({id:x[0],k:x[1],t:x[2],c:x[3],p:x[4]}));
   const coming=()=>{ const y=+today().slice(0,4), end=addDays(today(),42); return dates(y).concat(dates(y+1)).filter(d=>d.day>=today()&&d.on<=end).map(d=>Object.assign(d,{on:d.on<today()?today():d.on})).sort((a,b)=>a.on.localeCompare(b.on)); };
   const isPost=t=>!!t&&t.list===LIST&&t.area!=="home", posts=()=>todos().filter(isPost), has=i=>posts().some(p=>p.text===i.t);
   /* Three a week: food on Tuesday, people or behind the scenes on Thursday, something fun on Saturday. They move on each week. */

@@ -25,17 +25,17 @@ const ROLES={Team:0,Chef:1,Manager:1,Director:2};
 const ALL="-TCMD";
 const NAV=[
  ["home","Home",[["home","Home","TCMD"],["todos","To-do list","TCMD"],["requests","Requests","CMD"],["social","Social media","D"],["board","Noticeboard","TCMD"]]],
- ["kitchen","Kitchen",[["today","Daily checks",ALL],["prep","Prep",ALL],["labels","Labels",ALL],["allergens","Allergens",ALL],["log","Log book",ALL],["gear","Equipment log","CMD"],["plan","Food safety plan","p"]]],
+ ["kitchen","Kitchen",[["today","Daily checks",ALL],["prep","Prep",ALL],["allergens","Allergens",ALL],["log","Log book",ALL],["gear","Equipment log","CMD"],["plan","Food safety plan","p"]]],
  ["stock","Stock",[["count","Count",ALL],["waste","Waste",ALL],["sunday","Weekly order","CMD"],["orders","Low stock","CMD"],["suppliers","Suppliers","CMD"]]],
- ["menu","Menu",[["menugp","Menu profit","$"],["recipes","Recipes","CMD"],["subs","Sub-recipes","CMD"],["ingredients","Ingredients","CMD"],["prices","Prices","$"],["tocheck","To check","CMD"]]],
- ["team","Team",[["rota","Rota",ALL],["leave","Time off",ALL],["times","Timesheets","MD"],["people","People","D"]]],
- ["hr","HR",[["hrdocs","HR documents","h"],["training","Training","h"],["sheets","Check sheets","h"]]],
+ ["menu","Menu",[["onmenu","On the menu","CMD"],["menugp","Menu profit","$"],["recipes","Recipes","CMD"],["subs","Sub-recipes","CMD"],["ingredients","Ingredients","CMD"],["prices","Prices","$"],["tocheck","To check","CMD"]]],
+ ["team","Team",[["rota","Rota",ALL],["roles","Roles and tasks","TCMD"],["leave","Time off",ALL],["times","Timesheets","MD"]]],
+ ["hr","HR",[["people","Staff profiles","D"],["hrdocs","HR documents","h"],["training","Training","h"],["sheets","Check sheets","h"]]],
  ["biz","Business",[["overview","Overview","D"],["sales","Sales","D"],["cash","Cash up","c"],["tips","Tips","D"],["records","Records","CMD"],["files","Documents","CMD"],["setup","Set-up","D"]]]];
 
 /* ---------- state ---------- */
 const S={db:null,user:null,canEdit:false,confirmed:false,slow:false,dead:false,
   team:[],units:[],checks:[],dishes:[],ingredients:[],recipes:[],days:{},stock:{},staff:{},sales:{},rota:{},settings:{},
-  whoId:null,group:"kitchen",tab:"today",avoid:new Set(),open:new Set(),week:0,q:"",cat:"",sup:"",sort:"gap",inv:null,invTried:false,orders:{},sun:null,todos:{},requests:{},leave:{},cashups:{},signoffs:{},deliveries:{},files:{},ncass:{},batches:{},hr:{},hrlog:{},posts:{},gear:{},tips:{},hols:{},plan:{},backup:null,rev:null,ck:{page:"week"},ckView:"0",ckAdd:{},ckOpen:new Set(),draft:null,sig:null,suppliers:{},costImport:null,imap:new Map(),rmap:new Map()};
+  whoId:null,group:"kitchen",tab:"today",avoid:new Set(),open:new Set(),week:0,q:"",cat:"",sup:"",sort:"gap",inv:null,invTried:false,orders:{},sun:null,todos:{},requests:{},leave:{},cashups:{},signoffs:{},deliveries:{},files:{},ncass:{},people:{},hr:{},hrlog:{},posts:{},gear:{},tips:{},hols:{},plan:{},backup:null,rev:null,ck:{page:"week"},ckView:"0",ckAdd:{},ckOpen:new Set(),draft:null,sig:null,suppliers:{},costImport:null,imap:new Map(),rmap:new Map()};
 const $=id=>document.getElementById(id);
 function el(tag,props,...kids){
   const n=document.createElement(tag);
@@ -144,8 +144,8 @@ const field=(label,node)=>el("label",{class:"f"},el("span",{text:label}),node);
 async function setWho(m,pin,then){ if(S.practice){ closeDlg(); if(await Hub.swap(true,m.id)) go("home","home"); return true; } if(await Hub.login(m,pin)){ closeDlg(); if(then){ render(); then(); } else go("home","home"); return true; } return false; }
 function pickWho(then){
   if(!S.team.length){
-    openDlg("No team added yet",el("p",{text:lvl()>=2?"Add the people who work here under Team, then People.":"Ask a director to add the team."}),
-      [lvl()>=2&&el("button",{class:"btn",type:"button",text:"Add people",onclick:()=>{closeDlg();go("team","people");}}),cancelBtn()]);
+    openDlg("No team added yet",el("p",{text:lvl()>=2?"Add the people who work here under HR, then Staff profiles.":"Ask a director to add the team."}),
+      [lvl()>=2&&el("button",{class:"btn",type:"button",text:"Add people",onclick:()=>{closeDlg();go("hr","people");}}),cancelBtn()]);
     return;
   }
   openDlg(S.practice?"See it as":"Who’s logging?",el("div",{class:"names"},S.team.map(m=>el("button",{class:"btn ghost",type:"button",text:m.name,onclick:()=>{ m.pinHash&&!S.practice?pinDlg(m,then):setWho(m,"",then); }}))),
@@ -264,22 +264,18 @@ function ingDlg(ing,queue){
   const use=el("input",{type:"checkbox",checked:d.use!==false}), review=el("input",{type:"checkbox",checked:!!d.review}), algOk=el("input",{type:"checkbox",checked:!!d.algOk});
   [name,sup,pack].forEach(n=>n.addEventListener("input",()=>{ if(algOk.checked){ algOk.checked=false; toast("Different product? Check its label again, then tick the box."); } }));
   const notes=el("textarea",{maxlength:"600"}); notes.value=d.notes||"";
-  const call=el("input",{type:"text",maxlength:"80",value:d.labelName||"",placeholder:d.name}), words=el("textarea",{maxlength:"3000",rows:"4"}), eachG=el("input",{type:"text",inputmode:"decimal",value:d.eachG?String(d.eachG):""}), said=el("div"); words.value=d.label||"";
-  const facts=()=>({name:name.value.trim(),labelName:call.value.trim(),label:Lab.tidy(words.value),contains:segOut(st,"yes"),may:segOut(st,"may")});
-  const look=()=>{ const f=facts(); said.replaceChildren(...(f.label?[el("p",{class:"small"},"On a label: ",shout(f.label.toLowerCase()===Lab.callIt(f).toLowerCase()?Lab.callIt(f):Lab.callIt(f)+" ("+f.label+")")),...(segFull(st)?Lab.packetTrouble(f,aName).map(t=>el("p",{class:"banner",text:t})):[])]:[])); };
-  [name,call,words].forEach(n=>n.addEventListener("input",look)); words.addEventListener("input",()=>{ if(algOk.checked){ algOk.checked=false; toast("Check the 14 answers against the packet again, then tick the box."); } }); look();
   const meta=[d.sku&&"Supplier code "+d.sku,d.lastInvoice&&"last invoice "+niceDate(d.lastInvoice)].filter(Boolean).join(", ");
   openDlg(ing?"Edit ingredient":"Add an ingredient",[field("Name",name),el("div",{class:"two"},field("Supplier",sup),field("Category",cat)),dl,dlc,meta&&el("p",{class:"small muted",text:meta}),
     field("Pack, as the supplier describes it",pack),el("div",{class:"two"},field("Pack size",size),field("Unit",unit)),costs()&&field("Pack price in £, before VAT",cost),
     field("Top up to (in kg, litres or each). Leave blank if you don’t count it.",par),
     el("label",{class:"c"},use,"Use in recipes"),el("label",{class:"c"},review,"Needs reviewing"),
-    el("h3",{text:"Allergens, from the label"}),allergenSeg(st,look),el("details",{class:"more",open:!!d.label||null},el("summary",{text:"For ingredients labels on wrapped food"}),field("What to call it on a label, if different",call),field("Ingredients, exactly as printed on the packet",words),el("div",{class:"bar"},el("button",{class:"btn ghost",type:"button",text:"It’s just one thing, like a cucumber",onclick:()=>{ words.value=call.value.trim()||name.value.trim(); words.dispatchEvent(new Event("input")); }})),d.base==="each"&&field("How many grams is one?",eachG),said),el("label",{class:"c"},algOk,"I’ve read the label and all 14 answers are right"),d.algOk&&d.algBy&&el("p",{class:"small muted",text:"Label checked by "+d.algBy+" on "+new Date(d.algAt).toLocaleDateString("en-GB")+"."}),costs()&&field("Notes",notes)],
+    el("h3",{text:"Allergens, from the label"}),allergenSeg(st),el("label",{class:"c"},algOk,"I’ve read the label and all 14 answers are right"),d.algOk&&d.algBy&&el("p",{class:"small muted",text:"Label checked by "+d.algBy+" on "+new Date(d.algAt).toLocaleDateString("en-GB")+"."}),costs()&&field("Notes",notes)],
    [el("button",{class:"btn",type:"button",text:queue&&queue.length?"Save and do the next one":"Save ingredient",onclick:async()=>{
       if(!name.value.trim()){toast("Give it a name."); return;}
       if(algOk.checked&&!segFull(st)){toast("Answer all 14 allergens before you tick the label box."); return;}
       const [base,f]=PACK_UNITS[unit.value]; const q=num(size.value)||0, c=num(cost.value)||0, p=num(par.value)||0;
       const data={name:name.value.trim(),supplier:sup.value.trim(),category:cat.value.trim(),pack:pack.value.trim(),base:base,packCost:c,
-        contains:segOut(st,"yes"),may:segOut(st,"may"),no:segOut(st,"no"),use:use.checked,review:review.checked,algOk:algOk.checked,labelAgain:algOk.checked,label:facts().label,labelName:call.value.trim(),eachG:num(eachG.value)||null,notes:notes.value.trim()};
+        contains:segOut(st,"yes"),may:segOut(st,"may"),no:segOut(st,"no"),use:use.checked,review:review.checked,algOk:algOk.checked,labelAgain:algOk.checked,notes:notes.value.trim()};
       if(!ing||size.value!==size0||unit.value!==pu){ data.packQty=q*f; } else data.base=ing.base; if(!ing||par.value!==par0) data.par=p*BASE[data.base].f;
       if(costs()&&ing&&ing.packCost>0&&Math.abs(c-ing.packCost)>0.004){data.prevCost=ing.packCost; data.histCost=c; data.prevDate=today();}
       if(!costs()){ delete data.packCost; delete data.notes; }
@@ -288,21 +284,21 @@ function ingDlg(ing,queue){
    ing&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+ing.name+"?","Recipes that use it will show a gap, and their allergens will show as not checked, until you replace it.","Remove",()=>delDoc("ingredients",ing.id))}),cancelBtn()]);
 }
 function recipeDlg(rec,asType,idea){
-  const d=rec||{status:idea?"Developing":"",name:"",type:asType||"dish",section:"",portions:1,price:0,lines:[],method:"",tillName:"",prepPar:0,zeroVat:false,live:!idea};
+  const d=rec||{status:idea?"Developing":"",name:"",type:asType||"dish",section:"",portions:1,price:0,lines:[],method:"",tillName:"",prepPar:0,zeroVat:false,onMenu:false};
   const name=el("input",{type:"text",maxlength:"80",value:d.name});
   const type=el("select",null,[["dish","Menu item we sell"],["prep","Sub-recipe used in other recipes"]].map(([v,t])=>el("option",{value:v,text:t,selected:d.type===v})));
   const section=el("input",{type:"text",maxlength:"40",value:d.section||"",list:"secs"}), dls=el("datalist",{id:"secs"},[...new Set(S.recipes.map(r=>r.section).filter(Boolean))].sort().map(s=>el("option",{value:s})));
   const portions=el("input",{type:"text",inputmode:"decimal",value:String(d.portions||1)});
   const yunit=el("select",null,["portion","g","ml","each"].map(u=>el("option",{value:u,text:u,selected:(d.yieldUnit||"portion")===u})));
   const price=el("input",{type:"text",inputmode:"decimal",value:d.price?String(d.price):""});
-  const zero=el("input",{type:"checkbox",checked:!!d.zeroVat}), live=el("select",null,[["on","On the menu now"],["dev","Being developed"],["off","Off the menu"]].map(([v,t])=>el("option",{value:v,text:t,selected:v===menuState(d)})));
+  const zero=el("input",{type:"checkbox",checked:!!d.zeroVat}), live=el("select",null,[["off","Not on the menu"],["dev","Being developed"],["on","On the menu now"]].map(([v,t])=>el("option",{value:v,text:t,selected:v===menuState(d)})));
   const waste=el("input",{type:"text",inputmode:"decimal",value:d.wastage!=null?String(d.wastage):"",placeholder:String(wasteOf(null)*100)});
   const tgt=el("input",{type:"text",inputmode:"decimal",value:d.targetGP!=null?String(d.targetGP):"",placeholder:String(Math.round(targetGP()*100))});
   const till=el("input",{type:"text",maxlength:"80",value:d.tillName||""});
   const par=el("input",{type:"text",inputmode:"decimal",value:d.prepPar?String(d.prepPar):""});
   const ta=(v,max)=>{const t=el("textarea",{maxlength:String(max||600)}); t.value=v||""; return t;};
   const method=ta(d.method,3000), storage=ta(d.storage), plating=ta(d.plating), algNote=ta(d.allergenNote);
-  const shelf=el("input",{type:"text",maxlength:"80",value:d.shelf||""});
+  const shelf=el("input",{type:"text",maxlength:"80",value:d.shelf||""}), mname=el("input",{type:"text",maxlength:"80",value:d.menuName||"",placeholder:d.name});
   const linesBox=el("div"), preview=el("p",{class:"banner"}), rows=[];
   const tpl=el("select",null,el("option",{value:"",text:"Choose…"}),
     el("optgroup",{label:"Sub-recipes"},S.recipes.filter(r=>r.type==="prep"&&(!rec||r.id!==rec.id)).map(r=>el("option",{value:"r:"+r.id,text:r.name}))),
@@ -325,7 +321,7 @@ function recipeDlg(rec,asType,idea){
     const o=r.orig, out={k,id,q}; if(o&&o.k===k&&o.id===id){ if(o.n) out.n=o.n; if(o.a) out.a=o.a; if(o.note) out.note=o.note; if(o.u&&o.q===q) out.u=o.u; } return out; }).filter(Boolean);
   const priceWrap=el("div",{class:"two"},costs()&&field("Menu price in £, with VAT",price),field("Name on the till, if different",till));
   const gpWrap=el("div",{class:"two"},field("Wastage allowance, %",waste),field("Profit target, %",tgt));
-  const flags=el("div",null,el("label",{class:"c"},zero,"No VAT on this item"),field("Where is it up to?",live));
+  const flags=el("div",null,el("label",{class:"c"},zero,"No VAT on this item"),field("Where is it up to?",live),field("Name customers see on the menu, if different",mname),el("p",{class:"small muted",text:"Customers’ allergens and the printed menu only ever use dishes that are on the menu now."}));
   const yWrap=field("Measured in",yunit);
   function calc(){
     const prep=type.value==="prep"; priceWrap.hidden=prep; gpWrap.hidden=prep||!costs(); preview.hidden=!costs(); flags.hidden=prep; yWrap.hidden=!prep;
@@ -349,14 +345,15 @@ function recipeDlg(rec,asType,idea){
       if(num(portions.value)===null||!(num(portions.value)>0)){ toast("Say how many one batch makes."); portions.focus(); return; }
       const prep=type.value==="prep";
       const data={name:name.value.trim(),type:type.value,section:section.value.trim(),portions:num(portions.value)||1,yieldUnit:prep?yunit.value:"portion",
-        price:prep?0:(num(price.value)||0),zeroVat:zero.checked,live:live.value==="on",status:live.value==="dev"&&!prep?"Developing":d.status==="Developing"?"":d.status||"",wastage:num(waste.value),targetGP:num(tgt.value),lines:collect(),method:method.value.trim(),plating:plating.value.trim(),
-        allergenNote:algNote.value.trim(),storage:storage.value.trim(),shelf:shelf.value.trim(),tillName:till.value.trim(),prepPar:num(par.value)||0};
+        price:prep?0:(num(price.value)||0),zeroVat:zero.checked,onMenu:!prep&&live.value==="on",status:live.value==="dev"&&!prep?"Developing":d.status==="Developing"?"":d.status||"",wastage:num(waste.value),targetGP:num(tgt.value),lines:collect(),method:method.value.trim(),plating:plating.value.trim(),
+        allergenNote:algNote.value.trim(),menuName:prep?"":mname.value.trim(),storage:storage.value.trim(),shelf:shelf.value.trim(),tillName:till.value.trim(),prepPar:num(par.value)||0};
       if(prep){ data.live=true; } if(!costs()){ delete data.price; delete data.wastage; delete data.targetGP; }
       if(await saveDoc("recipes",rec&&rec.id,data,rec&&{exists:true,v:rec.v})){closeDlg(); toast("Recipe saved");}
    }}),rec&&el("button",{class:"btn ghost",type:"button",text:"See the card",onclick:()=>recipeCard(rec)}),
    rec&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+rec.name+"?","It comes off the costing, allergen list and prep list.","Remove",()=>delDoc("recipes",rec.id))}),cancelBtn()]);
 }
-const menuState=r=>r.live!==false?"on":r.status==="Developing"?"dev":"off";
+/* A dish is only on the menu when someone has switched it on in the hub. Everything else is the recipe builder: old, in progress or practice. */
+const onMenu=r=>r.type==="dish"&&r.onMenu===true, menuState=r=>onMenu(r)?"on":r.status==="Developing"?"dev":"off", MENU_WORD={on:"On the menu",dev:"Being developed",off:"Not on the menu"};
 const uncheckedNames=c=>[...[...c.unchecked].map(id=>(ingById(id)||{}).name||"an ingredient"),...c.unknown];
 function recipeCard(r){
   const mgr=lvl()>=1, seeCost=costs();
@@ -414,22 +411,22 @@ function prepDlg(r){
 }
 
 /* ----- team dialogs ----- */
-function personDlg(m){
+function personDlg(m,back){
   const d=m||{name:"",role:"Team"}, st=(m&&S.staff[m.id])||{};
   const name=el("input",{type:"text",maxlength:"60",value:d.name});
   const role=el("select",null,Object.keys(ROLES).map(r=>el("option",{value:r,text:r,selected:d.role===r})));
   const pin=el("input",{type:"password",inputmode:"numeric",maxlength:"12",autocomplete:"new-password",placeholder:m&&m.pinHash?"Leave blank to keep the current PIN":"4 numbers, or 6 for chefs, managers and directors"});
   const rate=el("input",{type:"text",inputmode:"decimal",value:st.rate?String(st.rate):""});
   const fh=el("input",{type:"date",value:st.foodHygiene||""}), al=el("input",{type:"date",value:st.allergen||""});
-  const notes=el("textarea",{maxlength:"600"}); notes.value=st.notes||"";
-  openDlg(m?"Edit "+m.name:"Add a person",[field("Name",name),field("Role",role),field("PIN",pin),el("p",{class:"small muted",text:"Without a PIN, anyone on a café device can open that person’s page and to-do list."}),
-    el("p",{class:"small muted",text:"Team see the kitchen, stock and rota. Chefs add recipes, labels, orders and records. Managers have all that plus the rota, time off and hours. Only directors see sales, costs, wages and profit, unless you allow more under Business, then Set-up."}),
-    field("Hourly pay in £",rate),el("div",{class:"two"},field("Food hygiene certificate runs out",fh),field("Allergen training runs out",al)),field("Notes",notes)],
+  const title=el("input",{type:"text",maxlength:"60",value:d.title||"",placeholder:"Such as Head chef"});
+  openDlg(m?"Edit "+m.name:"Add a person",[field("Name",name),field("Role",role),field("Job title (optional)",title),field("PIN",pin),el("p",{class:"small muted",text:"Without a PIN, anyone on a café device can open that person’s page and to-do list."}),
+    el("p",{class:"small muted",text:"Team see the kitchen, stock and rota. Chefs add recipes, orders and records, and choose what’s on the menu. Managers have all that plus the rota, time off and hours. Only directors see sales, costs, wages and profit, unless you allow more under Business, then Set-up."}),
+    field("Hourly pay in £",rate),el("div",{class:"two"},field("Food hygiene certificate runs out",fh),field("Allergen training runs out",al))],
    [el("button",{class:"btn",type:"button",text:"Save person",onclick:async()=>{
       if(!name.value.trim()){toast("Type a name."); return;}
-      if(!await save([{op:"person",id:m&&m.id||undefined,data:{name:name.value.trim(),role:role.value,newPin:pin.value.trim(),staff:{rate:num(rate.value)||0,foodHygiene:fh.value||"",allergen:al.value||"",notes:notes.value.trim()}}}])) return;
-      closeDlg(); toast("Saved");
-   }}),m&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+m.name+"?","Past records keep the name.","Remove",()=>delDoc("team",m.id))}),cancelBtn()]);
+      if(!await save([{op:"person",id:m&&m.id||undefined,data:{name:name.value.trim(),role:role.value,title:title.value.trim(),newPin:pin.value.trim(),staff:{rate:num(rate.value)||0,foodHygiene:fh.value||"",allergen:al.value||"",notes:st.notes||""}}}])) return;
+      closeDlg(); toast("Saved"); if(back) back();
+   }}),m&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+m.name+"?","They can’t sign in any more, and past records keep the name. Their staff file moves to “People who’ve left” until you delete it.","Remove",()=>delDoc("team",m.id))}),cancelBtn()]);
 }
 function shiftDlg(wk,m,idx){
   const cur=((((S.rota[wk]||{}).shifts||{})[m.id])||{})[idx]||{};
@@ -524,7 +521,6 @@ function viewPrep(){
   const ents={}; entriesOf(today()).forEach(e=>{ if(e.kind==="prep") ents[e.key]=e; });
   const list=S.recipes.filter(r=>r.prepPar>0);
   const out=[el("h2",{text:"Prep list"})];
-  out.push(el("div",{class:"bar"},el("button",{class:"btn ghost",type:"button",text:"Make a prep label",onclick:()=>batchDlg()})));
   if(!list.length){ out.push(el("div",{class:"sheet"},el("div",{class:"empty",text:"Nothing on the prep list yet. A manager sets “keep this many ready each day” on a recipe and it appears here."}))); return out; }
   const left=list.filter(r=>{const e=ents["pr_"+r.id]; return !e||!e.done;}).length;
   out.push(el("p",{class:"muted",text:left?left+" still to sort.":"Everything is prepped."}),el("div",{class:"sheet"},list.map(r=>{
@@ -540,16 +536,16 @@ function viewPrep(){
 function prepDone(r,e){ if(!needWho(()=>prepDone(r,e))) return; logEntry("pr_"+r.id,{kind:"prep",label:r.name,have:e?e.have:0,make:e?e.make:r.prepPar,done:!(e&&e.done)}); }
 function allergenItems(){
   const out=S.dishes.map(d=>{ const full=allAnswered(d); return {src:"dish",id:d.id,raw:d,name:d.name,section:d.section,contains:d.contains||[],may:d.may||[],notes:d.notes,ready:full,todo:full?[]:["its own label"],checked:full&&!!d.checkedAt,checkedBy:d.checkedBy,checkedAt:d.checkedAt}; });
-  S.recipes.forEach(r=>{ if(r.type!=="dish"||r.live===false) return; const c=recipeCalc(r), sig=algSig(c), ready=algReady(c);
-    out.push({src:"recipe",id:r.id,raw:r,name:r.name,section:r.section,contains:[...c.contains],may:[...c.may],notes:r.allergenNote||"",sig:sig,ready:ready,todo:uncheckedNames(c),checked:ready&&!!r.checkedAt&&r.checkedSig===sig,checkedBy:r.checkedBy,checkedAt:r.checkedAt}); });
+  S.recipes.forEach(r=>{ if(!onMenu(r)) return; const c=recipeCalc(r), sig=algSig(c), ready=algReady(c);
+    out.push({src:"recipe",id:r.id,raw:r,name:r.menuName||r.name,section:r.section,contains:[...c.contains],may:[...c.may],notes:r.allergenNote||"",sig:sig,ready:ready,todo:uncheckedNames(c),checked:ready&&!!r.checkedAt&&r.checkedSig===sig,checkedBy:r.checkedBy,checkedAt:r.checkedAt}); });
   return out;
 }
 function viewAllergens(){
   const out=[el("h2",{text:"A customer can’t have…"}),el("div",{class:"chips"},ALLERGENS.map(([k,label])=>el("button",{class:"chip",type:"button","aria-pressed":String(S.avoid.has(k)),text:label,onclick:()=>{S.avoid.has(k)?S.avoid.delete(k):S.avoid.add(k); render();}})))];
   const mgr=lvl()>=1;
-  if(mgr) out.push(el("div",{class:"bar"},el("button",{class:"btn ghost",type:"button",text:"Add a bought-in item",onclick:()=>dishDlg(null)}),el("button",{class:"btn ghost",type:"button",text:"Print the allergen sheet",onclick:matrixDlg})));
-  const all=allergenItems();
-  if(!all.length){ out.push(el("div",{class:"sheet"},el("div",{class:"empty",text:"Nothing here yet. Dishes appear as soon as their recipe is added under Menu. Until then, check the labels."})),...ncassPart()); return out; }
+  const all=allergenItems(); out.splice(0,1,el("h2",{text:"Allergens on the menu"}),el("p",{class:"muted",text:"Only dishes on the menu now. Tap what a customer can’t have."}));
+  if(mgr&&all.length) out.push(el("div",{class:"bar"},btnTo("Change what’s on the menu",()=>go("menu","onmenu")),btnTo("Allergen sheet",matrixDlg)));
+  if(!all.length){ out.push(el("div",{class:"sheet"},el("div",{class:"empty",text:"Nothing is on the menu yet, so there’s nothing to show. A chef or manager switches dishes on under Menu, then On the menu. Until then, read the packet of every ingredient before you answer a customer."})),mgr&&el("div",{class:"bar"},btnTo("Choose what’s on the menu",()=>go("menu","onmenu")))); return out; }
   const avoid=[...S.avoid];
   const rank=d=>avoid.some(k=>d.contains.includes(k))?2:avoid.some(k=>d.may.includes(k))?1:0;
   all.sort((a,b)=>rank(a)-rank(b)||(a.section||"").localeCompare(b.section||"")||a.name.localeCompare(b.name));
@@ -568,7 +564,7 @@ function viewAllergens(){
         el("p",{class:"small muted",text:d.checked?"Checked against labels by "+d.checkedBy+" on "+new Date(d.checkedAt).toLocaleDateString("en-GB"):d.todo.length?"Labels still to check: "+d.todo.join(", ")+".":"Every label is checked. A manager still needs to confirm this dish."}),
         mgr&&el("div",{class:"bar"},el("button",{class:"btn ghost",type:"button",text:d.src==="dish"?"Edit item":"Edit recipe",onclick:()=>d.src==="dish"?dishDlg(d.raw):recipeDlg(d.raw)}),
           !d.checked&&d.ready&&el("button",{class:"btn",type:"button",text:"Mark as checked against labels",onclick:()=>markChecked(d)}))));
-  })),...ncassPart());
+  })));
   return out;
 }
 /* The list the café keeps in NCASS, copied as it stood. It has not been checked against labels, so nothing on it is ever shown as safe. */
@@ -635,43 +631,73 @@ const searchBox=(ph,fill)=>el("input",{type:"text",value:S.q,placeholder:ph,"ari
 function pickChips(opts){ return el("div",{class:"chips"},opts.map(([v,t])=>el("button",{class:"chip pick",type:"button","aria-pressed":String(S.cat===v),text:t,onclick:()=>{S.cat=v; render();}}))); }
 const catOpts=(list,key)=>[["","All"],...[...new Set(list.map(key).filter(Boolean))].sort().map(c=>[c,c])];
 const emptyRow=t=>el("div",{class:"empty",text:t});
+const inState=r=>!S.ms||menuState(r)===S.ms;
+const stateSel=fill=>{ const s=el("select",{"aria-label":"Which dishes"},[["","All dishes"],["on","On the menu"],["dev","Being developed"],["off","Not on the menu"]].map(([v,t])=>el("option",{value:v,text:t,selected:(S.ms||"")===v}))); s.addEventListener("change",()=>{ S.ms=s.value; fill(); }); return s; };
+/* Every ingredient that ends up in something on the menu, through any sub-recipes */
+function menuIngs(){ const out=new Set(); S.recipes.filter(onMenu).forEach(r=>recipeCalc(r).ids.forEach(id=>out.add(id))); return out; }
+async function menuSwitch(r,on){ if(!needWho(()=>menuSwitch(r,on))) return; if(await save([{op:"merge",col:"recipes",id:r.id,v:r.v||0,data:{onMenu:on}}])) toast(r.name+(on?" is on the menu":" is off the menu")); }
+/* What customers are being offered now. Nothing gets here by itself. */
+function viewOnMenu(){
+  const items=allergenItems().sort((a,b)=>(a.section||"").localeCompare(b.section||"")||a.name.localeCompare(b.name)), un=items.filter(d=>!d.checked), rest=S.recipes.filter(r=>r.type==="dish"&&!onMenu(r)), todo=[...new Set(un.filter(d=>d.src==="recipe").flatMap(d=>[...recipeCalc(d.raw).unchecked]))].filter(ingById);
+  const out=[el("h2",{text:"On the menu"}),el("p",{class:"muted",text:"Only what’s switched on here shows on the Allergens page, the allergen sheet and the printed menu. Everything else stays in Recipes for you to work on."})];
+  if(items.length) out.push(un.length?el("p",{class:"banner"},un.length+" of "+items.length+" still "+(un.length===1?"needs its":"need their")+" allergens checking before customers can have the menu or the allergen sheet."+(todo.length?" That’s "+todo.length+" packet"+(todo.length===1?"":"s")+" to read. ":" "),todo.length?btnTo("Check the next packet",()=>ingDlg(ingById(todo[0]),todo.slice(1)),true):null):el("p",{class:"banner good",text:"Every dish on the menu has been checked against the packets."}),
+    el("div",{class:"bar"},btnTo("Allergen sheet",matrixDlg),costs()&&btnTo("Print the menu",menuDlg)));
+  out.push(section("On the menu now",items.length,items.map(d=>{ const r=d.src==="recipe"?d.raw:null, need=r?[...recipeCalc(r).unchecked].filter(ingById):[];
+    return el("div",{class:"row wrap"},el("button",{class:"grow plain",type:"button",onclick:()=>r?recipeDlg(r):dishDlg(d.raw)},el("span",{class:"label",text:d.name}),el("div",{class:"small muted",text:[r&&r.menuName&&r.menuName!==r.name&&"from “"+r.name+"”",d.section,costs()&&r&&(r.price>0?money(r.price):"no price yet"),!r&&"bought in"].filter(Boolean).join(" · ")})),
+      el("span",{class:"tag "+(d.checked?"ok":"warn"),text:d.checked?"Allergens checked":"Not checked"}),
+      !d.checked&&(d.ready?el("button",{class:"btn",type:"button",text:"Mark as checked",onclick:()=>checkedDlg(d)}):need.length?btnTo("Check "+need.length+" packet"+(need.length===1?"":"s"),()=>ingDlg(ingById(need[0]),need.slice(1))):btnTo("Open it",()=>r?recipeDlg(r):dishDlg(d.raw))),
+      r&&el("button",{class:"btn quiet",type:"button","aria-label":"Take "+d.name+" off the menu",text:"Take off",onclick:()=>menuSwitch(r,false)})); }),"Nothing is on the menu yet. Find a dish below and switch it on."));
+  const list=el("div",{class:"sheet"}), fill=()=>{ const all=rest.filter(r=>(!S.cat||r.section===S.cat)&&matchQ(r.name)).sort((a,b)=>a.name.localeCompare(b.name)), L=all.slice(0,S.q?200:20);
+    list.replaceChildren(...(L.length?L.map(r=>el("div",{class:"row"},el("button",{class:"grow plain",type:"button",onclick:()=>recipeDlg(r)},el("span",{text:r.name}),el("div",{class:"small muted",text:[r.section,menuState(r)==="dev"&&"being developed",algReady(recipeCalc(r))?"packets checked":"packets to check"].filter(Boolean).join(" · ")})),el("button",{class:"btn ghost",type:"button","aria-label":"Put "+r.name+" on the menu",text:"Put on",onclick:()=>menuSwitch(r,true)}))):[emptyRow(rest.length?"Nothing matches.":"Every dish is on the menu.")]),...(all.length>L.length?[emptyRow((all.length-L.length)+" more. Type part of the name above to find one.")]:[])); };
+  fill(); out.push(el("h2",{text:"Put a dish on"}),el("div",{class:"bar"},searchBox("Search recipes",fill),btnTo("Add a bought-in item",()=>dishDlg(null))),pickChips(catOpts(rest,r=>r.section)),list);
+  const N=ncassPart(); if(N.length) out.push(el("details",{class:"more","data-k":"ncass"},el("summary",{text:"The old allergen list from NCASS, to look back at"}),N.slice(1))); return out;
+}
+function checkedDlg(d){ openDlg(d.name,[el("p",null,el("b",{text:"Contains: "}),d.contains.map(aName).join(", ")||"none of the 14"),el("p",null,el("b",{text:"May contain: "}),d.may.map(aName).join(", ")||"none of the 14"),el("p",{class:"muted",text:"Every packet in this dish has been read. If the recipe is right too, mark it as checked."})],[btnTo("Mark as checked",()=>{ closeDlg(); markChecked(d); },true),cancelBtn()]); }
+/* A menu to hand to customers, with the allergens under each dish. Until every dish is checked it says so in place of the allergens. */
+function menuDlg(){
+  const items=allergenItems(), un=items.filter(d=>!d.checked).length, secs=[...new Set(items.map(d=>d.section||""))].sort((a,b)=>!a-!b||a.localeCompare(b)), np=items.filter(d=>d.src==="recipe"&&!(d.raw.price>0)).length;
+  openDlg(un?"Menu, draft only":"Menu",[un?el("p",{class:"banner",text:"DRAFT, NOT FOR CUSTOMERS. "+un+" of "+items.length+" dishes have allergens that haven’t been checked."}):null,np?el("p",{class:"banner noprint",text:np+(np===1?" dish has":" dishes have")+" no price yet."}):null,
+    el("div",{class:"menup"},el("img",{src:"logo-stack.png",alt:"The Bird’s Nest Café"}),secs.map(s=>el("section",null,s?el("h3",{text:s}):null,items.filter(d=>(d.section||"")===s).sort((a,b)=>a.name.localeCompare(b.name)).map(d=>el("div",{class:"mi"},el("div",{class:"mn"},el("b",{text:d.name}),d.src==="recipe"&&d.raw.price>0?el("b",{text:money(d.raw.price)}):null),el("div",{class:"small",text:d.checked?[d.contains.length?"Contains "+d.contains.map(aName).join(", ").toLowerCase():"None of the 14 allergens in the ingredients",d.may.length&&"may contain "+d.may.map(aName).join(", ").toLowerCase()].filter(Boolean).join(". "):"ALLERGENS NOT CHECKED"}))))),
+      el("p",{class:"small",text:"Allergies or intolerances? Please tell us before you order, every time. Everything is made in one kitchen, so we can’t promise any dish is completely free of an allergen."}),el("p",{class:"small",text:"Made "+longDate(today())+"."}))],
+   [el("button",{class:"btn",type:"button",text:un?"Print the draft":"Print for customers",onclick:()=>window.print()}),el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})],true);
+}
 function viewMenuGP(){
-  const all=S.recipes.filter(r=>r.type==="dish"), out=[el("h2",{text:"Menu profit"})];
+  const all=S.recipes.filter(r=>r.type==="dish"), out=[el("h2",{text:"Menu profit"})], live=all.some(onMenu);
   if(!all.length){ out.push(el("div",{class:"sheet"},emptyRow("No recipes yet. Add ingredients, then build each dish under Recipes."))); return out; }
-  const rows=all.map(r=>({r,cw:costW(r),gp:gpOf(r),tgt:tgtOf(r),rec:recPrice(r),miss:gapIn(recipeCalc(r))}));
-  const priced=rows.filter(x=>x.gp!=null), hit=priced.filter(x=>x.gp>=x.tgt).length, avg=priced.reduce((s,x)=>s+x.gp,0)/(priced.length||1);
-  out.push(el("p",{class:"muted",text:hit+" of "+priced.length+" items hit their profit target. Average gross profit is "+pct(avg)+". Costs include the wastage allowance."}));
+  if(S.ms==null&&live) S.ms="on"; const rows=all.map(r=>({r,cw:costW(r),gp:gpOf(r),tgt:tgtOf(r),rec:recPrice(r),miss:gapIn(recipeCalc(r))}));
+  const priced=rows.filter(x=>x.gp!=null&&(!live||onMenu(x.r))), hit=priced.filter(x=>x.gp>=x.tgt).length, avg=priced.reduce((s,x)=>s+x.gp,0)/(priced.length||1);
+  out.push(el("p",{class:"muted",text:hit+" of "+priced.length+(live?" dishes on the menu":" recipes")+" hit their profit target. Average gross profit is "+pct(avg)+". Costs include the wastage allowance."}));
   const list=el("div",{class:"sheet"});
   const sort=el("select",{"aria-label":"Sort by"},[["gap","Furthest below target first"],["gp","Lowest profit first"],["name","A to Z"]].map(([v,t])=>el("option",{value:v,text:t,selected:S.sort===v})));
   const fill=()=>{
-    const L=rows.filter(x=>(!S.cat||x.r.section===S.cat)&&matchQ(x.r.name));
+    const L=rows.filter(x=>(!S.cat||x.r.section===S.cat)&&inState(x.r)&&matchQ(x.r.name));
     L.sort(S.sort==="name"?(a,b)=>a.r.name.localeCompare(b.r.name):S.sort==="gp"?(a,b)=>(a.gp==null?9:a.gp)-(b.gp==null?9:b.gp):(a,b)=>((a.gp==null?9:a.gp)-a.tgt)-((b.gp==null?9:b.gp)-b.tgt));
     list.replaceChildren(...(L.length?L.map(x=>{ const diff=(x.r.price||0)-x.rec;
       return el("button",{class:"row",type:"button",style:"flex-wrap:wrap",onclick:()=>recipeDlg(x.r)},
         el("span",{class:"grow"},el("span",{text:x.r.name}),el("div",{class:"small muted",text:(x.r.section?x.r.section+" · ":"")+"costs "+money(x.cw)+" · sells at "+money(x.r.price)})),
-        x.r.live===false&&el("span",{class:"tag plain",text:"Off menu"}),x.miss?el("span",{class:"tag warn",text:"Check costing"}):null,gpTag(x.gp,x.r),
+        onMenu(x.r)&&el("span",{class:"tag ok",text:"On the menu"}),x.miss?el("span",{class:"tag warn",text:"Check costing"}):null,gpTag(x.gp,x.r),
         el("span",{class:"right"},el("span",{class:"num",text:x.gp==null?"–":(diff>=0?"+":"−")+money(Math.abs(diff))}),el("div",{class:"small muted",text:money(x.rec)+" hits "+pct(x.tgt)}))); })
       :[emptyRow("Nothing matches.")]));
   };
   sort.addEventListener("change",()=>{S.sort=sort.value; fill();});
-  out.push(el("div",{class:"bar"},searchBox("Search dishes",fill),sort),pickChips(catOpts(all,r=>r.section)),el("p",{class:"small muted",text:"The figure on the right is your menu price minus the price needed to hit the target."}),list);
+  out.push(el("div",{class:"bar"},searchBox("Search dishes",fill),stateSel(fill),sort),pickChips(catOpts(all,r=>r.section)),el("p",{class:"small muted",text:"The figure on the right is your menu price minus the price needed to hit the target."}),list);
   fill(); return out;
 }
 function recipeList(type,emptyText){
   const all=S.recipes.filter(r=>r.type===type), list=el("div",{class:"sheet"});
   const usedIn={}; if(type==="prep") S.recipes.forEach(r=>(r.lines||[]).forEach(l=>{ if(l.k==="r") usedIn[l.id]=(usedIn[l.id]||0)+1; }));
-  const fill=()=>{ const L=all.filter(r=>(!S.cat||r.section===S.cat)&&matchQ(r.name));
+  const fill=()=>{ const L=all.filter(r=>(!S.cat||r.section===S.cat)&&(type!=="dish"||inState(r))&&matchQ(r.name));
     list.replaceChildren(...(L.length?L.map(r=>{ const c=recipeCalc(r), pc=c.cost/(r.portions||1);
       return el("button",{class:"row",type:"button",onclick:()=>recipeDlg(r)},el("span",{class:"grow"},el("span",{text:r.name}),
         el("div",{class:"small muted",text:(r.section?r.section+" · ":"")+(type==="dish"?(costs()?"costs "+money(costW(r))+" with wastage"+(r.price?" · sells at "+money(r.price):""):(r.lines||[]).length+" ingredient"+((r.lines||[]).length===1?"":"s")+(r.method?"":" · no method yet"))
           :"makes "+(r.portions||1)+" "+(r.yieldUnit||"portion")+" · used in "+(usedIn[r.id]||0)+" recipe"+(usedIn[r.id]===1?"":"s"))})),
-        type==="dish"&&menuState(r)!=="on"&&el("span",{class:"tag plain",text:menuState(r)==="dev"?"Being developed":"Off menu"}),!costs()?null:gapIn(c)?el("span",{class:"tag warn",text:"Check costing"}):null,!costs()?null:type==="dish"?gpTag(gpOf(r),r):el("span",{class:"num",text:(pc<0.1?"£"+pc.toFixed(4):money(pc))+" per "+(r.yieldUnit||"portion")})); })
+        type==="dish"&&menuState(r)!=="off"&&el("span",{class:"tag "+(onMenu(r)?"ok":"plain"),text:MENU_WORD[menuState(r)]}),!costs()?null:gapIn(c)?el("span",{class:"tag warn",text:"Check costing"}):null,!costs()?null:type==="dish"?gpTag(gpOf(r),r):el("span",{class:"num",text:(pc<0.1?"£"+pc.toFixed(4):money(pc))+" per "+(r.yieldUnit||"portion")})); })
       :[emptyRow(all.length?"Nothing matches.":emptyText)])); };
   fill(); return {all,list,fill};
 }
 function viewRecipes(){
   const v=recipeList("dish","No recipes yet. Add your ingredients first, then build each dish.");
-  return [el("h2",{text:"Recipes"}),el("div",{class:"bar"},searchBox("Search recipes",v.fill),el("button",{class:"btn",type:"button",text:"Add a recipe",onclick:()=>recipeDlg(null,"dish")})),pickChips(catOpts(v.all,r=>r.section)),el("p",{class:"small muted",text:v.all.length+" recipes."}),v.list];
+  return [el("h2",{text:"Recipes"}),el("div",{class:"bar"},searchBox("Search recipes",v.fill),stateSel(v.fill),el("button",{class:"btn",type:"button",text:"Add a recipe",onclick:()=>recipeDlg(null,"dish")})),pickChips(catOpts(v.all,r=>r.section)),el("p",{class:"small muted",text:v.all.length+" recipes. This is where dishes get worked on. Old ones, ideas and practice versions can stay here: customers only see what’s switched on under On the menu."}),v.list];
 }
 function viewSubs(){
   const v=recipeList("prep","No sub-recipes yet. Use these for sauces, cooked meats, dressings and other batch prep.");
@@ -863,7 +889,6 @@ function weekPage(){
   const rk=v==="1"?addDays(mon,-7):mon, revs=[["month",monthOf(rk),"Monthly review"],["week",rk,"Weekly review"]], rota=rotaFor(new Date());
   return [el("div",{class:"bar viewbar"},el("span",{class:"small muted",text:"Showing"}),sel,lvl()>=1&&btnTo("Report",()=>go("biz","records"))),
     new Date().getDay()===1&&lvl()>=1&&S.ingredients.some(i=>i.weekly)&&!weekOrders().length&&el("p",{class:"banner"},"It’s Monday and the weekly order hasn’t been sent yet. ",btnTo("Start the weekly order",()=>go("stock","sunday"))),
-    lateBatches().length&&el("p",{class:"banner"},"Some food is past its use-by date. ",btnTo("See what to throw away",()=>go("kitchen","labels"))),
     section("Checks and temperatures",days.length,days.map(dayRow),"Nothing recorded in these days.",btnTo("Start day",startDayDlg,true)),
     section("Actions",openActions().length,actionRows().concat(old),"Nothing waiting to be sorted.",btnTo("Add action",actionDlg,true)),
     section("Deliveries",who()?dl.length:null,dl.map(d=>ckRow(el("span",{class:"cdot "+(d.done?"ok":"warn"),role:"img","aria-label":d.done?"Finished":"Not finished"}),d.supplier,stamp(d.by,d.at),()=>ck({page:"delivery",id:d.id}),d.done)),who()?"No deliveries checked in these days.":"Pick your name to see deliveries.",btnTo("Add delivery",deliveryDlg,true)),
@@ -1109,9 +1134,9 @@ function matrixDlg(){
   const items=allergenItems().sort((a,b)=>(a.section||"").localeCompare(b.section||"")||a.name.localeCompare(b.name)), un=items.filter(d=>!d.checked).length;
   const t=el("table",{class:"mx"},el("thead",null,el("tr",null,el("th",{text:"Dish"}),ALLERGENS.map(a=>el("th",null,el("span",{text:a[1]}))))),
     el("tbody",null,items.map(d=>el("tr",null,el("td",{text:d.name+(d.checked?"":" *")}),ALLERGENS.map(a=>el("td",{class:d.contains.includes(a[0])||d.may.includes(a[0])||d.checked?"":"unk",text:d.contains.includes(a[0])?"●":d.may.includes(a[0])?"○":d.checked?"–":"?"}))))));
-  openDlg("Allergen sheet",[el("p",{class:"small",text:"● contains. ○ may contain. – does not contain. ? not checked yet. Made "+longDate(today())+". Always check with the kitchen before serving a customer with an allergy."}),
-    un?el("p",{class:"banner",text:un+" dishes marked * have not been checked against the labels. Don’t hand this sheet to customers until they have."}):null,el("div",{class:"scroll"},t)],
-   [el("button",{class:"btn",type:"button",text:"Print",onclick:()=>window.print()}),el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})],true);
+  openDlg(un?"Allergen sheet, kitchen copy":"Allergen sheet",[el("p",{class:"small",text:"● contains. ○ may contain. – does not contain. ? not checked yet. Made "+longDate(today())+". Always check with the kitchen before serving a customer with an allergy."}),
+    un?el("p",{class:"banner",text:"NOT FOR CUSTOMERS. "+un+(un===1?" dish marked * hasn’t":" dishes marked * haven’t")+" been checked against the packets."}):null,el("div",{class:"scroll"},t)],
+   [el("button",{class:"btn",type:"button",text:un?"Print a kitchen copy":"Print for customers",onclick:()=>window.print()}),el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})],true);
 }
 /* time off */
 const onLeave=(id,k)=>Object.keys(S.leave).some(x=>{const l=S.leave[x]; return l.whoId===id&&l.status==="ok"&&l.from<=k&&l.to>=k;});
@@ -1147,7 +1172,7 @@ function viewTimes(){
   const text="Timesheet, "+title+"\n"+lines.join("\n")+"\nTotal: "+r2(tot)+" hours"+(pays?", "+money(pay):"");
   return [el("h2",{text:"Timesheets"}),el("div",{class:"bar"},el("button",{class:"btn quiet",type:"button",text:"Earlier week",onclick:()=>{S.week--; render();}}),el("strong",{text:title}),el("button",{class:"btn quiet",type:"button",text:"Later week",onclick:()=>{S.week++; render();}})),
     el("p",{class:"muted",text:"Hours come from clocking in and out on the Today screen. “No clock out” means those hours are missing. “Sent late” means the tablet sent it over 5 minutes after the time shown."}),flags?el("p",{class:"banner",text:flags+" day"+(flags>1?"s need":" needs")+" a look before you pay anyone."}):null,
-    S.team.length?el("div",{class:"scroll"},el("table",{class:"rota"},el("thead",null,el("tr",null,el("th",{text:"Name"}),DAYS.map(d=>el("th",{text:d})),el("th",{text:"Hours"}),pays&&el("th",{text:"Pay"}))),el("tbody",null,body))):el("div",{class:"sheet"},emptyRow("Add the team first, under People.")),
+    S.team.length?el("div",{class:"scroll"},el("table",{class:"rota"},el("thead",null,el("tr",null,el("th",{text:"Name"}),DAYS.map(d=>el("th",{text:d})),el("th",{text:"Hours"}),pays&&el("th",{text:"Pay"}))),el("tbody",null,body))):el("div",{class:"sheet"},emptyRow("Add the team first, under HR, Staff profiles.")),
     el("p",{class:"muted",text:r2(tot)+" hours"+(pays?", "+cash(pay)+" before tax and holiday pay.":".")}),el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:pays?"Copy for payroll":"Copy the hours",onclick:()=>copyText(text)}))];
 }
 /* cash-up */
@@ -1194,7 +1219,7 @@ function viewRota(){
     el("strong",{text:mon.toLocaleDateString("en-GB",{day:"numeric",month:"short"})+" to "+end.toLocaleDateString("en-GB",{day:"numeric",month:"short"})}),
     el("button",{class:"btn quiet",type:"button",text:"Later week",onclick:()=>{S.week++; render();}}))];
   if(mgr) out.push(el("div",{class:"bar"},btnTo("Bring in a RotaCloud rota",()=>RotaIn.dlg())));
-  if(!S.team.length){ out.push(el("div",{class:"sheet"},el("div",{class:"empty",text:"Add the team first, under People."}))); return out; }
+  if(!S.team.length){ out.push(el("div",{class:"sheet"},el("div",{class:"empty",text:"Add the team first, under HR, Staff profiles."}))); return out; }
   let total=0,cost=0;
   const body=S.team.map(m=>{ let h=0; const cells=DAYS.map((d,idx)=>{ const off=onLeave(m.id,dayKey(new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+idx))); const s=off?null:(sh[m.id]||{})[idx]; h+=shiftHours(s); const txt=off?"Holiday":s&&s.off?"Time off":s&&s.s?s.s+"–"+s.e:"Off", ar=s&&s.parts?shiftAreas(s):"";
       return el("td",null,mgr?el("button",{type:"button",class:s&&s.s?"on":"","aria-label":m.name+" "+d+" "+txt+(ar?" "+ar:""),onclick:()=>shiftDlg(wk,m,idx)},txt,ar&&el("span",{class:"area",text:ar})):el("span",{class:s&&s.s?"on":"muted"},txt,ar&&el("span",{class:"area",text:ar}))); });
@@ -1206,18 +1231,7 @@ function viewRota(){
     if(S.rota[pk]&&!S.rota[wk]) out.push(el("div",{class:"bar"},el("button",{class:"btn ghost",type:"button",text:"Copy last week’s rota",onclick:async()=>{ if(await saveDoc("rota",wk,{week:wk,shifts:JSON.parse(JSON.stringify(S.rota[pk].shifts||{}))})) toast("Copied"); }}))); }
   return out;
 }
-function viewPeople(){
-  const out=[el("h2",{text:"People"}),el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Add a person",onclick:()=>personDlg(null)}))];
-  if(!S.team.length){ out.push(el("div",{class:"sheet"},el("div",{class:"empty",text:"Add yourself first as a Director with a PIN, then everyone else."}))); return out; }
-  const wkKeys=[]; for(let i=6;i>=0;i--) wkKeys.push(dayKey(daysAgo(i)));
-  out.push(el("div",{class:"sheet"},S.team.map(m=>{ const st=S.staff[m.id]||{}; let h=0; wkKeys.forEach(k=>{h+=hoursFor(k)[m.id]||0;});
-    const c1=certState(st.foodHygiene), c2=certState(st.allergen);
-    return el("button",{class:"row",type:"button",style:"flex-wrap:wrap",onclick:()=>personDlg(m)},el("span",{class:"grow"},el("span",{text:m.name}),el("div",{class:"small muted",text:m.role+" · "+r2(h)+" hours clocked in 7 days"+(clockedIn(m.id)?" · in now":"")})),
-      !m.pinHash&&el("span",{class:"tag warn",text:"No PIN"}),
-      el("span",{class:"tag "+(c1||"plain"),text:"Hygiene "+(c1==="fail"?"expired":c1==="warn"?"due soon":c1==="ok"?"in date":"not set")}),
-      el("span",{class:"tag "+(c2||"plain"),text:"Allergens "+(c2==="fail"?"expired":c2==="warn"?"due soon":c2==="ok"?"in date":"not set")})); })));
-  return out;
-}
+const viewPeople=()=>People.view(), viewRoles=()=>People.roles();
 
 /* ---------- views: business ---------- */
 function periodStats(from,to){
@@ -1251,23 +1265,22 @@ function alerts(){
   const a=[], n=(x,one,many)=>x+" "+(x===1?one:many), add=(cls,t,grp,tab,cat)=>a.push([cls,t,grp&&(()=>go(grp,tab,cat))]);
   const ents=entriesOf(today()), cold=S.units.filter(u=>u.type!=="hot"&&!ents.some(e=>e.unit===u.id)).length;
   if(cold&&openOn(today())) add("warn",n(cold,"fridge or freezer has","fridges and freezers have")+" no temperature logged today.","kitchen","today","temps");
-  const lb=lateBatches().length; if(lb) add("fail",n(lb,"item is","items are")+" past the use-by date. Throw "+(lb===1?"it":"them")+" away.","kitchen","labels");
   const oa=openActions().length; if(oa) add("fail",n(oa,"action is","actions are")+" waiting to be sorted.","kitchen","today");
   const od=daysBetween(dayKey(daysAgo(7)),dayKey(daysAgo(1))).filter(k=>!dayClosed(k)).length; if(od) add("warn",n(od,"day","days")+" in the last week "+(od===1?"hasn’t":"haven’t")+" been closed.","kitchen","today");
-  const un=allergenItems().filter(d=>!d.checked).length; if(un) add("fail",n(un,"dish on the menu has","dishes on the menu have")+" allergens not checked against the labels.","menu","ingredients","noalg");
+  const un=allergenItems().filter(d=>!d.checked).length; if(un) add("fail",n(un,"dish on the menu has","dishes on the menu have")+" allergens not checked against the labels.",...(lvl()>=1?["menu","onmenu"]:["kitchen","allergens"]));
   if(boss()&&lvl()<2){
     const lw=Object.keys(S.leave).filter(k=>S.leave[k].status==="asked").length; if(lw) add("warn",n(lw,"time off request is","time off requests are")+" waiting for an answer.","team","leave"); }
   if(boss()){
     const nx=dayKey(mondayOf(daysAgo(-7))), sh=(S.rota[nx]||{}).shifts||{}; if(S.team.length>1&&!Object.values(sh).some(d=>Object.values(d||{}).some(Boolean))) add("warn","Next week’s rota hasn’t been started.","team","rota");
     fileList().forEach(f=>{ if(f.missing) return; const c=certState(f.expires); if(c==="fail") add("fail",f.name+" ran out on "+niceDate(f.expires)+".","biz","files"); else if(c==="warn") add("warn",f.name+" runs out on "+niceDate(f.expires)+".","biz","files"); });
     const nf=fileList().filter(f=>f.missing).length; if(nf) add("warn",n(nf,"document isn’t","documents aren’t")+" on file yet.","biz","files");
-    S.team.forEach(m=>{const st=S.staff[m.id]||{}; [["foodHygiene","food hygiene certificate"],["allergen","allergen training"]].forEach(([f,t])=>{const c=certState(st[f]), pg=lvl()>=2?["team","people"]:[]; if(c==="fail") add("fail",m.name+"’s "+t+" has run out.",...pg); else if(c==="warn") add("warn",m.name+"’s "+t+" runs out on "+keyDate(st[f]).toLocaleDateString("en-GB")+".",...pg);});
-      if(lvl()>=2&&m.role!=="Team"&&!m.pinHash) add("warn",m.name+" is a "+m.role+" with no PIN, so they can’t sign in yet.","team","people"); });
+    S.team.forEach(m=>{const st=S.staff[m.id]||{}; [["foodHygiene","food hygiene certificate"],["allergen","allergen training"]].forEach(([f,t])=>{const c=certState(st[f]), pg=lvl()>=2?["hr","people"]:[]; if(c==="fail") add("fail",m.name+"’s "+t+" has run out.",...pg); else if(c==="warn") add("warn",m.name+"’s "+t+" runs out on "+keyDate(st[f]).toLocaleDateString("en-GB")+".",...pg);});
+      if(lvl()>=2&&m.role!=="Team"&&!m.pinHash) add("warn",m.name+" is a "+m.role+" with no PIN, so they can’t sign in yet.","hr","people"); });
   }
   More.alerts(add,n);
   const ow=Object.keys(S.orders).filter(k=>!S.orders[k].received).length; if(ow) add("warn",n(ow,"order hasn’t","orders haven’t")+" been checked in yet.","stock","sunday");
   const low=orderLines().length; if(low) add("warn",n(low,"stock item is","stock items are")+" below the top-up level.","stock","orders");
-  const thin=costs()?S.recipes.filter(r=>{const g=gpOf(r); return r.type==="dish"&&r.live!==false&&g!=null&&g<tgtOf(r)-0.05;}).length:0; if(thin) add("warn",n(thin,"menu item is","menu items are")+" well under the profit target.","menu","menugp");
+  const thin=costs()?S.recipes.filter(r=>{const g=gpOf(r); return onMenu(r)&&g!=null&&g<tgtOf(r)-0.05;}).length:0; if(thin) add("warn",n(thin,"menu item is","menu items are")+" well under the profit target.","menu","menugp");
   return a.sort((p,q)=>(p[0]==="fail"?0:1)-(q[0]==="fail"?0:1));
 }
 const alertRows=al=>el("div",{class:"sheet"},al.length?al.map(([c,t,fn])=>el(fn?"button":"div",{class:"row",type:fn?"button":null,onclick:fn||null},el("span",{class:"tag "+c,text:c==="fail"?"Now":"Soon"}),el("span",{class:"grow",text:t}),fn&&el("span",{class:"muted","aria-hidden":"true",text:"›"}))):el("div",{class:"empty",text:"Nothing needs you right now."}));
@@ -1508,13 +1521,13 @@ function costCard(){
   if(!figs()) return null; /* the sales card above says they are hidden and has the button */
   const pr=salesPer(), W=periodOf(pr==="last"?"last":"week"), ago=k=>daysApart(k,today()), a=periodStats(ago(W.from),W.to>=W.from?ago(W.to>addDays(today(),-1)?today():W.to):0), keys=[]; for(let k=W.from;k<=addDays(W.from,6)&&k<=today();k=addDays(k,1)) keys.push(k);
   const od=Object.values(S.orders).filter(o=>o.date>=W.from&&o.date<=addDays(W.from,6)), spend=od.reduce((t,o)=>t+(o.total||0),0), fc=a.itemNet>0?a.cogs/a.itemNet:null, lab=a.net>0&&a.wages>0?a.wages/a.net:null /* only days with sales, so a missing day never makes wages look high */, lt=(S.settings.labourTarget||30)/100, ft=1-targetGP();
-  const priced=S.recipes.filter(r=>r.type==="dish"&&r.live!==false&&gpOf(r)!=null), hit=priced.filter(r=>gpOf(r)>=tgtOf(r)).length, gaps=priced.filter(r=>gapIn(recipeCalc(r))).length, wl=keys.reduce((n,k)=>n+entriesOf(k).filter(e=>e.kind==="waste").length,0);
+  const priced=S.recipes.filter(r=>onMenu(r)&&gpOf(r)!=null), hit=priced.filter(r=>gpOf(r)>=tgtOf(r)).length, gaps=priced.filter(r=>gapIn(recipeCalc(r))).length, wl=keys.reduce((n,k)=>n+entriesOf(k).filter(e=>e.kind==="waste").length,0);
   return el("section",{class:"card pad1 figc"},el("div",{class:"cardh"},el("h3",{text:pr==="last"?"Costs, last week":"Costs, this week"})),el("div",{class:"in"},el("div",{class:"tiles"},
       tile("Food cost",fc==null?"Not known yet":pct(fc),fc==null?"needs item sales from Lightspeed":"aim for "+pct(ft)+" or less"+(a.noRec||a.gaps?" · not complete":""),()=>go("biz","overview"),fc!=null&&fc>ft?"over":""),
       tile("Wages",a.labour>0?money(a.labour):"Not known yet",a.labour>0?r2(a.hours)+" hours"+(lab==null?"":" · "+pct(lab)+" of sales, aim for "+pct(lt)+" or less"):"needs pay rates and clocked hours",()=>go("team","times"),lab!=null&&lab>lt?"over":""),
       tile("Orders sent",od.length?money(spend):"None yet",od.length?od.length+" order"+(od.length>1?"s":"")+" to suppliers":"",()=>go("stock","sunday")),
       tile("Waste",wl?money(a.waste):"None logged",wl?wl+" thing"+(wl>1?"s":"")+" binned":"",()=>go("stock","waste")),
-      tile("Dishes hitting profit target",priced.length?hit+" of "+priced.length:"No prices yet",gaps?gaps+" have costing gaps, so those look better than they are":"",()=>go("menu","menugp")))));
+      tile("Dishes hitting profit target",priced.length?hit+" of "+priced.length:S.recipes.some(onMenu)?"No prices yet":"Nothing on the menu yet",gaps?gaps+" have costing gaps, so those look better than they are":"",()=>go("menu","menugp")))));
 }
 function homeDirector(){
   const o=(n,x)=>{ if(x) x.style.order=n; return x; };
@@ -1528,17 +1541,17 @@ function homeManager(){
     el("h2",{text:"Jump to"}),el("div",{class:"bar"},btnTo("Time off",()=>go("team","leave")),btnTo("Timesheets",()=>go("team","times")),btnTo("Weekly order",()=>go("stock","sunday")),btnTo("Records for an inspector",()=>go("biz","records")))];
 }
 function homeChef(){
-  const um=usageMap(), used=S.ingredients.filter(i=>um.has(i.id)), todo=used.filter(i=>!labelChecked(i)), dev=S.recipes.filter(r=>r.type==="dish"&&menuState(r)==="dev"), noM=S.recipes.filter(r=>r.type==="dish"&&r.live!==false&&!r.method).length;
+  const mi=menuIngs(), um=mi.size?mi:usageMap(), used=S.ingredients.filter(i=>um.has(i.id)), todo=used.filter(i=>!labelChecked(i)), dev=S.recipes.filter(r=>r.type==="dish"&&menuState(r)==="dev"), noM=S.recipes.filter(r=>onMenu(r)&&!r.method).length;
   const prep=S.recipes.filter(r=>r.prepPar>0), pe=entriesOf(today()).filter(e=>e.kind==="prep"&&e.done).length;
   return [el("h2",{text:"Food safety"}),homeChecks(),
     el("div",{class:"bar"},clockBtn(),btnTo("Log a probe reading",()=>tempDlg({probe:true})),btnTo("Temperatures",()=>openList(today(),"temps")),btnTo("Report a problem",problemDlg)),
     el("div",{class:"tiles"},
-      tile("Allergen labels checked",(used.length-todo.length)+" of "+used.length,"for ingredients used in our dishes",()=>go("menu","ingredients","noalg")),
+      tile("Allergen labels checked",(used.length-todo.length)+" of "+used.length,mi.size?"for what’s on the menu":"for ingredients in the recipes",()=>go("menu","ingredients","noalg")),
       tile("Prep done",prep.length?pe+" of "+prep.length:"No prep list yet",prep.length?"":"set “keep this many ready” on a recipe",()=>go("kitchen","prep"))),
     todo.length?el("div",{class:"bar"},btnTo("Check the next label",()=>ingDlg(todo[0],todo.slice(1).map(i=>i.id)))):null,
     el("h2",{text:"Needs your attention"}),alertRows(alerts()),planCard(),requestCard(),
     el("div",{class:"head"},el("h2",{text:"Menu development"}),btnTo("New dish idea",()=>recipeDlg(null,"dish",true),true)),
-    el("div",{class:"sheet"},dev.length?dev.map(r=>el("button",{class:"row",type:"button",onclick:()=>recipeDlg(r)},el("span",{class:"grow"},el("span",{text:r.name}),el("div",{class:"small muted",text:[(r.lines||[]).length?(r.lines||[]).length+" ingredients":"no ingredients yet",r.method?"method written":"no method yet",(r.lines||[]).length&&!algReady(recipeCalc(r))?"allergens not checked":""].filter(Boolean).join(" · ")})),costs()&&gpTag(gpOf(r),r))):emptyRow("Nothing being developed. Start one with “New dish idea”. It stays off the menu and the allergen list until you move it on.")),
+    el("div",{class:"sheet"},dev.length?dev.map(r=>el("button",{class:"row",type:"button",onclick:()=>recipeDlg(r)},el("span",{class:"grow"},el("span",{text:r.name}),el("div",{class:"small muted",text:[(r.lines||[]).length?(r.lines||[]).length+" ingredients":"no ingredients yet",r.method?"method written":"no method yet",(r.lines||[]).length&&!algReady(recipeCalc(r))?"allergens not checked":""].filter(Boolean).join(" · ")})),costs()&&gpTag(gpOf(r),r))):emptyRow("Nothing being developed. Start one with “New dish idea”. It stays off the menu and the allergen list until you switch it on.")),
     noM?el("p",{class:"muted"},noM+" dishes on the menu have no method written. ",btnTo("Open recipes",()=>go("menu","recipes"))):null];
 }
 function homeTeam(){
@@ -1646,7 +1659,7 @@ function viewSetup(){
 }
 
 /* ---------- shell ---------- */
-const VIEWS={home:viewHome,todos:viewTodos,requests:viewRequests,social:()=>Social.view(),today:viewToday,prep:viewPrep,labels:viewLabels,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:viewLog,leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,hrdocs:()=>Hr.docs(),training:()=>Hr.training(),sheets:()=>Hr.sheets(),board:()=>More.board(),gear:()=>More.gear(),plan:()=>More.plan(),tips:()=>More.tips(),overview:viewOverview,sales:viewSales,records:viewRecords,files:viewFiles,setup:viewSetup};
+const VIEWS={home:viewHome,todos:viewTodos,requests:viewRequests,social:()=>Social.view(),today:viewToday,prep:viewPrep,onmenu:viewOnMenu,roles:viewRoles,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:viewLog,leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,hrdocs:()=>Hr.docs(),training:()=>Hr.training(),sheets:()=>Hr.sheets(),board:()=>More.board(),gear:()=>More.gear(),plan:()=>More.plan(),tips:()=>More.tips(),overview:viewOverview,sales:viewSales,records:viewRecords,files:viewFiles,setup:viewSetup};
 function go(group,tab,cat){ guard(()=>{ if(tab==="today") S.ck=cat==="temps"?{page:"list",day:today(),list:"temps"}:{page:"week"}; go2(group,tab,tab==="today"?"":cat); }); }
 function go2(group,tab,cat){S.group=group; S.tab=tab; S.q=""; S.cat=cat||""; S.sup=""; render(); window.scrollTo(0,0);}
 function render(soft){
@@ -1680,7 +1693,7 @@ $("dlg").addEventListener("click",e=>{ if(e.target===$("dlg")) closeDlg(); });
 window.addEventListener("beforeprint",()=>{ const d=$("dlg").querySelector(".dlg"); $("print").replaceChildren(...($("dlg").open&&d?[d.cloneNode(true)]:[])); });
 window.addEventListener("afterprint",()=>$("print").replaceChildren());
 /* ---------- talking to the Google Sheet ---------- */
-const SMAP={days:"days",stock:"stock",rota:"rota",staff:"staff",orders:"orders",leave:"leave",todos:"todos",requests:"requests",suppliers:"suppliers",cashups:"cashups",sales:"sales",signoffs:"signoffs",deliveries:"deliveries",files:"files",ncass:"ncass",batches:"batches",feedback:"feedback",hr:"hr",hrlog:"hrlog",posts:"posts",gear:"gear",tips:"tips",hols:"hols",plan:"plan"};
+const SMAP={days:"days",stock:"stock",rota:"rota",staff:"staff",orders:"orders",leave:"leave",todos:"todos",requests:"requests",suppliers:"suppliers",cashups:"cashups",sales:"sales",signoffs:"signoffs",deliveries:"deliveries",files:"files",ncass:"ncass",feedback:"feedback",hr:"hr",hrlog:"hrlog",people:"people",posts:"posts",gear:"gear",tips:"tips",hols:"hols",plan:"plan"};
 const SLIST=["team","units","checks","dishes","ingredients","recipes"];
 const Hub=(()=>{
   const store={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch(e){}}};
@@ -1700,7 +1713,7 @@ const Hub=(()=>{
   function take(r){
     if(!r.data) return;
     if(r.me&&S.me){ if(r.me.role!==S.me.role||r.me.costs!==S.me.costs||r.me.cash!==S.me.cash) forget(); S.me=r.me; }
-    revs=r.revs; S.mayNote="feedback" in r.revs; if(r.practiceMade!=null) S.practiceMade=r.practiceMade; S.backup=r.backup||null;
+    revs=r.revs; S.mayNote="feedback" in r.revs; if(r.practiceMade!=null) S.practiceMade=r.practiceMade; S.backup=r.backup||null; S.hrDown=r.hrDown||""; S.hrUrl=r.hrUrl||"";
     for(const c of SLIST) if(r.data[c]) S[c]=Object.keys(r.data[c]).map(id=>Object.assign({id:id},r.data[c][id])).sort((a,b)=>c==="checks"||c==="units"?0:(a.name||a.text||"").localeCompare(b.name||b.text||"")); /* checks and fridges stay in the order of the sheet */
     for(const c in SMAP) if(r.data[c]) S[c]=older&&(c==="days"||c==="deliveries")?Object.assign({},older[c],r.data[c]):r.data[c];
     if(r.data.settings){ S.settings=r.data.settings.main||{}; S.costImport=r.data.settings.costingImport||null; }
@@ -1708,7 +1721,7 @@ const Hub=(()=>{
     /* put back anything still waiting to save, so a tick never flickers off */
     queue.forEach(q=>{ if(q.op.op!=="entry"||!sameP(q.p,now())) return; const k=q.op.day||dayKey(new Date(q.op.at)), d=S.days[k]=S.days[k]||{day:k,entries:{}}; if(q.op.data===null) delete d.entries[q.op.key]; else d.entries[q.op.key]=Object.assign({},q.op.data,{by:q.by.name,byId:q.by.id,at:q.op.at}); });
   }
-  function forget(){ revs=null; older=null; S.inv=null; S.invTried=false; ["todos","requests","deliveries","orders","suppliers","cashups","staff","sales","feedback","hr","hrlog","posts","gear","tips","hols","plan"].forEach(c=>{S[c]={};}); S.costImport=null; S.backup=null; if(typeof Hr!=="undefined") Hr.leave(); }
+  function forget(){ revs=null; older=null; S.inv=null; S.invTried=false; ["todos","requests","deliveries","orders","suppliers","cashups","staff","sales","feedback","hr","hrlog","people","posts","gear","tips","hols","plan"].forEach(c=>{S[c]={};}); S.costImport=null; S.backup=null; S.hrDown=""; S.hrUrl=""; if(typeof Hr!=="undefined") Hr.leave(); }
   function online(ok){ if(S.offline===!ok) return; S.offline=!ok; render(true); }
   function problem(r){ /* true if it was dealt with */
     if(r.ok) return false;
@@ -1733,7 +1746,7 @@ const Hub=(()=>{
   function wipe(){ epoch++; forget(); S.ingredients=[]; S.recipes=[]; S.imap=new Map(); S.rmap=new Map(); S.gate="loading"; }
   function lock(){ wipe(); session=null; S.me=null; S.figs=false; S.practice=false; S.as=null; S.mayNote=false; render(); return sync(); }
   /* Into practice, out of it, or on to another made-up person. Everything on the screen is fetched again, so the two never mix. */
-  async function swap(on,as){ if(running){ toast("Still saving. Try again in a moment."); return false; } wipe(); S.practice=!!on; S.as=as||null; S.draft=null; S.sig=null; S.sun=null; S.costImport=null; S.days={}; S.rota={}; S.leave={}; S.signoffs={}; S.batches={}; S.stock={}; render(); await sync(); return true; }
+  async function swap(on,as){ if(running){ toast("Still saving. Try again in a moment."); return false; } wipe(); S.practice=!!on; S.as=as||null; S.draft=null; S.sig=null; S.sun=null; S.costImport=null; S.days={}; S.rota={}; S.leave={}; S.signoffs={}; S.stock={}; render(); await sync(); return true; }
   function save(ops){
     const by=S.me, s=session, btn=Hub.busyBtn; Hub.busyBtn=null; if(btn&&btn.isConnected) btn.disabled=true;
     const ps=ops.map(op=>new Promise(res=>queue.push({op:op,res:res,session:s,p:now(),by:{id:by.id,name:by.name,lvl:by.lvl}}))); keepQ(); run();

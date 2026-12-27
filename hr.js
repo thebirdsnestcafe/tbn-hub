@@ -31,7 +31,7 @@ const Hr=(()=>{
     const M=managers(), fill=(col==="hr"&&d.kind!=="doc"&&!d.from)||(col==="hrlog"&&!d.done), box=el("div");
     const draw=()=>{ const a=(S[col][d.id]||{}).access||{}; box.replaceChildren(...M.map(m=>el("div",{class:"seg"},el("span",{text:m.name}),el("div",null,[["","Can’t open it"],["read","Can read it"],fill&&["fill","Can fill it in"]].filter(Boolean).map(([v,t])=>el("button",{type:"button","aria-pressed":String((a[m.id]||"")===v),text:t,onclick:async()=>{ if(await save([{op:"hrAccess",col:col,id:d.id,who:m.id,level:v}])) draw(); }})))))); };
     draw(); const about=col==="hrlog"&&d.person&&M.some(m=>m.id===d.person);
-    show({},"Who can open this?",[el("p",{},el("b",{text:col==="hr"?d.name:d.formName+": "+d.personName})),about&&el("p",{class:"banner",text:"This record is about "+nameOf(d.person)+". If you switch it on, they can read it."}),el("p",{class:"muted",text:"You and the other director can always open everything. Nobody but a manager can be given it."}),M.length?box:el("p",{class:"banner",text:"Nobody on the team is a Manager yet. Make Louise a Manager under Team, People, and they will show here."}),
+    show({},"Who can open this?",[el("p",{},el("b",{text:col==="hr"?d.name:d.formName+": "+d.personName})),about&&el("p",{class:"banner",text:"This record is about "+nameOf(d.person)+". If you switch it on, they can read it."}),el("p",{class:"muted",text:"You and the other director can always open everything. Nobody but a manager can be given it."}),M.length?box:el("p",{class:"banner",text:"Nobody on the team is a Manager yet. Make them a Manager under HR, Staff profiles, and they will show here."}),
       col==="hr"&&d.kind!=="doc"&&el("p",{class:"small muted",text:"This is the blank one. Each record filled in from it has its own switch, and starts hidden. A manager can always open the ones they wrote, until you switch that off."})],[btnTo("Done",()=>{ closeDlg(); if(back) back(); },true)]);
   }
 
@@ -148,5 +148,5 @@ const Hr=(()=>{
       let para=""; const flush=()=>{ if(para) out.push(para); para=""; }; L.forEach((r,i)=>{ const big=r.h>mid*1.18&&r.s.length<90, bul=/^[•●▪◦‣\uf0b7\uf0a7\uf0d8–-]\s*/.test(r.s), nw=bul||/^(\d+(\.\d+)*[.)]?|\(?[a-z]\))\s/.test(r.s); if(!i||big||nw||L[i-1].y-r.y>gap*1.35) flush(); if(big){ out.push("# "+r.s); return; } para+=(para?" ":"")+(bul?"- "+r.s.replace(/^[•●▪◦‣\uf0b7\uf0a7\uf0d8–-]\s*/,""):r.s); }); flush(); }
     return out.join("\n"); }
 
-  return {may,docs:viewDocs,training:viewTraining,sheets:viewSheets,open,leave,kept:keptBar,read:Read,list:()=>docs(),guess};
+  return {may,docs:viewDocs,training:viewTraining,sheets:viewSheets,open,leave,kept:keptBar,read:Read,list:()=>docs(),guess,show,start,record};
 })();

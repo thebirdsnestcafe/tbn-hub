@@ -300,9 +300,6 @@ dialog::backdrop{background:rgba(15,30,28,.5)}
 body[data-gate]:not([data-gate=""]){padding-left:0;padding-bottom:0} body[data-gate]:not([data-gate=""]) :is(.nav,.sub,.top){display:none}
 @media (prefers-reduced-motion:no-preference){.btn,.chip,.tile,.nav button,.sub button{transition:background-color .15s,border-color .15s} dialog[open]{animation:up .2s ease-out} @keyframes up{from{transform:translateY(1.2rem);opacity:0}}}
 .dropbox{margin:0;padding:1rem;border:2px dashed var(--edge);border-radius:14px;color:var(--muted);text-align:center} .dropping .dropbox{border-color:var(--accent);background:var(--soft);color:var(--soft-ink)}
-/* ---- food labels ---- Arial at 8pt has small letters 1.46 mm tall. The law asks for 1.2 mm. */
-.lab{font:8pt/1.25 Arial,Helvetica,sans-serif;color:#000;background:#fff;border:1px solid var(--line);border-radius:8px;padding:3mm;width:62mm;max-width:100%;overflow-wrap:anywhere} .lab h4{font:700 11pt/1.15 Arial,Helvetica,sans-serif;margin:0 0 1mm} .lab p{margin:0 0 1mm} .lab .by{font-size:13pt} .lab .al{font-weight:700}
-#labels{display:none} .labelling #labels{display:block;position:absolute;left:0;top:0;background:#fff} #labels .lab{border:0;border-radius:0;max-width:none} #labels.s102 .lab{width:102mm;font-size:10pt} #labels.s102 h4{font-size:14pt} #labels.s102 .by{font-size:18pt} #labels.sa4 .lab{display:inline-block;vertical-align:top;border:1px dashed #888;margin:0 2mm 2mm 0;break-inside:avoid} #labels:not(.sa4) .lab{break-after:page} #labels:not(.sa4) .lab:last-child{break-after:auto}
 /* practice and notes */
 #try .btn{min-height:2.75rem;padding:.35rem .9rem;font-size:.95rem} #try .grow{flex:1;min-width:0}
 .prac{position:fixed;z-index:12;left:0;right:0;top:0;display:flex;align-items:center;gap:.5rem;padding:calc(.35rem + env(safe-area-inset-top,0px)) .8rem .35rem;background:var(--yolk-bg);color:var(--yolk-ink);border-bottom:2px dashed var(--yolk)} .prac b{font-family:var(--display)}
@@ -314,11 +311,10 @@ body[data-gate]:not([data-gate=""]){padding-left:0;padding-bottom:0} body[data-g
 @media (min-width:43.75rem){.notepill{left:calc(var(--side) + env(safe-area-inset-left,0px) + 1.2rem)} .noting{left:calc(50% + var(--side)/2)} [data-practice="on"] .nav{top:3.6rem}}
 @media (min-width:68.75rem){[data-practice="on"] h1{top:4.8rem}}
 @media (max-width:43.74rem){.notepill,.noting{bottom:calc(var(--bar) + .9rem + env(safe-area-inset-bottom,0px))} body:has(.savefab) .notepill{bottom:calc(var(--bar) + 5rem + env(safe-area-inset-bottom,0px))} .notepill .long{display:none} .prac .grow{color:transparent;height:1px;overflow:hidden} .prac b{white-space:nowrap}}
-[data-practice="on"] .lab::before,[data-practice="on"] .dlg::before{content:"Practice only, made-up data";display:block;font-weight:700;color:var(--yolk-ink);background:var(--yolk-bg);border-radius:8px;padding:.15rem .5rem} [data-practice="on"] #labels .lab::before{content:"PRACTICE. NOT FOR FOOD";color:#000;background:#fff;border:1px solid #000;padding:0 2mm;border-radius:0}
+[data-practice="on"] .dlg::before{content:"Practice only, made-up data";display:block;font-weight:700;color:var(--yolk-ink);background:var(--yolk-bg);border-radius:8px;padding:.15rem .5rem}
 @media print{#try,.notelink{display:none!important}}
-@media print{.labelling,.labelling body{background:#fff} .labelling>*:not(#labels){display:none!important}}
 /* What is printed is a plain copy of the open pop-up. Browsers print a pop-up itself badly, or not at all. */
-#print{display:none} @media print{body{padding:0!important;background:#fff}body>:is(header,nav,main),#toast,dialog{display:none!important} dialog::backdrop{display:none} #print{display:block} .dlg{display:block;max-height:none;overflow:visible;padding:0;color:#111} .dlg>*{margin-bottom:.8rem} .dlg .bar,.dlg .notelink{display:none} .labelling #print{display:none}}
+#print{display:none} @media print{body{padding:0!important;background:#fff}body>:is(header,nav,main),#toast,dialog{display:none!important} dialog::backdrop{display:none} #print{display:block} .dlg{display:block;max-height:none;overflow:visible;padding:0;color:#111} .dlg>*{margin-bottom:.8rem} .dlg .bar,.dlg .notelink{display:none}}
 
 /* ---- the café's logo ---- used as a stencil, so it is dark on light and white on dark */
 .logo{flex:none;display:block;background:var(--ink);-webkit-mask:url(logo-wide.png) center/contain no-repeat;mask:url(logo-wide.png) center/contain no-repeat;width:9rem;aspect-ratio:865/334}
@@ -360,3 +356,9 @@ details.step{border-top:1px solid var(--line)} details.step summary{display:flex
 .pq{margin:0 0 .9rem;break-inside:avoid} .rule{border-bottom:1px solid #777;height:1.7rem} .t-sign .rule{height:2.6rem}
 @media (max-width:43.74rem){.paper{overflow-x:auto;padding:.7rem} .pgrid{min-width:34rem}}
 @media print{.dlg h3{break-after:avoid} .paper{border:0;padding:0} .dlg:has(.paper)>h2{display:none} .hq,.pq,.dlg .row{break-inside:avoid} .dlg{color:#111} }
+/* the printed menu */
+.menup{text-align:center;max-width:34rem;margin:0 auto} .menup img{width:9rem;height:auto} .menup h3{margin:1.4rem 0 .6rem;color:var(--soft-ink)} .mi{padding:.45rem 0;text-align:left;break-inside:avoid} .mn{display:flex;justify-content:space-between;gap:1rem} .menup>p{margin-top:1.2rem}
+@media print{.noprint{display:none!important} .menup h3{color:#0b5c57}}
+/* staff profiles and roles */
+.pre{white-space:pre-wrap;overflow-wrap:anywhere} .rolein{padding:.2rem 1.1rem .9rem} .rolein ul{margin:.2rem 0 .6rem;padding-left:1.2rem} .subh{margin:0;padding:.8rem 1.1rem .2rem;font-size:.95rem;color:var(--soft-ink)} .banner.good{background:var(--ok-bg,var(--soft));color:var(--ok,var(--soft-ink))}
+.dlg>*{flex-shrink:0}
