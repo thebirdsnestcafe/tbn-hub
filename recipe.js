@@ -113,14 +113,14 @@ const RecipePage=(()=>{
 
     /* ----- the 14 allergens -----
        Ticks from the ingredients can't be taken off here. Anyone writing the recipe can add more. A blank box is only ever a "no" once every label has been checked. */
-    const also=new Set(d.also||[]), algSay=el("p",{class:"banner"});
+    const also=new Set(d.also||[]), algSay=el("p",{class:"banner"}), kept=[].concat((d.held||{}).contains||[],(d.held||{}).may||[]);
     const algs=ALLERGENS.map(([k,t])=>{ const box=el("input",{type:"checkbox",onchange:()=>{ box.checked?also.add(k):also.delete(k); drawAlg(); }}), why=el("span",{class:"small muted"}); return {k,box,why,node:el("label",{class:"alg"},box,el("span",null,el("span",{text:t}),why))}; });
     function drawAlg(){
       const L=collect(true), has={}, may={}, nameOf=l=>{ const o=l.k==="r"?recById(l.id):l.k==="i"?ingById(l.id):null; return o?o.name:l.n||"an old item"; };
       L.forEach(l=>{ const c=calcRecipe({name:nameOf(l),lines:[l]},ingById,recById); c.contains.forEach(a=>{ (has[a]=has[a]||[]).push(nameOf(l)); }); c.may.forEach(a=>{ (may[a]=may[a]||[]).push(nameOf(l)); }); });
       const c=calcRecipe({name:"This recipe",lines:L},ingById,recById), ready=algReady(c), list=a=>{ const n=[...new Set(a)]; return n.slice(0,3).join(", ")+(n.length>3?" and "+(n.length-3)+" more":""); };
-      algs.forEach(a=>{ const h=has[a.k]; a.box.disabled=!!h; a.box.checked=!!h||also.has(a.k); a.node.className="alg"+(a.box.checked?" yes":may[a.k]?" may":"");
-        a.why.textContent=h?"In "+list(h):(also.has(a.k)?"Added by hand":may[a.k]?"May contain, from "+list(may[a.k]):ready?"Not in any ingredient":"Not known yet"); });
+      algs.forEach(a=>{ const h=has[a.k], keep=!h&&!also.has(a.k)&&kept.includes(a.k); a.box.disabled=!!h||keep; a.box.checked=!!h||keep||also.has(a.k); a.node.className="alg"+(a.box.checked?" yes":may[a.k]?" may":"");
+        a.why.textContent=h?"In "+list(h):keep?"Stays on until it’s signed off":(also.has(a.k)?"Added by hand":may[a.k]?"May contain, from "+list(may[a.k]):ready?"Not in any ingredient":"Not known yet"); });
       const names=uncheckedNames(c).filter(x=>x!=="This recipe (no ingredients)");
       algSay.className="banner"+(ready?" good":""); algSay.textContent=!L.length?"Add the ingredients and these will tick themselves.":ready?"Every label is checked, so a blank box means it isn’t in any of the ingredients.":"A blank box doesn’t mean free from. "+(names.length===1?"This still needs its label checking: ":"These still need their labels checking: ")+names.slice(0,5).join(", ")+(names.length>5?" and "+(names.length-5)+" more":"")+".";
     }
@@ -164,7 +164,7 @@ const RecipePage=(()=>{
         allergenNote:algNote.value.trim(),menuName:prep?"":mname.value.trim(),storage:storage.value.trim(),shelf:shelf.value.trim(),tillName:till.value.trim(),prepPar:num(par.value)||0};
       if(prep){ data.live=true; } if(!costs()) delete data.price; if(!costs()||lvl()<2) ["wastage","targetGP","zeroVat"].forEach(k=>{ delete data[k]; });
       saveBtn.disabled=true; const ok=await saveDoc("recipes",rec&&rec.id,data,rec&&{exists:true,v:rec.v}); saveBtn.disabled=false; if(!ok) return false;
-      me.dirty=false; toast(said||"Recipe saved"); if(!stay&&page===me) back(); return true;
+      me.dirty=false; if(!stay&&page===me) back(); if(rec) Alg.sent("recipes",rec.id,closeDlg,said||"Recipe saved"); else toast(said||"Recipe saved"); return true;
     }
     const upWrap=field("Where is it up to?",live), draftBar=el("div",{class:"banner"},el("p",{text:"This is a draft, so only you can see it. When it’s costed and right, mark it finished and the chefs can see it."}),el("button",{class:"btn ghost",type:"button",text:"Mark it finished",onclick:async()=>{ live.value="off"; calc(); if(!await save(false,"Finished. The chefs can see it now.")){ live.value="dev"; calc(); } }})); calc();
     me.save=save; const saveBtn=el("button",{class:"btn savefab",type:"button",text:"Save recipe",onclick:()=>save()});
@@ -206,7 +206,7 @@ const RecipePage=(()=>{
           parts.map(p=>card(p.s.name,el("p",{class:"muted",text:makes(p.s," "+(p.by?p.by.name:"This dish")+" uses "+amt(p.l,p.s)+".")}),...goods(p.s),...how(p.s)))),
         el("div",null,card("Allergens",el("p",null,el("b",{text:"Contains: "}),[...c.contains].map(aName).join(", ")||(algReady(c)?"none of the 14 allergens":"not known yet")),
           c.may.size?el("p",null,el("b",{text:"May contain: "}),[...c.may].map(aName).join(", ")):null,!algReady(c)&&el("p",{class:"banner",text:"Allergens not checked for "+uncheckedNames(c).join(", ")+". Read the labels before you serve anyone with an allergy."}),r.allergenNote&&el("p",null,el("b",{text:"Must know: "}),r.allergenNote)))),
-        el("div",{class:"bar noprint"},el("button",{class:"btn ghost",type:"button",text:"Print this recipe",onclick:()=>window.print()}),mayBuild()&&btnTo("Edit recipe",()=>recipeDlg(r)),r.type==="dish"&&onMenu(r)&&btnTo("See it on the Allergens page",()=>leave(()=>{ S.avoid.clear(); S.open.clear(); S.open.add("recipe"+r.id); S.q=""; go("allergens","allergens"); const b=document.querySelector('#main button[aria-expanded="true"]'); if(b) b.scrollIntoView({block:"center"}); })),lvl()>=1&&btnTo("Keep ready each day",()=>readyDlg(r))),
+        el("div",{class:"bar noprint"},el("button",{class:"btn ghost",type:"button",text:"Print this recipe",onclick:()=>window.print()}),mayBuild()&&btnTo("Edit recipe",()=>recipeDlg(r)),r.type==="dish"&&onMenu(r)&&btnTo("See it on the Allergens page",()=>leave(()=>{ S.avoid.clear(); S.q=""; go("kitchen","allergens"); Alg.open({src:"recipe",id:r.id}); })),lvl()>=1&&btnTo("Keep ready each day",()=>readyDlg(r))),
         !mayBuild()&&lvl()>=1&&el("p",{class:"small muted noprint",text:(S.me.priceNames||"A director")+" writes and costs the recipes. If something needs putting right, ask them."}));
     };
     page=me; render(); window.scrollTo(0,0);

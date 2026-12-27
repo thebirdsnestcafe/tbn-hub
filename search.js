@@ -25,7 +25,7 @@ const Find=(()=>{
     if(page("allergens")){
       ALLERGENS.forEach(([k,n])=>add("Pages","A customer can’t have "+n.toLowerCase(),"allergy allergen free "+k,"Allergens",null,()=>guard(()=>{ S.avoid.clear(); S.avoid.add(k); to("allergens")(); })));
       allergenItems().forEach(d=>add("Dishes",d.name,(d.section||"")+" "+d.contains.map(aName).join(" "),(d.section?d.section+" · ":"")+(d.contains.length?"Contains "+d.contains.map(aName).join(", ")+(d.checked?"":", and maybe others"):d.checked?"None of the 14 allergens":"Allergens not known yet"),d.checked?null:tag("warn","Allergens not checked"),
-        ()=>{ if(d.src==="recipe"&&page("recipes")) return openDish(d.raw); guard(()=>{ S.avoid.clear(); S.open.clear(); S.open.add(d.src+d.id); to("allergens")(); const b=document.querySelector('#main button[aria-expanded="true"]'); if(b){ b.scrollIntoView({block:"center"}); b.focus({preventScroll:true}); } }); }));
+        ()=>{ if(d.src==="recipe"&&page("recipes")) return openDish(d.raw); guard(()=>{ S.avoid.clear(); to("allergens")(); Alg.open(d); }); }));
     }
     if(page("files")) fileList().forEach(f=>{ const t=fileTag(f); add("Documents",f.name,f.group+" "+(f.notes||""),f.group,tag(t[0],t[1]),to("files")); });
     if(who()) Object.keys(S.posts).forEach(k=>add("Noticeboard",S.posts[k].title,S.posts[k].text,shortDate(dayKey(new Date(S.posts[k].at))),null,to("board")));

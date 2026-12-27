@@ -39,7 +39,7 @@ const NAV=[
 /* ---------- state ---------- */
 const S={db:null,user:null,canEdit:false,confirmed:false,slow:false,dead:false,
   team:[],units:[],checks:[],dishes:[],ingredients:[],recipes:[],days:{},stock:{},staff:{},sales:{},rota:{},settings:{},
-  whoId:null,group:"kitchen",tab:"today",avoid:new Set(),open:new Set(),week:0,q:"",cat:"",sup:"",sort:"gap",inv:null,invTried:false,orders:{},sun:null,todos:{},requests:{},leave:{},cashups:{},signoffs:{},deliveries:{},files:{},ncass:{},people:{},hr:{},hrlog:{},posts:{},gear:{},tips:{},hols:{},plan:{},backup:null,rev:null,ck:{page:"week"},ckView:"0",ckAdd:{},ckOpen:new Set(),draft:null,sig:null,suppliers:{},costImport:null,imap:new Map(),rmap:new Map()};
+  whoId:null,group:"kitchen",tab:"today",avoid:new Set(),open:new Set(),week:0,q:"",cat:"",sup:"",sort:"gap",inv:null,invTried:false,orders:{},sun:null,todos:{},requests:{},leave:{},cashups:{},signoffs:{},deliveries:{},files:{},ncass:{},algchanges:{},people:{},hr:{},hrlog:{},posts:{},gear:{},tips:{},hols:{},plan:{},backup:null,rev:null,ck:{page:"week"},ckView:"0",ckAdd:{},ckOpen:new Set(),draft:null,sig:null,suppliers:{},costImport:null,imap:new Map(),rmap:new Map()};
 const $=id=>document.getElementById(id);
 function el(tag,props,...kids){
   const n=document.createElement(tag);
@@ -220,15 +220,16 @@ function tempDlg(opts){
   }}),cancelBtn()]);
   (opts.unit?val:food).focus();
 }
-function dishDlg(dish){
-  const d=dish||{name:"",section:"",contains:[],may:[],notes:""}, st=segState(d);
-  const name=el("input",{type:"text",maxlength:"80",value:d.name}), section=el("input",{type:"text",maxlength:"40",value:d.section||""});
+function dishDlg(dish,sec){
+  const d=dish||{name:"",section:sec||"",contains:[],may:[],notes:""}, A=Alg.start("dishes",dish), st=A.st, okBox=el("input",{type:"checkbox",checked:A.ok});
+  const name=el("input",{type:"text",maxlength:"80",value:d.name}), section=el("input",{type:"text",maxlength:"40",value:d.section||"",list:"dsecs"}), dls=el("datalist",{id:"dsecs"},["Breakfast","Lunch","Cakes"].map(s=>el("option",{value:s})));
   const notes=el("textarea",{maxlength:"400"}); notes.value=d.notes||"";
-  openDlg(dish?"Edit item":"Add a bought-in item",[el("p",{class:"small muted",text:"Use this for things you sell but don’t make, like bought-in cakes or bottled drinks. Dishes you make get their allergens from their recipe."}),
-    field("Name",name),field("Menu section",section),allergenSeg(st),field("Notes for staff",notes)],
+  openDlg(dish?dish.name:"Add a bought-in item",[Alg.waitNote(A.w),dish&&Alg.refusal("dishes",dish.id),el("p",{class:"small muted",text:"Use this for things you sell but don’t make, like bought-in cakes or bottled drinks. Dishes you make get their allergens from their recipe."}),
+    field("Name",name),field("Menu section",section),dls,el("p",{text:"Answer from the packet in front of you, not from memory."}),allergenSeg(st),el("label",{class:"c"},okBox,"I’ve read the label and all 14 answers are right"),field("Notes for staff",notes),dish&&Alg.past("dishes",dish.id)],
    [el("button",{class:"btn",type:"button",text:"Save item",onclick:async()=>{
       if(!name.value.trim()){toast("Give it a name."); return;}
-      if(await saveDoc("dishes",dish&&dish.id,{name:name.value.trim(),section:section.value.trim(),contains:segOut(st,"yes"),may:segOut(st,"may"),no:segOut(st,"no"),notes:notes.value.trim()},dish&&{exists:true,v:dish.v})){closeDlg(); toast("Saved");}
+      if(okBox.checked&&!segFull(st)){toast("Answer all 14 allergens before you tick the label box."); return;}
+      const did=await saveDoc("dishes",dish&&dish.id,{algOk:okBox.checked,algV:A.v,name:name.value.trim(),section:section.value.trim(),contains:segOut(st,"yes"),may:segOut(st,"may"),no:segOut(st,"no"),notes:notes.value.trim()},dish&&{exists:true,v:dish.v}); if(did) Alg.sent("dishes",did,closeDlg);
    }}),dish&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+dish.name+"?","It will disappear from the allergen list for everyone.","Remove",()=>delDoc("dishes",dish.id))}),cancelBtn()]);
 }
 function addDlg(title,label,extra,onSave){
@@ -264,7 +265,7 @@ async function histDlg(ing){
     :el("p",{class:"muted",text:"No invoice lines are stored for this item."}),[back()]);
 }
 function ingDlg(ing,queue,fresh){
-  const d=ing||{name:fresh?fresh.name:"",supplier:"",base:"g",packQty:0,packCost:0,par:0,contains:[],may:[],use:true}, st=segState(d);
+  const d=ing||{name:fresh?fresh.name:"",supplier:"",base:"g",packQty:0,packCost:0,par:0,contains:[],may:[],use:true}, A=Alg.start("ingredients",ing), st=A.st;
   const uniq=f=>[...new Set(S.ingredients.map(f).filter(Boolean))].sort();
   const name=el("input",{type:"text",maxlength:"80",value:d.name});
   const sup=el("input",{type:"text",maxlength:"60",value:d.supplier||"",list:"sups"}), dl=el("datalist",{id:"sups"},uniq(i=>i.supplier).map(s=>el("option",{value:s})));
@@ -276,7 +277,7 @@ function ingDlg(ing,queue,fresh){
   const cost=el("input",{type:"text",inputmode:"decimal",value:d.packCost?String(d.packCost):""});
   const par=el("input",{type:"text",inputmode:"decimal",value:d.par?String(r2(d.par/BASE[d.base].f)):""});
   const size0=size.value, par0=par.value, pricer=!!S.me.prices, crew=!!ing&&lvl()<2, boxed=!!ing&&!pricer; /* the server checks all of this again */
-  const use=el("input",{type:"checkbox",checked:d.use!==false}), review=el("input",{type:"checkbox",checked:!!d.review}), algOk=el("input",{type:"checkbox",checked:!!d.algOk});
+  const use=el("input",{type:"checkbox",checked:d.use!==false}), review=el("input",{type:"checkbox",checked:!!d.review}), algOk=el("input",{type:"checkbox",checked:A.ok});
   [name,sup,pack].forEach(n=>n.addEventListener("input",()=>{ if(algOk.checked){ algOk.checked=false; toast("Different product? Check its label again, then tick the box."); } }));
   const notes=el("textarea",{maxlength:"600"}); notes.value=d.notes||"";
   if(boxed) [pack,size,unit,cost].forEach(n=>{n.disabled=true;}); if(crew) [name,sup,cat,use,review,notes].forEach(n=>{n.disabled=true;});
@@ -285,18 +286,18 @@ function ingDlg(ing,queue,fresh){
     field("Pack, as the supplier describes it",pack),el("div",{class:"two"},field("Pack size",size),field("Unit",unit)),costs()&&(ing||pricer)&&field("Pack price in £, before VAT",cost),
     field("Top up to (in kg, litres or each). Leave blank if you don’t count it.",par),
     el("label",{class:"c"},use,"Use in recipes"),el("label",{class:"c"},review,"Needs reviewing"),
-    el("h3",{text:"Allergens, from the label"}),allergenSeg(st),el("label",{class:"c"},algOk,"I’ve read the label and all 14 answers are right"),d.algOk&&d.algBy&&el("p",{class:"small muted",text:"Label checked by "+d.algBy+" on "+new Date(d.algAt).toLocaleDateString("en-GB")+"."}),costs()&&field("Notes",notes)],
+    el("h3",{text:"Allergens, from the label"}),Alg.waitNote(A.w),allergenSeg(st),el("label",{class:"c"},algOk,"I’ve read the label and all 14 answers are right"),el("p",{class:"small muted",text:"Any change to the allergens has to be signed off."}),d.algOk&&d.algBy&&el("p",{class:"small muted",text:"Label checked by "+d.algBy+" on "+new Date(d.algAt).toLocaleDateString("en-GB")+"."}),costs()&&field("Notes",notes)],
    [el("button",{class:"btn",type:"button",text:queue&&queue.length?"Save and do the next one":"Save ingredient",onclick:async()=>{
       if(!name.value.trim()){toast("Give it a name."); return;}
       if(algOk.checked&&!segFull(st)){toast("Answer all 14 allergens before you tick the label box."); return;}
       const [base,f]=PACK_UNITS[unit.value]; const q=num(size.value)||0, c=num(cost.value)||0, p=num(par.value)||0;
       const data={name:name.value.trim(),supplier:sup.value.trim(),category:cat.value.trim(),pack:pack.value.trim(),base:base,packCost:c,
-        contains:segOut(st,"yes"),may:segOut(st,"may"),no:segOut(st,"no"),use:use.checked,review:review.checked,algOk:algOk.checked,labelAgain:algOk.checked,notes:notes.value.trim()};
+        contains:segOut(st,"yes"),may:segOut(st,"may"),no:segOut(st,"no"),use:use.checked,review:review.checked,algOk:algOk.checked,labelAgain:algOk.checked,algV:A.v,notes:notes.value.trim()};
       if(!ing||size.value!==size0||unit.value!==pu){ data.packQty=q*f; } else data.base=ing.base; if(!ing||par.value!==par0) data.par=p*BASE[data.base].f;
       if(costs()&&ing&&ing.packCost>0&&Math.abs(c-ing.packCost)>0.004){data.prevCost=ing.packCost; data.histCost=c; data.prevDate=today();}
       if(!costs()){ delete data.packCost; delete data.notes; }
       if(!pricer) ["packCost","prevCost","histCost","prevDate"].concat(ing?["pack","packQty","base"]:[]).forEach(k=>{ delete data[k]; }); if(crew) ["name","supplier","category","use","review","notes"].forEach(k=>{ delete data[k]; });
-      const sid=await saveDoc("ingredients",ing&&ing.id,data,ing&&{exists:true,v:ing.v}); if(sid){closeDlg(); toast("Ingredient saved"); if(fresh) fresh.done(sid); if(queue&&queue.length){ const nx=queue.map(ingById).filter(Boolean); if(nx.length) ingDlg(nx[0],queue.slice(queue.indexOf(nx[0].id)+1)); }}
+      const sid=await saveDoc("ingredients",ing&&ing.id,data,ing&&{exists:true,v:ing.v}); if(sid){closeDlg(); if(fresh) fresh.done(sid); Alg.sent("ingredients",sid,()=>{ const nx=(queue||[]).map(ingById).filter(Boolean); if(nx.length) ingDlg(nx[0],queue.slice(queue.indexOf(nx[0].id)+1)); else closeDlg(); },"Ingredient saved"); }
    }}),costs()&&ing&&d.sku&&el("button",{class:"btn ghost",type:"button",text:"Price history",onclick:()=>histDlg(ing)}),
    ing&&!crew&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+ing.name+"?","Recipes that use it will show a gap, and their allergens will show as not checked, until you replace it.","Remove",()=>delDoc("ingredients",ing.id))}),cancelBtn()]);
 }
@@ -466,38 +467,12 @@ function viewPrep(){
 }
 function prepDone(r,e){ if(!needWho(()=>prepDone(r,e))) return; logEntry("pr_"+r.id,{kind:"prep",label:r.name,have:e?e.have:0,make:e?e.make:r.prepPar,done:!(e&&e.done)}); }
 function allergenItems(){
-  const out=S.dishes.map(d=>{ const full=allAnswered(d); return {src:"dish",id:d.id,raw:d,name:d.name,section:d.section,contains:d.contains||[],may:d.may||[],notes:d.notes,ready:full,todo:full?[]:["its own label"],checked:full&&!!d.checkedAt,checkedBy:d.checkedBy,checkedAt:d.checkedAt}; });
+  const out=S.dishes.map(d=>{ const full=allAnswered(d); return {src:"dish",id:d.id,raw:d,name:d.name,section:d.section,contains:d.contains||[],may:d.may||[],notes:d.notes,ready:full,todo:full?[]:["its own label"],waits:[Alg.waitFor("dishes",d.id)].filter(Boolean),checked:full&&!!d.checkedAt,checkedBy:d.checkedBy,checkedAt:d.checkedAt}; });
   S.recipes.forEach(r=>{ if(!onMenu(r)) return; const c=recipeCalc(r), sig=algSig(c), ready=algReady(c);
-    out.push({src:"recipe",id:r.id,raw:r,name:r.menuName||r.name,section:r.section,contains:[...c.contains],may:[...c.may],notes:r.allergenNote||"",sig:sig,ready:ready,todo:uncheckedNames(c),checked:ready&&!!r.checkedAt&&r.checkedSig===sig,checkedBy:r.checkedBy,checkedAt:r.checkedAt}); });
+    out.push({src:"recipe",id:r.id,raw:r,name:r.menuName||r.name,section:r.section,contains:[...c.contains],may:[...c.may],notes:r.allergenNote||"",sig:sig,ready:ready,todo:uncheckedNames(c),waits:Alg.waitsIn(r),checked:ready&&!!r.checkedAt&&r.checkedSig===sig,checkedBy:r.checkedBy,checkedAt:r.checkedAt}); });
   return out;
 }
-function viewAllergens(){
-  const out=[el("h2",{text:"A customer can’t have…"}),el("div",{class:"chips"},ALLERGENS.map(([k,label])=>el("button",{class:"chip",type:"button","aria-pressed":String(S.avoid.has(k)),text:label,onclick:()=>{S.avoid.has(k)?S.avoid.delete(k):S.avoid.add(k); render();}})))];
-  const mgr=lvl()>=1;
-  const all=allergenItems(); out.splice(0,1,el("h2",{text:"Allergens on the menu"}),el("p",{class:"muted",text:"Only dishes on the menu now. Tap what a customer can’t have."}),Law.note("allergens"));
-  if(mgr&&all.length) out.push(el("div",{class:"bar"},btnTo("Change what’s on the menu",()=>go("menu","onmenu")),btnTo("Allergen sheet",matrixDlg)));
-  if(!all.length){ out.push(el("div",{class:"sheet"},el("div",{class:"empty",text:"Nothing is on the menu yet, so there’s nothing to show. A chef or manager switches dishes on under Menu, then On the menu. Until then, read the packet of every ingredient before you answer a customer."})),mgr&&el("div",{class:"bar"},btnTo("Choose what’s on the menu",()=>go("menu","onmenu")))); return out; }
-  const avoid=[...S.avoid];
-  const rank=d=>avoid.some(k=>d.contains.includes(k))?2:avoid.some(k=>d.may.includes(k))?1:0;
-  all.sort((a,b)=>rank(a)-rank(b)||(a.section||"").localeCompare(b.section||"")||a.name.localeCompare(b.name));
-  if(all.some(d=>!d.checked)) out.push(el("p",{class:"banner",text:all.filter(d=>!d.checked).length+" of "+all.length+" dishes haven’t been checked against the labels. For those, read the packaging of every ingredient before you answer a customer."}));
-  out.push(el("div",{class:"sheet"},all.map(d=>{
-    const r=rank(d), key=d.src+d.id, isOpen=S.open.has(key);
-    const hits=avoid.filter(k=>d.contains.includes(k)||d.may.includes(k)).map(aName);
-    return el("div",{class:"row",style:"flex-wrap:wrap"},
-      el("button",{class:"grow",type:"button",style:"background:none;border:0;text-align:left;padding:0;min-height:2.6rem","aria-expanded":String(isOpen),onclick:()=>{isOpen?S.open.delete(key):S.open.add(key); render();}},
-        el("div",{text:d.name}),el("div",{class:"small muted",text:(d.section?d.section+" · ":"")+(d.contains.length?"Contains "+d.contains.map(aName).join(", ")+(d.checked?"":", and maybe others"):d.checked?"None of the 14 allergens":"Allergens not known yet")})),
-      avoid.length?el("span",{class:"tag "+(r===2?"fail":r===1||!d.checked?"warn":"ok"),text:r===2?"Contains "+hits.join(", "):r===1?"May contain "+hits.join(", "):d.checked?"Safe to offer":"Not checked. Read the labels"}):null,
-      !d.checked&&!(avoid.length&&r===0)&&el("span",{class:"tag warn",text:"Not checked"}),
-      isOpen&&el("div",{style:"flex-basis:100%"},
-        el("p",{class:"small",text:"Contains: "+(d.contains.map(aName).join(", ")||(d.checked?"none of the 14":"not known yet"))}),el("p",{class:"small",text:"May contain: "+(d.may.map(aName).join(", ")||(d.checked?"none of the 14":"not known yet"))}),
-        d.notes&&el("p",{class:"small",text:"Notes: "+d.notes}),
-        el("p",{class:"small muted",text:d.checked?"Checked against labels by "+d.checkedBy+" on "+new Date(d.checkedAt).toLocaleDateString("en-GB"):d.todo.length?"Labels still to check: "+d.todo.join(", ")+".":"Every label is checked. A manager still needs to confirm this dish."}),
-        mgr&&el("div",{class:"bar"},el("button",{class:"btn ghost",type:"button",text:d.src==="dish"?"Edit item":mayBuild()?"Edit recipe":"See the recipe",onclick:()=>d.src==="dish"?dishDlg(d.raw):recipeDlg(d.raw)}),
-          !d.checked&&d.ready&&el("button",{class:"btn",type:"button",text:"Mark as checked against labels",onclick:()=>markChecked(d)}))));
-  })));
-  return out;
-}
+const viewAllergens=()=>Alg.view();
 /* The list the café keeps in NCASS, copied as it stood. It has not been checked against labels, so nothing on it is ever shown as safe. */
 const ncassList=()=>Object.keys(S.ncass).map(id=>Object.assign({id:id,contains:[],doubt:[]},S.ncass[id]));
 function ncassPart(){
@@ -507,9 +482,6 @@ function ncassPart(){
     el("div",{class:"sheet"},L.map(d=>{ const r=rank(d); return el("div",{class:"row",style:"flex-wrap:wrap"},el("div",{class:"grow"},el("div",{text:d.name}),
       el("div",{class:"small muted",text:d.contains.length?"NCASS lists "+d.contains.map(k=>aName(k)+(k==="gluten"&&d.detail?" ("+d.detail+")":"")).join(", "):"NCASS lists none of the 14"}),d.notes&&el("div",{class:"small",text:"Note: "+d.notes}),d.query&&el("div",{class:"small",text:"Check this: "+d.query})),
       d.query&&el("span",{class:"tag warn",text:"May be wrong"}),av.length?el("span",{class:"tag "+(r===2?"fail":"warn"),text:r===2?"Contains "+av.filter(k=>d.contains.includes(k)).map(aName).join(", "):"Not listed. Read the labels"}):null); }))];
-}
-async function markChecked(d){
-  if(!needWho(()=>markChecked(d))) return; if(await save([{op:"checkDish",src:d.src,id:d.id,sig:d.sig}])) toast("Marked as checked");
 }
 
 /* ---------- views: stock ---------- */
@@ -576,14 +548,14 @@ function viewOnMenu(){
   out.push(section("On the menu now",items.length,items.map(d=>{ const r=d.src==="recipe"?d.raw:null, need=r?[...recipeCalc(r).unchecked].filter(ingById):[];
     return el("div",{class:"row wrap"},el("button",{class:"grow plain",type:"button",onclick:()=>r?recipeDlg(r):dishDlg(d.raw)},el("span",{class:"label",text:d.name}),el("div",{class:"small muted",text:[r&&r.menuName&&r.menuName!==r.name&&"from “"+r.name+"”",d.section,costs()&&r&&(r.price>0?money(r.price):"no price yet"),!r&&"bought in"].filter(Boolean).join(" · ")})),
       el("span",{class:"tag "+(d.checked?"ok":"warn"),text:d.checked?"Allergens checked":"Not checked"}),
-      !d.checked&&(d.ready?el("button",{class:"btn",type:"button",text:"Mark as checked",onclick:()=>checkedDlg(d)}):need.length?btnTo("Check "+need.length+" packet"+(need.length===1?"":"s"),()=>ingDlg(ingById(need[0]),need.slice(1))):btnTo("Open it",()=>r?recipeDlg(r):dishDlg(d.raw))),
+      !d.checked&&(d.waits.length?btnTo("Waiting for sign-off",()=>Alg.open(d)):d.ready?(S.me.signs?el("button",{class:"btn",type:"button",text:"Mark as checked",onclick:()=>checkedDlg(d)}):null):need.length?btnTo("Check "+need.length+" packet"+(need.length===1?"":"s"),()=>ingDlg(ingById(need[0]),need.slice(1))):btnTo("Open it",()=>r?recipeDlg(r):dishDlg(d.raw))),
       r&&el("button",{class:"btn quiet",type:"button","aria-label":"Take "+d.name+" off the menu",text:"Take off",onclick:()=>menuSwitch(r,false)})); }),"Nothing is on the menu yet. Find a dish below and switch it on."));
   const list=el("div",{class:"sheet"}), fill=()=>{ const all=rest.filter(r=>(!S.cat||r.section===S.cat)&&matchQ(r.name)).sort((a,b)=>a.name.localeCompare(b.name)), L=all.slice(0,S.q?200:20);
     list.replaceChildren(...(L.length?L.map(r=>el("div",{class:"row"},el("button",{class:"grow plain",type:"button",onclick:()=>recipeDlg(r)},el("span",{text:r.name}),el("div",{class:"small muted",text:[r.section,menuState(r)==="dev"&&"draft",algReady(recipeCalc(r))?"packets checked":"packets to check"].filter(Boolean).join(" · ")})),el("button",{class:"btn ghost",type:"button","aria-label":"Put "+r.name+" on the menu",text:"Put on",onclick:()=>menuSwitch(r,true)}))):[emptyRow(rest.length?"Nothing matches.":"Every dish is on the menu.")]),...(all.length>L.length?[emptyRow((all.length-L.length)+" more. Type part of the name above to find one.")]:[])); };
   fill(); out.push(el("h2",{text:"Put a dish on"}),el("div",{class:"bar"},searchBox("Search recipes",fill),btnTo("Add a bought-in item",()=>dishDlg(null))),pickChips(catOpts(rest,r=>r.section)),list);
   const N=ncassPart(); if(N.length) out.push(el("details",{class:"more","data-k":"ncass"},el("summary",{text:"The old allergen list from NCASS, to look back at"}),N.slice(1))); return out;
 }
-function checkedDlg(d){ openDlg(d.name,[el("p",null,el("b",{text:"Contains: "}),d.contains.map(aName).join(", ")||"none of the 14"),el("p",null,el("b",{text:"May contain: "}),d.may.map(aName).join(", ")||"none of the 14"),el("p",{class:"muted",text:"Every packet in this dish has been read. If the recipe is right too, mark it as checked."})],[btnTo("Mark as checked",()=>{ closeDlg(); markChecked(d); },true),cancelBtn()]); }
+function checkedDlg(d){ openDlg(d.name,[el("p",null,el("b",{text:"Contains: "}),d.contains.map(aName).join(", ")||"none of the 14"),el("p",null,el("b",{text:"May contain: "}),d.may.map(aName).join(", ")||"none of the 14"),el("p",{class:"muted",text:"Every packet in this dish has been read. If the recipe is right too, mark it as checked."})],[btnTo("Mark as checked",async()=>{ if(await save([{op:"checkDish",src:d.src,id:d.id,sig:d.sig}])){ closeDlg(); toast("Marked as checked"); } },true),cancelBtn()]); }
 /* A menu to hand to customers, with the allergens under each dish. Until every dish is checked it says so in place of the allergens. */
 function menuDlg(){
   const items=allergenItems(), un=items.filter(d=>!d.checked).length, secs=[...new Set(items.map(d=>d.section||""))].sort((a,b)=>!a-!b||a.localeCompare(b)), np=items.filter(d=>d.src==="recipe"&&!(d.raw.price>0)).length;
@@ -1070,14 +1042,7 @@ function reportText(n){
 }
 function reportDlg(n){ const text=reportText(n);
   openDlg("Food safety records, last "+n+" days",el("p",{style:"white-space:pre-wrap;font-size:.95rem",text:text}),[el("button",{class:"btn",type:"button",text:"Print",onclick:()=>window.print()}),el("button",{class:"btn ghost",type:"button",text:"Copy as text",onclick:()=>copyText(text)}),el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})],true); }
-function matrixDlg(){
-  const items=allergenItems().sort((a,b)=>(a.section||"").localeCompare(b.section||"")||a.name.localeCompare(b.name)), un=items.filter(d=>!d.checked).length;
-  const t=el("table",{class:"mx"},el("thead",null,el("tr",null,el("th",{text:"Dish"}),ALLERGENS.map(a=>el("th",null,el("span",{text:a[1]}))))),
-    el("tbody",null,items.map(d=>el("tr",null,el("td",{text:d.name+(d.checked?"":" *")}),ALLERGENS.map(a=>el("td",{class:d.contains.includes(a[0])||d.may.includes(a[0])||d.checked?"":"unk",text:d.contains.includes(a[0])?"●":d.may.includes(a[0])?"○":d.checked?"–":"?"}))))));
-  openDlg(un?"Allergen sheet, kitchen copy":"Allergen sheet",[el("p",{class:"small",text:"● contains. ○ may contain. – does not contain. ? not checked yet. Made "+longDate(today())+". Always check with the kitchen before serving a customer with an allergy."}),
-    un?el("p",{class:"banner",text:"NOT FOR CUSTOMERS. "+un+(un===1?" dish marked * hasn’t":" dishes marked * haven’t")+" been checked against the packets."}):null,el("div",{class:"scroll"},t)],
-   [el("button",{class:"btn",type:"button",text:un?"Print a kitchen copy":"Print for customers",onclick:()=>window.print()}),el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})],true);
-}
+const matrixDlg=()=>Alg.chart();
 /* time off */
 const onLeave=(id,k)=>Object.keys(S.leave).some(x=>{const l=S.leave[x]; return l.whoId===id&&l.status==="ok"&&l.from<=k&&l.to>=k;});
 function leaveDlg(){
@@ -1208,7 +1173,9 @@ function alerts(){
   if(cold&&openOn(today())) add("warn",n(cold,"fridge or freezer has","fridges and freezers have")+" no temperature logged today.","kitchen","today","temps");
   const oa=openActions().length; if(oa) add("fail",n(oa,"action is","actions are")+" waiting to be sorted.","kitchen","today");
   const od=daysBetween(dayKey(daysAgo(7)),dayKey(daysAgo(1))).filter(k=>!dayClosed(k)).length; if(od) add("warn",n(od,"day","days")+" in the last week "+(od===1?"hasn’t":"haven’t")+" been closed.","kitchen","today");
-  const un=allergenItems().filter(d=>!d.checked).length; if(un) add("fail",n(un,"dish on the menu has","dishes on the menu have")+" allergens not checked against the labels.",...(lvl()>=1?["menu","onmenu"]:["kitchen","allergens"]));
+  const un=allergenItems().filter(d=>!d.checked).length; if(un) add("fail",n(un,"dish on the menu has","dishes on the menu have")+" allergens not checked against the labels.","kitchen","allergens");
+  const aw=Alg.waiting().length; if(aw&&lvl()>=1) add("warn",n(aw,"allergen change is","allergen changes are")+" waiting to be signed off.","kitchen","allergens");
+  const an=Alg.news().length; if(an) add("warn",n(an,"allergen change has","allergen changes have")+" been signed off since you last looked.","kitchen","allergens");
   if(TIMEOFF&&boss()&&lvl()<2){
     const lw=Object.keys(S.leave).filter(k=>S.leave[k].status==="asked").length; if(lw) add("warn",n(lw,"time off request is","time off requests are")+" waiting for an answer.","team","leave"); }
   if(boss()){
@@ -1559,6 +1526,7 @@ function viewSetup(){
   if(S.me.prices){ const D=S.team.filter(m=>m.role==="Director"), now=S.settings.priceBy||[], ids=D.some(m=>now.includes(m.id))?now:D.map(m=>m.id), box=D.map(m=>[m,el("input",{type:"checkbox",checked:ids.includes(m.id)})]);
     out.push(el("h2",{text:"Who can change ingredient prices"}),el("p",{class:"muted",text:"Everyone else can add and adapt dishes, and add a new ingredient without a price."}),el("div",{class:"chips"},box.map(x=>el("label",{class:"c"},x[1],x[0].name))),
       el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Save who can change prices",onclick:async()=>{ const L=box.filter(x=>x[1].checked).map(x=>x[0].id); if(!L.length){toast("Tick at least one person."); return;} if(await saveDoc("settings","main",{priceBy:L})) toast("Saved"); }}))); }
+  out.push(...Alg.setup());
   const mails=el("input",{type:"text",value:(S.settings.alertEmails||[]).join(", "),placeholder:"one or more email addresses"}), on=el("input",{type:"checkbox",checked:!!S.settings.alertsOn});
   const od=S.settings.openDays||[], dayBox=DAYS.map((t,i)=>{const v=(i+1)%7; return [v,el("input",{type:"checkbox",checked:od.includes(v)}),t];});
   const by=el("input",{type:"text",inputmode:"numeric",value:String(S.settings.openBy||10)}), cb=el("input",{type:"text",inputmode:"numeric",value:String(S.settings.closeBy||18)}), from=el("input",{type:"date",value:S.settings.alertsFrom||""});
@@ -1624,7 +1592,7 @@ $("dlg").addEventListener("click",e=>{ if(e.target===$("dlg")) closeDlg(); });
 window.addEventListener("beforeprint",()=>{ const d=$("dlg").querySelector(".dlg"), r=RecipePage.paper(); $("print").replaceChildren(...($("dlg").open&&d?[d.cloneNode(true)]:r?[el("div",{class:"dlg"},r.cloneNode(true))]:[])); });
 window.addEventListener("afterprint",()=>$("print").replaceChildren());
 /* ---------- talking to the Google Sheet ---------- */
-const SMAP={days:"days",stock:"stock",rota:"rota",staff:"staff",orders:"orders",leave:"leave",todos:"todos",requests:"requests",suppliers:"suppliers",cashups:"cashups",sales:"sales",signoffs:"signoffs",deliveries:"deliveries",files:"files",ncass:"ncass",feedback:"feedback",hr:"hr",hrlog:"hrlog",people:"people",posts:"posts",gear:"gear",tips:"tips",hols:"hols",plan:"plan"};
+const SMAP={days:"days",stock:"stock",rota:"rota",staff:"staff",orders:"orders",leave:"leave",todos:"todos",requests:"requests",suppliers:"suppliers",cashups:"cashups",sales:"sales",signoffs:"signoffs",deliveries:"deliveries",files:"files",ncass:"ncass",algchanges:"algchanges",feedback:"feedback",hr:"hr",hrlog:"hrlog",people:"people",posts:"posts",gear:"gear",tips:"tips",hols:"hols",plan:"plan"};
 const SLIST=["team","units","checks","dishes","ingredients","recipes"];
 const Hub=(()=>{
   const store={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch(e){}}};
@@ -1675,7 +1643,7 @@ const Hub=(()=>{
     if(mine!==epoch) return false; if(!r.ok){ if(r.code==="device") problem(r); else toast(r.message); return false; }
     if(S.me&&S.me.id!==r.me.id) forget(); session=r.session; S.me=r.me; S.figs=false; queue.forEach(q=>{ if(!q.session&&q.by.id===r.me.id) q.session=session; }); S.gate=null; take(r); keepQ(); run(); return true;
   }
-  function wipe(){ epoch++; forget(); RecipePage.drop(); S.ingredients=[]; S.recipes=[]; S.imap=new Map(); S.rmap=new Map(); S.gate="loading"; }
+  function wipe(){ epoch++; forget(); RecipePage.drop(); S.algchanges={}; S.ingredients=[]; S.recipes=[]; S.imap=new Map(); S.rmap=new Map(); S.gate="loading"; }
   function lock(){ wipe(); session=null; S.me=null; S.figs=false; S.practice=false; S.as=null; S.mayNote=false; render(); return sync(); }
   /* Into practice, out of it, or on to another made-up person. Everything on the screen is fetched again, so the two never mix. */
   async function swap(on,as){ if(running){ toast("Still saving. Try again in a moment."); return false; } wipe(); if(on&&!S.practice) S.likes=S.team.filter(m=>m.role!=="Director").map(m=>({role:m.role,name:m.name.split(" ")[0]})); S.practice=!!on; S.as=as||null; S.team=[]; S.draft=null; S.sig=null; S.sun=null; S.costImport=null; S.days={}; S.rota={}; S.leave={}; S.signoffs={}; S.stock={}; render(); await sync(); return true; }

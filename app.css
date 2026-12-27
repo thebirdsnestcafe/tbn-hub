@@ -422,6 +422,15 @@ input:disabled,select:disabled,textarea:disabled{background:var(--bg,#f4f1ea);co
 @media (min-width:43.75rem){.daybar .btn{flex:none}}
 /* the total at the foot of a recipe's ingredients */
 .foot{display:grid;grid-template-columns:1fr auto;gap:.3rem 1rem;margin:.9rem 0 0;padding:.8rem .2rem 0;border-top:2px solid var(--accent)} .foot[hidden]{display:none} .foot dt,.foot dd{margin:0} .foot dd{text-align:right;font-variant-numeric:tabular-nums} .foot .big{font:800 1.25rem/1.3 var(--display);font-feature-settings:"lnum" 1} .foot .wide{grid-column:1/-1;color:var(--muted)}
+/* allergens: sections, sign-off */
+.algsec,.signcard,.newscard{margin-top:1rem} #main h3+.chips{margin-top:.5rem}
+.signrow{align-items:flex-start} .signrow .acts{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.4rem} .signrow .tag{margin:.15rem 0}
+.algins{margin-top:1.2rem} .algpast{margin-top:1.2rem}
+.acard{max-width:34rem} .aname{font-size:1.5rem;margin:.2rem 0 .8rem} table.ac{border-collapse:collapse;width:100%;margin:.8rem 0} .ac th,.ac td{border:1px solid var(--line);padding:.42rem .7rem;text-align:left} .ac td:last-child{width:11rem;font-weight:700} .ac .no td:last-child{font-weight:400}
+.ac .yes td{background:var(--fail-bg);color:var(--fail)} .ac .may td,.ac .unk td{background:var(--yolk-bg);color:var(--yolk-ink)} .ac .wr{display:block;font-size:.85rem;margin-top:.15rem;border-bottom:1px dotted currentColor;font-weight:400} .afoot{display:flex;flex-wrap:wrap;gap:.4rem 2rem;margin:.8rem 0}
+table.mx tr.msec th{text-align:left;background:var(--sunk);font-weight:700} table.mx td.yes{font-weight:700}
+@page chart{size:A4 landscape;margin:9mm}
+@media print{.acard{max-width:none} .ac tr,.mx tr{break-inside:avoid} .mx thead{display:table-header-group} .dlg:has(table.mx){page:chart} .dlg table.mx{width:100%;font-size:8pt;line-height:1.2} .dlg table.mx td,.dlg table.mx th{padding:.08rem .3rem} .dlg:has(table.mx)>*{margin-bottom:.35rem} .dlg .scroll:has(.mx){overflow:visible} .ac .yes td,.ac .may td,.ac .unk td,.mx td.unk{-webkit-print-color-adjust:exact;print-color-adjust:exact;color:#111}}
 /* HR for managers */
 .person>summary{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem} .pname{flex:1 1 9rem;font-weight:700;color:var(--ink)} .cleanday>.grow{flex:1 1 11rem} .backbtn+.head{margin-top:.4rem} .banner.good{background:var(--ok-bg);color:var(--ok)}
 /* reading a recipe */

@@ -23,6 +23,7 @@ function calcRecipe(r,ingById,recById,depth){
   if(!r) return out;
   if(depth>6){ out.unknown.add(r.name); out.missing++; return out; }
   (r.also||[]).forEach(function(a){ out.contains.add(a); }); /* ticked by hand on the recipe, on top of what the ingredients say */
+  if(r.held){ (r.held.contains||[]).forEach(function(a){ out.contains.add(a); }); (r.held.may||[]).forEach(function(a){ out.may.add(a); }); } /* warnings that stay until someone signs off taking them away */
   if(!(r.lines||[]).length){ out.unknown.add(r.name+" (no ingredients)"); }
   (r.lines||[]).forEach(function(l){
     (l.a||[]).forEach(function(a){ out.contains.add(a); });
