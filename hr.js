@@ -187,5 +187,5 @@ const Hr=(()=>{
       let para=""; const flush=()=>{ if(para) out.push(para); para=""; }; L.forEach((r,i)=>{ const big=r.h>mid*1.18&&r.s.length<90, bul=/^[•●▪◦‣\uf0b7\uf0a7\uf0d8–-]\s*/.test(r.s), nw=bul||/^(\d+(\.\d+)*[.)]?|\(?[a-z]\))\s/.test(r.s); if(!i||big||nw||L[i-1].y-r.y>gap*1.35) flush(); if(big){ out.push("# "+r.s); return; } para+=(para?" ":"")+(bul?"- "+r.s.replace(/^[•●▪◦‣\uf0b7\uf0a7\uf0d8–-]\s*/,""):r.s); }); flush(); }
     return out.join("\n"); }
 
-  return {may,home:viewHome,docs:viewDocs,training:viewTraining,starters:viewStarters,sheets:viewSheets,open,leave,kept:keptBar,read:Read,list:()=>docs(),guess,show,start,record};
+  return {may,unzip,home:viewHome,docs:viewDocs,training:viewTraining,starters:viewStarters,sheets:viewSheets,open,leave,kept:keptBar,read:Read,list:()=>docs(),guess,show,start,record};
 })();

@@ -1,6 +1,6 @@
 /* Supplier invoices, for directors: what each one changed, anything that needs an answer, and a way to add one that isn't emailed. */
 const Bills=(()=>{
-  const READY=!!window.TBN_BILLS; /* off while the ingredient names are being sorted out. Set it to true to bring back adding invoices. */
+  const READY=window.TBN_BILLS!==false; /* config.js can switch adding invoices off */
   let got=null, asking=false, whose="", all=false;
   const id=()=>S.me.id+(S.practice?"p":""), may=()=>!!S.me.prices, plural=(n,w)=>n+" "+w+(n===1?"":"s");
   async function load(){ if(asking) return; asking=true; const w=id(); let r=null; try{ r=await Hub.ask({do:"bills"}); }finally{ asking=false; } if(!S.me||id()!==w) return; if(r) got=r.bills; else if(!got) got=false; if(S.tab==="bills") render(true); }
@@ -49,7 +49,7 @@ const Bills=(()=>{
   }
   function view(){
     if(whose!==id()){ whose=id(); got=null; all=false; } if(got===null) setTimeout(load,0);
-    const out=[el("h2",{text:"Supplier invoices"}),el("p",{class:"muted",text:"HQ looks for new invoices in the café’s email early each morning. It updates the prices, adds anything new, and puts the month in front of the name. Your recipes follow."}),
+    const out=[el("h2",{text:"Supplier invoices"}),el("p",{class:"muted",text:"HQ looks for new invoices in the café’s email early each morning. It updates the prices and adds anything new. Names stay the same, and your recipes follow."}),
       el("div",{class:"bar"},READY&&may()&&btnTo("Add an invoice PDF",addDlg,true),btnTo("Refresh",load)),!READY&&el("p",{class:"banner",text:"Paused while the ingredient names are being tidied up. No prices are changing from invoices yet."})].filter(Boolean);
     if(!may()) out.push(el("p",{class:"small muted",text:"Only "+(S.me.priceNames||"a director")+" can change prices, so this page is for looking."}));
     if(got===null||got===false){ out.push(el("div",{class:"sheet"},emptyRow(got===null?"Looking…":"Couldn’t load the invoices. Check the connection and tap “Refresh”."))); return out; }

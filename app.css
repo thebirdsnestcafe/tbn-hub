@@ -443,3 +443,16 @@ table.mx tr.msec th{text-align:left;background:var(--sunk);font-weight:700} tabl
 .ksheet{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
 @page ksheet{size:A4;margin:8mm}
 @media print{.dlg:has(.ksheet){page:ksheet} .dlg:has(.ksheet)>h2{display:none} .dlg .ksheet{width:auto;max-width:100%;height:262mm;margin:0 auto!important;border:0;border-radius:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+/* the weekly banking */
+.bankbox{background:var(--sec);border-radius:var(--r);padding:.9rem 1.1rem;color:var(--ink)} .bankbox .big{font-family:var(--display);font-weight:800;font-size:clamp(1.9rem,7vw,2.6rem);line-height:1.15;font-feature-settings:"lnum" 1} .bankbox .tag{margin-top:.35rem} .bankbox p{margin:.5rem 0 0} .bankbox p:empty{display:none}
+.bankw{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem 1rem;margin-bottom:.7rem} .bankw .bar{margin:0} .bank .in>p{margin:.7rem 0 0}
+.bankc{display:grid;gap:1.2rem} .bankr{display:grid;grid-template-columns:4.2rem 6rem 1fr;gap:.7rem;align-items:center;padding:.3rem 0} .bankr.four{grid-template-columns:4.2rem minmax(0,4.6rem) minmax(0,4.6rem) 1fr} .bankr input[type=text]{text-align:center;font-weight:700;min-height:2.9rem;padding:.3rem} .bankr b{font-size:1.15rem} .bankr .num{font-size:1.1rem} .bankh .num{font-size:inherit;font-weight:400} .bankr input[aria-invalid]{border-color:var(--fail)} .bagof{display:block} .bankcoins{margin-top:.6rem}
+.bankt{display:grid;gap:.7rem;align-content:start} .bankt p{margin:0} .bankexp{display:flex;justify-content:space-between;gap:1rem}
+@media (max-width:43.74rem){.bankt{display:contents} .bankt .bankbox{position:sticky;top:-1.4rem;z-index:1;order:-1;padding:.6rem 1rem}}
+@media (min-width:43.75rem){.bankc{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:2rem} .bankt{position:sticky;top:0;align-self:start} dialog.wide:has(.bankc){width:min(50rem,calc(100vw - 1.5rem))}}
+/* holiday */
+.chips.holyears{margin:.6rem 0 .9rem}
+.holh,.holr{display:grid;grid-template-columns:minmax(0,1fr) 6.2rem 5.2rem;gap:.7rem;align-items:center;padding:.45rem 1.1rem;border-top:1px solid var(--line)} .holh{font-weight:700;font-size:.94rem;border-top:0} .holr input{width:100%;text-align:right} .holr .small{display:block}
+.holy{grid-template-columns:minmax(0,1fr) 6.2rem 5.6rem 5rem;gap:.5rem;padding:.35rem .2rem} .holy .num,.holh .r{text-align:right;font-size:inherit} .holsum{font-weight:700}
+.row .left{text-align:right} .row .left .num{display:block} .holin{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,13rem);gap:.3rem .8rem;align-items:center;padding:.6rem 1.1rem;border-top:1px solid var(--line)} .holin:first-child{border-top:0} .holin .wide{grid-column:1/-1}
+@media (max-width:26rem){.holh,.holr{grid-template-columns:minmax(0,1fr) 5.2rem 4.4rem;gap:.5rem} .holy{grid-template-columns:minmax(0,1fr) 5rem 4.2rem 4rem;gap:.35rem} .holin{grid-template-columns:1fr}}

@@ -1,0 +1,97 @@
+"use strict";
+/* ---- Holiday, for the one person the server names ----
+   Works the same way as the spreadsheet it replaces: hours worked in a month x 12.07% is the holiday built up, 8 hours is a day, and what was taken comes off.
+   Nothing is rounded until it is shown. The server only sends these records to that one sign-in. */
+const Holiday=(()=>{
+  const DAY=8, RATE=12.07, MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"], KEY=MONTHS.map((_,i)=>pad(i+1));
+  const recs=()=>Object.keys(S.hols||{}).map(k=>Object.assign({id:k},S.hols[k])).filter(h=>h.how==="month"), inYear=y=>recs().filter(h=>h.start.slice(0,4)===y).sort((a,b)=>a.name.localeCompare(b.name));
+  const mo=(h,k)=>(h.built||[]).find(b=>b.m===k)||{h:null,t:null}, f1=n=>String(Math.round((n+Number.EPSILON*Math.sign(n))*10)/10).replace("-","−").replace(/^−0$/,"0"), f2=n=>String(r2(n)).replace("-","−"), dayWord=n=>f1(n)+(f1(n)==="1"?" day":" days");
+  /* The sums. least is the legal way of rounding: each month to the nearest whole hour, half an hour up. */
+  function sums(h){ const B=h.built||[], hours=B.reduce((n,b)=>n+(b.h||0),0), acc=B.reduce((n,b)=>n+(b.h||0)*RATE/100,0), taken=B.reduce((n,b)=>n+(b.t||0),0), left=acc/DAY+(h.carried||0)-taken;
+    return {hours,acc,days:acc/DAY,taken,left,leftH:left*DAY,least:B.reduce((n,b)=>n+Math.floor((b.h||0)*RATE/100+.5+1e-9),0)}; }
+  const thisYear=()=>today().slice(0,4), years=()=>{ const Y=new Set(recs().map(h=>h.start.slice(0,4))); Y.add(thisYear()); if(+today().slice(5,7)>=12) Y.add(String(+thisYear()+1)); return [...Y].sort().reverse(); }, yearNow=()=>years().includes(S.cat)?S.cat:thisYear();
+  const send=async(ops,said)=>{ const r=await save(ops); if(r){ closeDlg(); toast(said); } return r; }, op=(h,data)=>({op:"holYear",id:h.id,v:h.id?h.v||0:undefined,data});
+  const inp=(v,label)=>el("input",{type:"text",inputmode:"decimal",autocomplete:"off",value:v==null?"":String(v),"aria-label":label}), bad=n=>n.value.trim()!==""&&(num(n.value)===null||num(n.value)<0);
+  /* everyone who could have figures that year: those with a record, then the team */
+  const crew=y=>{ const R=inYear(y); return R.concat(S.team.filter(m=>m.role!=="Director"&&!R.some(h=>h.whoId===m.id)).map(m=>({whoId:m.id,name:m.name,start:y+"-01-01",how:"month",built:[]}))).sort((a,b)=>a.name.localeCompare(b.name)); };
+
+  function yearChips(){ const n=pickChips(years().map(k=>[k,k])); n.classList.add("holyears"); return n; }
+
+  function view(){
+    const y=S.cat=yearNow(), R=inYear(y), row=h=>{ const x=sums(h);
+      return el("button",{class:"row",type:"button",onclick:()=>person(h)},el("span",{class:"grow"},el("span",{class:"label",text:h.name}),el("div",{class:"small muted",text:"Built up "+f1(x.days)+" from "+f2(x.hours)+" hours. Taken "+f1(x.taken)+"."+(h.carried?" Carried over "+f1(h.carried)+".":"")}),h.left&&el("span",{class:"tag plain",text:"Finished "+niceDate(h.left)})),
+        el("span",{class:"left"},el("span",{class:"num"+(x.left<-.005?" over":""),text:dayWord(x.left)}),el("span",{class:"small muted",text:f1(x.leftH)+" hours left"}))); };
+    return [el("div",{class:"head"},el("h2",{text:"Holiday"}),el("div",{class:"bar"},btnTo("Add a month",()=>month(y),true),btnTo("Add someone",()=>add(y)),btnTo("Bring in a spreadsheet",()=>bring(y)),R.length>0&&btnTo("Print",()=>paper(y)))),
+      el("p",{class:"muted",text:"Only you can see this page. 1 January to 31 December."}),yearChips(),
+      el("div",{class:"sheet"},R.length?R.map(row):emptyRow("Nothing for "+y+" yet. Add a month, or bring in your spreadsheet.")),
+      el("details",{class:"more"},el("summary",{text:"How it’s worked out"}),el("ul",null,["Hours worked in a month × 12.07% is the holiday built up. 8 hours is one day.","Left is what’s built up, plus anything carried over, minus the days taken.","This is the legal way for people whose hours change. Someone with fixed hours gets 5.6 weeks a year instead, so check theirs against their contract.","Time off sick, or on maternity or other family leave, still builds up holiday. These sums don’t add it, so put it in Carried over and say why in the notes.","The law rounds each month to the nearest whole hour. Here nothing is rounded, the same as your spreadsheet. Each person’s page shows both."].map(t=>el("li",{text:t}))))];
+  }
+
+  /* One month, everyone at once */
+  function month(y){
+    const C=crew(y), now=thisYear()===y?+today().slice(5,7):y<thisYear()?12:1, first=thisYear()===y&&+today().slice(8)<20&&now>1?now-1:now, sel=el("select",null,MONTHS.map((t,i)=>el("option",{value:KEY[i],text:t+" "+y,selected:i===first-1}))), box=el("div",{class:"sheet"}); let L=[], shown=KEY[first-1];
+    const changed=()=>L.filter(x=>x.h.value.trim()!==x.h0||x.t.value.trim()!==x.t0), draw=()=>{ const k=shown=sel.value; L=C.filter(h=>!h.left||h.left>=y+"-"+k+"-01"||mo(h,k).h||mo(h,k).t).map(h=>{ const b=mo(h,k), a=inp(b.h,"Hours worked by "+h.name), t=inp(b.t,"Days taken by "+h.name), out=el("span",{class:"small muted"}), look=()=>{ const n=num(a.value); out.textContent=n>0?"Builds up "+f2(n*RATE/100)+" hours, "+f2(n*RATE/100/DAY)+" days":""; }; a.addEventListener("input",look); look(); return {p:h,h:a,t,out,h0:a.value,t0:t.value}; });
+      box.replaceChildren(el("div",{class:"holh"},el("span",{text:"Name"}),el("span",{class:"r",text:"Hours"}),el("span",{class:"r",text:"Days off"})),...L.map(x=>el("div",{class:"holr"},el("span",null,el("b",{text:x.p.name}),x.out),x.h,x.t)),...(L.length?[]:[emptyRow("Nobody on the team yet.")])); };
+    sel.addEventListener("change",()=>{ if(changed().length){ sel.value=shown; toast("Save this month first."); return; } draw(); }); draw();
+    openDlg("Add a month",[field("Month",sel),el("p",{class:"small muted",text:"Hours are the hours really worked, from RotaCloud’s timesheets. Days off are days of holiday taken that month."}),box],[btnTo("Save",()=>{ const D=changed(), w=D.find(x=>bad(x.h)||bad(x.t)); if(w){ toast("Check the figures for "+w.p.name+"."); return; } if(!D.length){ toast("Nothing has changed."); return; }
+      return send(D.map(x=>op(x.p,{whoId:x.p.id?undefined:x.p.whoId,year:y,months:{[shown]:{h:num(x.h.value),t:num(x.t.value)}}})),"Saved for "+MONTHS[KEY.indexOf(shown)]); },true),cancelBtn()]);
+  }
+  function add(y){ const n=el("input",{type:"text",maxlength:"80",autocomplete:"off"}), on=S.team.filter(m=>m.role!=="Director"&&!inYear(y).some(h=>h.whoId===m.id)), p=el("select",null,el("option",{value:"",text:"Someone not on the team in HQ"}),on.map(m=>el("option",{value:m.id,text:m.name}))), nf=field("Their name",n), look=()=>{ nf.hidden=!!p.value; }; p.addEventListener("change",look); look();
+    openDlg("Add someone to "+y,[field("Who",p),nf],[btnTo("Add",()=>{ if(!p.value&&!n.value.trim()){ toast("Type their name."); return; } return send([op({},{whoId:p.value||undefined,name:n.value.trim(),year:y})],"Added"); },true),cancelBtn()]); }
+
+  /* One person's whole year, laid out like the spreadsheet */
+  function person(h){
+    const y=h.start.slice(0,4), I=KEY.map((k,i)=>({k,h:inp(mo(h,k).h,"Hours worked in "+MONTHS[i]),t:inp(mo(h,k).t,"Days taken in "+MONTHS[i]),d:el("span",{class:"num"})})), car=inp(h.carried,"Days carried over"), lf=el("input",{type:"date",value:h.left||""}), notes=el("textarea",{maxlength:"600",rows:"2"}), total=el("div",{class:"holr holy holsum"}), foot=el("dl",{class:"foot"}), law=el("p",{class:"small muted"}); notes.value=h.notes||"";
+    const before=inYear(String(+y-1)).find(x=>h.whoId?x.whoId===h.whoId:x.id===h.id.replace(h.start,(+y-1)+"-01-01")), free=S.team.filter(m=>m.role!=="Director"&&!inYear(y).some(x=>x.whoId===m.id)), link=!h.whoId&&free.length?el("select",null,el("option",{value:"",text:"Not on the team in HQ"}),free.map(m=>el("option",{value:m.id,text:m.name}))):null;
+    const get=()=>({built:I.map(x=>({m:x.k,h:num(x.h.value),t:num(x.t.value)})),carried:num(car.value)||0}), look=()=>{ I.forEach(x=>{ const n=num(x.h.value); x.d.textContent=n>0?f2(n*RATE/100/DAY):""; }); const s=sums(get());
+      total.replaceChildren(el("span",{text:"Total"}),el("span",{class:"num",text:f2(s.hours)}),el("span",{class:"num",text:f2(s.days)}),el("span",{class:"num",text:f2(s.taken)}));
+      foot.replaceChildren(...[["Built up",f2(s.acc)+" hours, "+f2(s.days)+" days"],["Carried over",f2(get().carried)+" days"],["Taken",f2(s.taken)+" days"]].flatMap(([a,b])=>[el("dt",{text:a}),el("dd",{text:b})]),el("dt",{class:"big",text:"Left"}),el("dd",{class:"big",text:f2(s.left)+" days, "+f2(s.leftH)+" hours"}));
+      law.textContent="Rounded each month the legal way, "+s.least+" hours were built up."; };
+    I.forEach(x=>[x.h,x.t].forEach(n=>n.addEventListener("input",look))); car.addEventListener("input",look); look();
+    openDlg(h.name+", "+y,[el("div",{class:"holh holy"},["Month","Hours","Builds up, days","Days off"].map((t,i)=>el("span",{class:i?"r":"",text:t}))),I.map((x,i)=>el("div",{class:"holr holy"},el("span",{text:MONTHS[i]}),x.h,x.d,x.t)),total,foot,law,
+      el("div",{class:"two"},field("Days carried over from "+(+y-1),car),field("Last day, if they’ve finished",lf)),before&&el("p",{class:"small muted",text:"They had "+f2(sums(before).left)+" days left at the end of "+(+y-1)+"."}),link&&field("Who they are in HQ",link),field("Notes",notes)],
+      [btnTo("Save",()=>{ const w=I.find(x=>bad(x.h)||bad(x.t)), c=car.value.trim(); if(w){ toast("Check the figures for "+MONTHS[I.indexOf(w)]+"."); return; } if(c&&num(c)===null){ toast("Check the days carried over."); return; }
+        return send([op(h,{whoId:link&&link.value||undefined,months:Object.fromEntries(I.map(x=>[x.k,{h:num(x.h.value),t:num(x.t.value)}])),carried:num(c),left:lf.value,notes:notes.value})],"Saved"); },true),btnTo("Print",()=>window.print()),
+       el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+h.name+"’s "+y+" holiday?","Holiday records have to be kept for 6 years, so only remove one made by mistake.","Remove it",async()=>{ if(await save([{op:"holDel",id:h.id}])) toast("Removed"); })}),cancelBtn()],true);
+  }
+  function paper(y){ openDlg("Holiday "+y,el("div",{class:"scroll"},el("table",{class:"figs"},el("thead",null,el("tr",null,["Name","Hours","Built up","Carried over","Taken","Left"].map((t,i)=>el("th",{class:i?"num":"",text:t})))),el("tbody",null,inYear(y).map(h=>{ const s=sums(h); return el("tr",null,el("td",{text:h.name}),[s.hours,s.days,h.carried||0,s.taken,s.left].map(n=>el("td",{class:"num",text:f2(n)}))); })))),[btnTo("Print",()=>window.print(),true),el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})],true); }
+
+  /* ----- the old spreadsheet, read on this device ----- */
+  const fail=t=>{ const e=new Error(t); e.plain=true; return e; };
+  async function sheets(f){
+    if(/\.numbers$/i.test(f.name)) throw fail("That’s the Numbers file. In Numbers choose File, Export To, Excel, and bring in that one."); if(f.size>2e7) throw fail("That file is too big.");
+    const b=new Uint8Array(await f.arrayBuffer()); if(b[0]!==0x50||b[1]!==0x4b) throw fail("That isn’t an Excel file. It should end in .xlsx.");
+    const z=await Hr.unzip(b,{includes:n=>/^xl\/(workbook\.xml|sharedStrings\.xml|_rels\/workbook\.xml\.rels|worksheets\/[^/]+\.xml)$/.test(n)}), P=t=>new DOMParser().parseFromString(t||"<x/>","application/xml"), all=(n,t)=>[...n.getElementsByTagNameNS("*",t)]; if(!z["xl/workbook.xml"]) throw fail("That isn’t an Excel file. It should end in .xlsx.");
+    const wb=P(z["xl/workbook.xml"]), rel=Object.fromEntries(all(P(z["xl/_rels/workbook.xml.rels"]),"Relationship").map(r=>[r.getAttribute("Id"),r.getAttribute("Target").replace(/^\/?(xl\/)?/,"xl/")])), str=all(P(z["xl/sharedStrings.xml"]),"si").map(s=>all(s,"t").map(t=>t.textContent).join("")), late=all(wb,"workbookPr").some(p=>/^(1|true)$/.test(p.getAttribute("date1904")||""));
+    return all(wb,"sheet").map(s=>{ const g={}, x=P(z[rel[s.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id")]]);
+      all(x,"c").forEach(c=>{ const v=all(c,"v")[0], t=c.getAttribute("t"), r=/^([A-Z]+)(\d+)$/.exec(c.getAttribute("r")||""); if(!r) return; const w=t==="inlineStr"?all(c,"t").map(q=>q.textContent).join(""):!v?"":t==="s"?str[+v.textContent]:v.textContent; if(w===""||w==null) return; (g[+r[2]]=g[+r[2]]||{})[r[1]]=t==="s"||t==="str"||t==="inlineStr"?String(w).trim():t==="e"?NaN:Number(w); });
+      return {name:s.getAttribute("name").trim(),g,late}; });
+  }
+  /* Finds the months, hours and days taken on one sheet, and checks them against the sheet's own totals */
+  function readSheet(s){
+    const rows=Object.keys(s.g).map(Number).sort((a,b)=>a-b), top=rows.find(r=>Object.values(s.g[r]).some(v=>/^accrued$/i.test(v))); if(!top) return null;
+    const at=re=>Object.keys(s.g[top]).find(c=>re.test(s.g[top][c])), H=at(/^accrued$/i), T=at(/^holiday taken$/i); if(!H||!T) return {name:s.name,bad:"its headings are different"};
+    const which=v=>typeof v==="number"?new Date(Date.UTC(s.late?1904:1899,s.late?0:11,s.late?1:30)+v*864e5).getUTCMonth():MONTHS.findIndex(m=>m.slice(0,3).toLowerCase()===String(v||"").slice(0,3).toLowerCase()), months={}, odd=v=>v!==undefined&&!(typeof v==="number"&&v>=0);
+    for(let i=0;i<12;i++){ const r=s.g[top+1+i]||{}; if(which(r.A)!==i) return {name:s.name,bad:"its months aren’t January to December"}; if(odd(r[H])||odd(r[T])) return {name:s.name,bad:MONTHS[i]+" has something that isn’t a number"}; if(r[H]||r[T]) months[KEY[i]]={h:r[H]?r2(r[H]):null,t:r[T]?r2(r[T]):null}; }
+    const end=rows.find(r=>r>top+12&&/^total$/i.test(s.g[r].A)), x=sums({built:Object.values(months)}), near=(a,b)=>Math.abs((a||0)-b)<.011;
+    if(!end) return {name:s.name,bad:"it has no Total row to check against"}; if(!near(s.g[end][H],x.hours)||!near(s.g[end][T],x.taken)) return {name:s.name,bad:"its months don’t add up to its own total"};
+    return {name:s.name,months,x,empty:!Object.keys(months).length};
+  }
+  const plain=t=>t.toLowerCase().normalize("NFD").replace(/[^a-z ]/g,"").replace(/\s+/g," ").trim();
+  /* A sheet called "Emily H" or "Emily" is matched only when one person fits */
+  function match(name){ const n=plain(name), T=S.team.filter(m=>m.role!=="Director"), same=T.filter(m=>plain(m.name)===n); if(same.length===1) return same[0].id; const [a,b]=n.split(" "), L=T.filter(m=>{ const w=plain(m.name).split(" "); return w[0]===a&&(!b||(b.length<3&&(w[1]||"").startsWith(b[0]))); }); return L.length===1?L[0].id:""; }
+  function bring(y0){
+    const file=el("input",{type:"file",accept:".xlsx,.numbers"}), out=el("div",{"aria-live":"polite"}), yr=el("select",null,years().concat(years().includes(String(+thisYear()-1))?[]:[String(+thisYear()-1)]).map(k=>el("option",{value:k,text:k,selected:k===y0}))), go=btnTo("Bring them in",()=>run(),true); let L=[];
+    const have=x=>{ const R=inYear(yr.value); return x.who.value?R.find(h=>h.whoId===x.who.value):R.find(h=>!h.whoId&&plain(h.name)===plain(x.name)); };
+    const state=()=>{ const ids=L.filter(x=>x.on.checked&&x.who.value).map(x=>x.who.value), twice=ids.some((v,i)=>ids.indexOf(v)!==i); L.forEach(x=>{ x.say.textContent=f2(x.x.hours)+" hours, built up "+f2(x.x.days)+" days, taken "+f2(x.x.taken)+", left "+f2(x.x.left)+"."+(have(x)?" Replaces what’s here for "+yr.value+".":""); }); go.disabled=twice||!L.some(x=>x.on.checked); if(twice) toast("Two sheets are set to the same person."); };
+    async function run(){ const D=L.filter(x=>x.on.checked); return send(D.map(x=>{ const h=have(x), months=Object.fromEntries(KEY.map(k=>[k,x.months[k]||{h:null,t:null}])); return op(h||{},{whoId:h?undefined:x.who.value||undefined,name:x.name,year:yr.value,months}); }),D.length+(D.length===1?" person":" people")+" brought in for "+yr.value); }
+    file.addEventListener("change",async()=>{ const f=file.files[0]; L=[]; go.disabled=true; if(!f) return; out.replaceChildren(el("p",{class:"muted",text:"Reading it…"}));
+      try{ const R=(await sheets(f)).map(readSheet).filter(Boolean), no=R.filter(r=>r.bad), gone=R.filter(r=>r.empty); L=R.filter(r=>!r.bad&&!r.empty); if(!L.length&&!no.length) throw fail("I couldn’t find any holiday sheets in that file."); const m=/(20\d\d)/.exec(f.name); if(m&&[...yr.options].some(o=>o.value===m[1])) yr.value=m[1];
+        L.forEach(x=>{ x.on=el("input",{type:"checkbox",checked:true,"aria-label":"Bring in "+x.name}); x.who=el("select",{"aria-label":"Who "+x.name+" is"},el("option",{value:"",text:"Not on the team in HQ"}),S.team.filter(m=>m.role!=="Director").map(m=>el("option",{value:m.id,text:m.name}))); x.who.value=match(x.name); x.say=el("div",{class:"small muted wide"}); [x.on,x.who].forEach(n=>n.addEventListener("change",state)); });
+        out.replaceChildren(...[no.length&&el("p",{class:"banner",text:"Left out: "+no.map(r=>r.name+", because "+r.bad).join("; ")+"."}),el("p",{text:L.length+(L.length===1?" person":" people")+" found. Each one’s months add up to the total on their own sheet."}),el("div",{class:"sheet"},L.map(x=>el("div",{class:"holin"},el("label",{class:"c"},x.on,el("b",{text:x.name})),x.who,x.say))),gone.length&&el("p",{class:"small muted",text:"Empty, so left out: "+gone.map(r=>r.name).join(", ")+"."})].filter(Boolean)); state(); }
+      catch(e){ if(!e.plain) console.warn(e); out.replaceChildren(el("p",{class:"banner",text:e.plain?e.message:"That file couldn’t be read. In Numbers choose File, Export To, Excel, and try that one."})); } });
+    yr.addEventListener("change",()=>{ if(L.length) state(); }); go.disabled=true;
+    openDlg("Bring in a spreadsheet",[el("p",{class:"muted",text:"Pick your holiday spreadsheet as an Excel file, with one sheet for each person. It’s read on this device, and nothing is saved until you press the button."}),field("The file",file),field("Which year",yr),out],[go,cancelBtn()],true);
+  }
+  return {view,sums,person,readSheet,sheets};
+})();

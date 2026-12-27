@@ -24,7 +24,7 @@ const Alg=(()=>{
   const isCake=d=>/^cakes?$/i.test(String(d&&d.section||"").trim()), may=cake=>!!(S.me&&(cake?S.me.signsCakes:S.me.signs)), maySign=d=>may(isCake(d));
   const mayW=w=>may(w.col!=="ingredients"&&isCake(w.col==="recipes"?recById(w.item):S.dishes.find(x=>x.id===w.item))), canSign=w=>mayW(w)&&!ownPart(w);
   /* After a save: whoever may sign it off is asked to there and then. Everyone else is told it has been sent. */
-  function sent(col,id,next,quiet){ const w=waitFor(col,id); if(w&&canSign(w)) return decide(w,true,next); toast(w?"Sent to be signed off":quiet||"Saved"); if(next) next(); }
+  function sent(col,id,next,quiet,was){ let w=waitFor(col,id); if(w&&was&&w.v===was) w=null; /* it was already waiting, and this save didn’t touch it */ if(w&&canSign(w)) return decide(w,true,next); toast(w?"Sent to be signed off":quiet||"Saved"); if(next) next(); }
   const put=(col,d,data)=>save([{op:"algSave",col:col,id:d.id,v:d.v||0,data:data}]);
   const sendWord=d=>maySign(d)&&S.me.signsOwn?"Save and sign off":"Send to be signed off";
 
