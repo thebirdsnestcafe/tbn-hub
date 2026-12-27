@@ -97,7 +97,7 @@ const RotaIn=(()=>{
       if(add.length){ if(!await save(add.map(p=>({op:"person",data:{name:p.name,role:"Team",newPin:"",staff:{rate:0,foodHygiene:"",allergen:"",notes:""}}})))){ go.disabled=false; return; } add.forEach(p=>{ const m=S.team.find(m=>!have.has(m.id)&&plainName(m.name)===plainName(p.name)); pickd[p.name]=m?m.id:""; }); if(add.some(p=>!pickd[p.name])){ draw(); toast("Some people couldn’t be added. Try again."); return; } }
       const sh={}; R.people.forEach(p=>{ const id=pickd[p.name]; if(!id) return; sh[id]={}; for(let i=0;i<7;i++){ const v=dayVal(p.days[i]); if(v) sh[id][i]=v; } });
       if(await saveDoc("rota",R.week,{week:R.week,shifts:sh})){ closeDlg(); S.week=Math.round(daysApart(dayKey(mondayOf(new Date())),R.week)/7); go2(); toast("Rota saved for "+shortDate(R.week)+" to "+shortDate(addDays(R.week,6))); } else draw(); });
-    openDlg("Bring in a RotaCloud rota",[el("ol",{class:"small"},["Open the week’s rota in RotaCloud on a computer.","Print it, and choose Save as PDF instead of a printer.","Pick that file here."].map(t=>el("li",{text:t}))),field("The PDF",file),el("p",{class:"small muted",text:"The file is read on this device. Only the shifts are saved."}),out],[go,cancelBtn()]);
+    openDlg("Bring in a RotaCloud rota",[el("ol",{class:"small"},["Open the week’s rota in RotaCloud on a computer.","Print it, and choose Save as PDF instead of a printer.","Add that file here."].map(t=>el("li",{text:t}))),dropField("The PDF",file),el("p",{class:"small muted",text:"The file is read on this device. Only the shifts are saved."}),out],[go,cancelBtn()]);
   }
   const go2=()=>{ S.group==="team"&&S.tab==="rota"?render():go("team","rota"); };
   return {dlg,read,match};

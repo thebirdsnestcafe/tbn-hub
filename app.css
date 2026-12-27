@@ -436,3 +436,10 @@ table.mx tr.msec th{text-align:left;background:var(--sunk);font-weight:700} tabl
 /* reading a recipe */
 .read .lines .row{padding-left:0;padding-right:0;align-items:baseline} .read .lines .row:last-child{border-bottom:0} .read .cost{min-width:4.2rem;text-align:right} .read h4{margin:1.1rem 0 .3rem;font-size:1.05rem} .read .in>p{margin:0} .read .pre{line-height:1.55} .read .bar{margin-top:1.2rem}
 @media print{#print .crumb .back{display:none} #print .card{border:0;box-shadow:none;break-inside:auto;padding:0} #print .foot{border-color:#111}}
+/* the + button's list, and boxes files can be dropped on */
+.shorts .row{min-height:3.75rem} .shorts .grow>*{display:block} .shorts .chev{color:var(--accent);font-size:1.5rem;font-weight:700}
+.drop{padding:1rem;border:2px dashed var(--edge);border-radius:14px} .drop.over{border-color:var(--accent);background:var(--sunk)} .drophint{display:block;margin:.15rem 0 .6rem;font-weight:400} @media (pointer:coarse){.drophint{display:none}}
+/* the kitchen sheet */
+.ksheet{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
+@page ksheet{size:A4;margin:8mm}
+@media print{.dlg:has(.ksheet){page:ksheet} .dlg:has(.ksheet)>h2{display:none} .dlg .ksheet{width:auto;max-width:100%;height:262mm;margin:0 auto!important;border:0;border-radius:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}}

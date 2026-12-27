@@ -20,11 +20,13 @@ const Alg=(()=>{
   const waitNote=w=>w&&el("p",{class:"banner"},el("b",{text:"Waiting to be signed off. "}),(w.by?"Sent by "+w.by+", "+stamp(w.at)+". ":"")+(w.up&&w.up.length?"Staff can already see: "+names(w.up)+". ":"")+(w.down&&w.down.some(k=>oldWarn(w,k))?"Staff still see: "+names(w.down.filter(k=>oldWarn(w,k)))+".":""));
   /* Is this a warning that stays up while the change waits? A blank waiting to become "No" isn't one. */
   function oldWarn(w,k){ if(w.col==="recipes") return true; const d=(w.col==="ingredients"?ingById(w.item):S.dishes.find(x=>x.id===w.item))||{}; return (d.contains||[]).includes(k)||(d.may||[]).includes(k); }
-  const canSign=w=>!!(S.me&&S.me.signs)&&!ownPart(w);
+  /* The cakes have their own signers */
+  const isCake=d=>/^cakes?$/i.test(String(d&&d.section||"").trim()), may=cake=>!!(S.me&&(cake?S.me.signsCakes:S.me.signs)), maySign=d=>may(isCake(d));
+  const mayW=w=>may(w.col!=="ingredients"&&isCake(w.col==="recipes"?recById(w.item):S.dishes.find(x=>x.id===w.item))), canSign=w=>mayW(w)&&!ownPart(w);
   /* After a save: whoever may sign it off is asked to there and then. Everyone else is told it has been sent. */
   function sent(col,id,next,quiet){ const w=waitFor(col,id); if(w&&canSign(w)) return decide(w,true,next); toast(w?"Sent to be signed off":quiet||"Saved"); if(next) next(); }
   const put=(col,d,data)=>save([{op:"algSave",col:col,id:d.id,v:d.v||0,data:data}]);
-  const sendWord=()=>S.me&&S.me.signs&&S.me.signsOwn?"Save and sign off":"Send to be signed off";
+  const sendWord=d=>maySign(d)&&S.me.signsOwn?"Save and sign off":"Send to be signed off";
 
   /* ---------- the page ---------- */
   function view(){
@@ -67,13 +69,13 @@ const Alg=(()=>{
       el("div",{class:"sheet"},ids.map(i=>{ const w=waitFor("ingredients",i.id), body=[el("span",{class:"grow"},el("span",{text:i.name}),(i.contains||[]).length||(i.may||[]).length?el("span",{class:"small muted",style:"display:block",text:[(i.contains||[]).length&&"Contains "+names(i.contains),(i.may||[]).length&&"May contain "+names(i.may)].filter(Boolean).join(". ")}):null),w?tag("plain","Waiting for sign-off"):tag(labelChecked(i)?"ok":"warn",labelChecked(i)?"Checked":"Not checked")];
         return edit?el("button",{class:"row wrap",type:"button",onclick:()=>ingredient(i,()=>open(d))},body):el("div",{class:"row wrap"},body); }),extra.map(n=>el("div",{class:"row wrap"},el("span",{class:"grow",text:n}),tag("warn","Can’t be worked out")))));
     const changed=()=>[...also].sort().join()!==[...(r.also||[])].sort().join();
-    const sendIt=el("button",{class:"btn",type:"button",text:sendWord(),onclick:async()=>{ if(!changed()){ toast("Nothing has changed. Tick an extra allergen, or tap an ingredient below."); return; } if(await put("recipes",r,{also:[...also]})) sent("recipes",r.id,()=>open(d)); }});
+    const sendIt=el("button",{class:"btn",type:"button",text:sendWord(r),onclick:async()=>{ if(!changed()){ toast("Nothing has changed. Tick an extra allergen, or tap an ingredient below."); return; } if(await put("recipes",r,{also:[...also]})) sent("recipes",r.id,()=>open(d)); }});
     openDlg(d.name,[
-      el("p",{class:"banner"+(d.checked?" good":""),text:d.checked?"Checked against the labels by "+d.checkedBy+" on "+new Date(d.checkedAt).toLocaleDateString("en-GB")+".":d.todo.length?(d.todo.length===1?"1 label still needs":d.todo.length+" labels still need")+" checking, so a blank doesn’t mean free from. Read the packets before you answer a customer.":"Every label is checked. "+(S.me&&S.me.signs?"Confirm the recipe is right to finish this dish.":"Someone who signs off allergens still has to confirm this dish.")}),
+      el("p",{class:"banner"+(d.checked?" good":""),text:d.checked?"Checked against the labels by "+d.checkedBy+" on "+new Date(d.checkedAt).toLocaleDateString("en-GB")+".":d.todo.length?(d.todo.length===1?"1 label still needs":d.todo.length+" labels still need")+" checking, so a blank doesn’t mean free from. Read the packets before you answer a customer.":"Every label is checked. "+(maySign(d)?"Confirm the recipe is right to finish this dish.":"Someone who signs off allergens still has to confirm this dish.")}),
       d.waits.length?(d.waits[0].by?d.waits.map(w=>el("div",{class:"say"},el("b",{text:w.name+": "}),lines(w).join(". ")+". Sent by "+w.by+".")):el("p",{class:"small muted",text:"A change is waiting to be signed off. Until then you see the more careful answer."})):null,
       el("div",{class:"algs"},boxes),edit&&el("p",{class:"small muted",text:"Ticks from the ingredients can’t be taken off here. Tick anything else that’s in it."}),edit&&el("div",{class:"bar"},sendIt,!own&&heldAll.length?btnTo("Ask to take off "+names(heldAll),async()=>{ if(await put("recipes",r,{algAsk:true,also:r.also||[]})) sent("recipes",r.id,()=>open(d)); }):null),
       d.notes&&el("p",null,el("b",{text:"Notes: "}),d.notes),ings,edit&&past(all().filter(x=>x.status!=="waiting"&&(x.col==="recipes"&&x.item===r.id||x.col==="ingredients"&&c.ids.has(x.item))),"Sign-offs for this dish")],
-     [!d.checked&&d.ready&&!d.waits.length&&S.me&&S.me.signs?btnTo("Mark as checked against labels",async()=>{ if(await save([{op:"checkDish",src:d.src,id:d.id,sig:d.sig}])){ toast("Marked as checked"); open(d); } },true):null,
+     [!d.checked&&d.ready&&!d.waits.length&&maySign(d)?btnTo("Mark as checked against labels",async()=>{ if(await save([{op:"checkDish",src:d.src,id:d.id,sig:d.sig}])){ toast("Marked as checked"); open(d); } },true):null,
       btnTo("Print this card",()=>card(d)),d.src==="dish"&&mayEdit()&&btnTo("Update its allergens",()=>dishDlg(d.raw),true),el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})],true);
   }
 
@@ -106,7 +108,7 @@ const Alg=(()=>{
     const b=start("ingredients",i), st=b.st, okBox=el("input",{type:"checkbox",checked:b.ok}), used=S.recipes.filter(r=>onMenu(r)&&recipeCalc(r).ids.has(i.id)).length;
     openDlg(i.name,[el("p",{class:"muted",text:[i.supplier,noNote(i.pack),used?"in "+used+(used===1?" dish":" dishes")+" on the menu":""].filter(Boolean).join(" · ")}),waitNote(b.w),refusal("ingredients",i.id),
       el("p",{text:"Answer from the packet in front of you, not from memory."}),allergenSeg(st),el("label",{class:"c"},okBox,"I’ve read the label and all 14 answers are right"),mayEdit()&&past(all().filter(x=>x.status!=="waiting"&&x.col==="ingredients"&&x.item===i.id),"Sign-offs for this ingredient")],
-     [el("button",{class:"btn",type:"button",text:sendWord(),onclick:async()=>{
+     [el("button",{class:"btn",type:"button",text:sendWord({}),onclick:async()=>{
         if(okBox.checked&&!segFull(st)){ toast("Answer all 14 allergens before you tick the label box."); return; }
         if(await put("ingredients",i,{contains:segOut(st,"yes"),may:segOut(st,"may"),no:segOut(st,"no"),algOk:okBox.checked,labelAgain:okBox.checked,algV:b.v})) sent("ingredients",i.id,back||closeDlg); }}),
       el("button",{class:"btn quiet",type:"button",text:back?"Back to the dish":"Cancel",onclick:()=>back?back():closeDlg()})],true);
@@ -121,7 +123,7 @@ const Alg=(()=>{
     if(w.col==="recipes"){ const at=(o,k)=>(o.contains||[]).includes(k)?"yes":(o.may||[]).includes(k)?"may":""; return [...new Set((w.up||[]).concat(w.down||[]))].map(k=>aName(k)+": "+(at(w.before,k)?WORD[at(w.before,k)]:"not listed")+" before, now "+(at(w.want,k)?WORD[at(w.want,k)]:"not listed")); }
     const b=w.before.s, n=w.want.s, diff=ALLERGENS.map(a=>a[0]).filter(k=>b[k]!==n[k]), quiet=diff.filter(k=>b[k]===""&&n[k]==="no"), L=diff.filter(k=>!quiet.includes(k)).map(k=>aName(k)+": "+WORD[b[k]]+" before, now "+WORD[n[k]]);
     (w.up||[]).filter(k=>b[k]===n[k]).forEach(k=>L.push(aName(k)+": added, then taken off again"));
-    if(quiet.length) L.push("Not checked before, now doesn’t contain: "+names(quiet)); if(!!w.before.ok!==!!w.want.ok) L.push(w.want.ok?"The label has been read and all 14 answered":"The label needs checking again"); return L.length?L:["No allergen has changed"];
+    if(quiet.length) L.push("Not checked before, now doesn’t contain: "+names(quiet)); if(!!w.before.ok!==!!w.want.ok) L.push(w.want.ok?(w.status==="waiting"?"Signing it off says the label has been read":"The label has been read and all 14 answered"):"The label needs checking again"); return L.length?L:["No allergen has changed"];
   }
   /* A hoisted name, because the savers above need it */
   function ownPart(w){ return !S.me.signsOwn&&(w.who||[]).some(p=>p.id===S.me.id); }
@@ -131,7 +133,7 @@ const Alg=(()=>{
     const can=canSign(w), old=(w.down||[]).filter(k=>oldWarn(w,k));
     return el("div",{class:"row wrap signrow","data-wait":w.id},el("div",{class:"grow"},el("div",{class:"label",text:w.name}),el("div",{class:"small muted",text:[KIND[w.col],dishesWith(w)].filter(Boolean).join(" · ")}),lines(w).map(t=>el("div",{text:t})),
       (w.up||[]).length?el("div",{class:"small"},tag("fail","Showing to staff now")," "+names(w.up)):null,old.length?el("div",{class:"small"},tag("warn","Old warning still showing")," "+names(old)):null,
-      el("div",{class:"small muted",text:"Sent by "+(w.who||[]).map(p=>p.name).join(", then ")+", "+stamp(w.at)}),S.me.signs&&!can?el("div",{class:"small",text:"You made this change, so someone else has to sign it off."}):null),
+      el("div",{class:"small muted",text:"Sent by "+(w.who||[]).map(p=>p.name).join(", then ")+", "+stamp(w.at)}),mayW(w)&&!can?el("div",{class:"small",text:"You made this change, so someone else has to sign it off."}):null),
       can?el("div",{class:"acts"},btnTo("Sign off",()=>decide(w,true),true),btnTo("Don’t sign off",()=>decide(w,false))):null);
   }
   function signCard(){
@@ -159,10 +161,10 @@ const Alg=(()=>{
 
   /* ---------- Set-up ---------- */
   function setup(){
-    const now=S.settings.algApprove||{roles:["Chef"],own:true}, R=now.roles||[], box=["Manager","Chef"].map(r=>[r,el("input",{type:"checkbox",checked:R.includes(r)})]), own=el("input",{type:"checkbox",checked:!!now.own});
+    const now=S.settings.algApprove||{roles:["Chef"],own:true}, R=now.roles||[], C=Array.isArray(now.cakes)?now.cakes:["Manager"], tick=L=>["Manager","Chef"].map(r=>[r,el("input",{type:"checkbox",checked:L.includes(r)})]), box=tick(R), cakes=tick(C), own=el("input",{type:"checkbox",checked:!!now.own});
     return [el("h2",{text:"Who signs off allergen changes"}),el("p",{class:"muted",text:"Directors always can. Each one signed off is emailed to the addresses under Alerts, if alerts are on, and shows on your home page."}),
-      el("label",{class:"c"},box[0][1],"Managers can too"),el("label",{class:"c"},box[1][1],"Chefs can too"),el("label",{class:"c"},own,"People can sign off a change they made themselves"),
-      el("div",{class:"bar"},btnTo("Save who signs off",async()=>{ if(await saveDoc("settings","main",{algApprove:{roles:box.filter(b=>b[1].checked).map(b=>b[0]),own:own.checked}})) toast("Saved"); },true))];
+      el("h3",{text:"Dishes and ingredients"}),el("label",{class:"c"},box[0][1],"Managers can too"),el("label",{class:"c"},box[1][1],"Chefs can too"),el("h3",{text:"Cakes"}),el("label",{class:"c"},cakes[0][1],"Managers can sign off cakes"),el("label",{class:"c"},cakes[1][1],"Chefs can sign off cakes"),el("h3",{text:"Both"}),el("label",{class:"c"},own,"People can sign off a change they made themselves"),
+      el("div",{class:"bar"},btnTo("Save who signs off",async()=>{ if(await saveDoc("settings","main",{algApprove:{roles:box.filter(b=>b[1].checked).map(b=>b[0]),cakes:cakes.filter(b=>b[1].checked).map(b=>b[0]),own:own.checked}})) toast("Saved"); },true))];
   }
-  return {view,open,chart,news,waitsIn,waitFor,start,waitNote,sent,waiting,setup,refusal,past:(col,id)=>past(all().filter(x=>x.status!=="waiting"&&x.col===col&&x.item===id),"Sign-offs for this")};
+  return {view,open,chart,news,maySign,mine:()=>waiting().filter(canSign),waitsIn,waitFor,start,waitNote,sent,waiting,setup,refusal,past:(col,id)=>past(all().filter(x=>x.status!=="waiting"&&x.col===col&&x.item===id),"Sign-offs for this")};
 })();

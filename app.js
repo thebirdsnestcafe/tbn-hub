@@ -147,6 +147,14 @@ function openDlg(title,body,actions,wide){
 function closeDlg(){const d=$("dlg"); if(d.open) d.close();}
 const cancelBtn=()=>el("button",{class:"btn quiet",type:"button",onclick:closeDlg,text:"Cancel"});
 const field=(label,node)=>el("label",{class:"f"},el("span",{text:label}),node);
+/* A file box you can also drop files onto. While one is open, a file dropped anywhere on the page goes into it, so a near miss never opens the file instead. */
+const dropField=(label,file)=>el("label",{class:"f drop"},el("span",{text:label}),el("span",{class:"drophint small muted",text:file.multiple?"Drag the files here, or pick them below.":"Drag the file here, or pick it below."}),file);
+["dragover","dragleave","drop"].forEach(ev=>document.addEventListener(ev,e=>{
+  const box=document.querySelector("#dlg[open] .drop"); if(!box||!e.dataTransfer||![...e.dataTransfer.types].includes("Files")) return; e.preventDefault(); box.classList.toggle("over",ev==="dragover"); if(ev!=="drop") return;
+  const file=box.querySelector("input"), all=[...e.dataTransfer.files], pdf=all.filter(f=>f.type==="application/pdf"||/\.pdf$/i.test(f.name)); if(file.disabled) return;
+  if(!pdf.length){ toast(all.length?"That isn’t a PDF.":"Nothing was dropped. Try again."); return; } if(!file.multiple&&pdf.length>1){ toast("One file at a time here."); return; }
+  const t=new DataTransfer(); pdf.forEach(f=>t.items.add(f)); file.files=t.files; file.dispatchEvent(new Event("change",{bubbles:true})); if(pdf.length<all.length) toast("Only the PDFs were used.");
+}));
 async function setWho(m,pin,then){ if(S.practice){ closeDlg(); if(await Hub.swap(true,m.id)) go("home","home"); return true; } if(await Hub.login(m,pin)){ closeDlg(); if(then){ render(); then(); } else go("home","home"); return true; } return false; }
 /* In practice everyone is made up, so each button says whose view it shows */
 function likeWho(m){ const R=(S.likes||[]).filter(x=>x.role===m.role).map(x=>x.name); return m.role==="Director"?"Everything, as a director":R.length?"What "+R.join(" and ")+(R.length>1?" see":" sees"):"What a "+(m.role==="Team"?"team member":m.role.toLowerCase())+" sees"; }
@@ -226,11 +234,11 @@ function dishDlg(dish,sec){
   const notes=el("textarea",{maxlength:"400"}); notes.value=d.notes||"";
   openDlg(dish?dish.name:"Add a bought-in item",[Alg.waitNote(A.w),dish&&Alg.refusal("dishes",dish.id),el("p",{class:"small muted",text:"Use this for things you sell but don’t make, like bought-in cakes or bottled drinks. Dishes you make get their allergens from their recipe."}),
     field("Name",name),field("Menu section",section),dls,el("p",{text:"Answer from the packet in front of you, not from memory."}),allergenSeg(st),el("label",{class:"c"},okBox,"I’ve read the label and all 14 answers are right"),field("Notes for staff",notes),dish&&Alg.past("dishes",dish.id)],
-   [el("button",{class:"btn",type:"button",text:"Save item",onclick:async()=>{
+   [el("button",{class:"btn",type:"button",text:!dish||Alg.maySign(d)?"Save item":"Send to be signed off",onclick:async()=>{
       if(!name.value.trim()){toast("Give it a name."); return;}
       if(okBox.checked&&!segFull(st)){toast("Answer all 14 allergens before you tick the label box."); return;}
       const did=await saveDoc("dishes",dish&&dish.id,{algOk:okBox.checked,algV:A.v,name:name.value.trim(),section:section.value.trim(),contains:segOut(st,"yes"),may:segOut(st,"may"),no:segOut(st,"no"),notes:notes.value.trim()},dish&&{exists:true,v:dish.v}); if(did) Alg.sent("dishes",did,closeDlg);
-   }}),dish&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+dish.name+"?","It will disappear from the allergen list for everyone.","Remove",()=>delDoc("dishes",dish.id))}),cancelBtn()]);
+   }}),dish&&(Alg.maySign(dish)||!/^cakes?$/i.test((dish.section||"").trim()))&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+dish.name+"?","It will disappear from the allergen list for everyone.","Remove",()=>delDoc("dishes",dish.id))}),cancelBtn()]);
 }
 function addDlg(title,label,extra,onSave){
   const name=el("input",{type:"text",maxlength:"400"});
@@ -548,7 +556,7 @@ function viewOnMenu(){
   out.push(section("On the menu now",items.length,items.map(d=>{ const r=d.src==="recipe"?d.raw:null, need=r?[...recipeCalc(r).unchecked].filter(ingById):[];
     return el("div",{class:"row wrap"},el("button",{class:"grow plain",type:"button",onclick:()=>r?recipeDlg(r):dishDlg(d.raw)},el("span",{class:"label",text:d.name}),el("div",{class:"small muted",text:[r&&r.menuName&&r.menuName!==r.name&&"from “"+r.name+"”",d.section,costs()&&r&&(r.price>0?money(r.price):"no price yet"),!r&&"bought in"].filter(Boolean).join(" · ")})),
       el("span",{class:"tag "+(d.checked?"ok":"warn"),text:d.checked?"Allergens checked":"Not checked"}),
-      !d.checked&&(d.waits.length?btnTo("Waiting for sign-off",()=>Alg.open(d)):d.ready?(S.me.signs?el("button",{class:"btn",type:"button",text:"Mark as checked",onclick:()=>checkedDlg(d)}):null):need.length?btnTo("Check "+need.length+" packet"+(need.length===1?"":"s"),()=>ingDlg(ingById(need[0]),need.slice(1))):btnTo("Open it",()=>r?recipeDlg(r):dishDlg(d.raw))),
+      !d.checked&&(d.waits.length?btnTo("Waiting for sign-off",()=>Alg.open(d)):d.ready?(Alg.maySign(d)?el("button",{class:"btn",type:"button",text:"Mark as checked",onclick:()=>checkedDlg(d)}):null):need.length?btnTo("Check "+need.length+" packet"+(need.length===1?"":"s"),()=>ingDlg(ingById(need[0]),need.slice(1))):btnTo("Open it",()=>r?recipeDlg(r):dishDlg(d.raw))),
       r&&el("button",{class:"btn quiet",type:"button","aria-label":"Take "+d.name+" off the menu",text:"Take off",onclick:()=>menuSwitch(r,false)})); }),"Nothing is on the menu yet. Find a dish below and switch it on."));
   const list=el("div",{class:"sheet"}), fill=()=>{ const all=rest.filter(r=>(!S.cat||r.section===S.cat)&&matchQ(r.name)).sort((a,b)=>a.name.localeCompare(b.name)), L=all.slice(0,S.q?200:20);
     list.replaceChildren(...(L.length?L.map(r=>el("div",{class:"row"},el("button",{class:"grow plain",type:"button",onclick:()=>recipeDlg(r)},el("span",{text:r.name}),el("div",{class:"small muted",text:[r.section,menuState(r)==="dev"&&"draft",algReady(recipeCalc(r))?"packets checked":"packets to check"].filter(Boolean).join(" · ")})),el("button",{class:"btn ghost",type:"button","aria-label":"Put "+r.name+" on the menu",text:"Put on",onclick:()=>menuSwitch(r,true)}))):[emptyRow(rest.length?"Nothing matches.":"Every dish is on the menu.")]),...(all.length>L.length?[emptyRow((all.length-L.length)+" more. Type part of the name above to find one.")]:[])); };
@@ -600,7 +608,7 @@ function recipeList(type,emptyText){
 }
 function viewRecipes(){
   const v=recipeList("dish","No recipes yet. Add your ingredients first, then build each dish.");
-  return [el("h2",{text:"Recipes"}),el("div",{class:"bar"},searchBox("Search recipes",v.fill),stateSel(v.fill),mayBuild()&&el("button",{class:"btn",type:"button",text:"Add a recipe",onclick:()=>recipeDlg(null,"dish")})),pickChips(catOpts(v.all,r=>r.section)),el("p",{class:"small muted",text:v.all.length+" recipes. This is where dishes get worked on. Old ones, ideas and practice versions can stay here: customers only see what’s switched on under On the menu."}),v.list];
+  return [el("h2",{text:"Recipes"}),el("div",{class:"bar"},searchBox("Search recipes",v.fill),stateSel(v.fill),mayBuild()&&el("button",{class:"btn",type:"button",text:"Add a recipe",onclick:()=>recipeDlg(null,"dish")}),mayBuild()&&Sheets.button()),pickChips(catOpts(v.all,r=>r.section)),el("p",{class:"small muted",text:v.all.length+" recipes. This is where dishes get worked on. Old ones, ideas and practice versions can stay here: customers only see what’s switched on under On the menu."}),v.list];
 }
 function viewSubs(){
   const v=recipeList("prep","No sub-recipes yet. Use these for sauces, cooked meats, dressings and other batch prep.");
@@ -1174,7 +1182,7 @@ function alerts(){
   const oa=openActions().length; if(oa) add("fail",n(oa,"action is","actions are")+" waiting to be sorted.","kitchen","today");
   const od=daysBetween(dayKey(daysAgo(7)),dayKey(daysAgo(1))).filter(k=>!dayClosed(k)).length; if(od) add("warn",n(od,"day","days")+" in the last week "+(od===1?"hasn’t":"haven’t")+" been closed.","kitchen","today");
   const un=allergenItems().filter(d=>!d.checked).length; if(un) add("fail",n(un,"dish on the menu has","dishes on the menu have")+" allergens not checked against the labels.","kitchen","allergens");
-  const aw=Alg.waiting().length; if(aw&&lvl()>=1) add("warn",n(aw,"allergen change is","allergen changes are")+" waiting to be signed off.","kitchen","allergens");
+  const aw=Alg.mine().length; if(aw) add("warn",n(aw,"allergen change is","allergen changes are")+" waiting for you to sign off.","kitchen","allergens");
   const an=Alg.news().length; if(an) add("warn",n(an,"allergen change has","allergen changes have")+" been signed off since you last looked.","kitchen","allergens");
   if(TIMEOFF&&boss()&&lvl()<2){
     const lw=Object.keys(S.leave).filter(k=>S.leave[k].status==="asked").length; if(lw) add("warn",n(lw,"time off request is","time off requests are")+" waiting for an answer.","team","leave"); }
@@ -1240,6 +1248,18 @@ function todoDlg(t,pre){
 }
 /* One line, typed fast. The day, time and repeat are read from the words and shown before it is added. */
 const whenWord=o=>[o.due&&(o.due===today()?"Today":o.due===addDays(today(),1)?"Tomorrow":shortDate(o.due)),o.time,repeatWord(o)].filter(Boolean).join(" · ");
+/* The round + button. For directors it is a list of things to add. Everyone else goes straight to adding a job. */
+const SHORTCUTS=[
+  ["A to-do","Type it and when, like “bins Tuesday 7pm”",()=>quickDlg()],
+  ["A new dish","Opens a blank recipe. Nobody else sees it until it’s finished",()=>recipeDlg(null,"dish"),()=>!!S.me.prices],
+  ["An ingredient","Name, pack size and price",()=>ingDlg()],
+  ["An invoice","Drop in the PDFs, or pick them",()=>Bills.add(),()=>!!S.me.prices&&Bills.ready],
+  ["The rota","Drop in the RotaCloud PDF, or pick it",()=>RotaIn.dlg()]
+];
+function addSomething(){
+  if(lvl()<2) return quickDlg();
+  openDlg("What do you want to add?",[el("div",{class:"sheet shorts"},SHORTCUTS.filter(x=>!x[3]||x[3]()).map(([t,say,open])=>el("button",{class:"row",type:"button","aria-label":t,onclick:()=>{ closeDlg(); open(); }},el("span",{class:"grow"},el("b",{text:t}),el("span",{class:"small muted",text:say})),el("span",{class:"chev","aria-hidden":"true",text:"+"}))))],[cancelBtn()]);
+}
 function quickDlg(){
   if(!needWho(quickDlg)) return; let area=S.area==="home"&&lvl()>=2?"home":""; const tx=el("input",{type:"text",maxlength:"240",autocomplete:"off",enterkeyhint:"done",placeholder:"Bins every Tuesday 7pm"}), out=el("p",{class:"reads","aria-live":"polite"});
   const get=()=>{const o=readJob(tx.value,today()); if(o.area===null||lvl()<2) o.area=area; return o;};
@@ -1573,7 +1593,7 @@ function render(soft){
   const out=[];
   if(S.offline) out.push(el("p",{class:"banner",text:Hub.waiting()?"No connection. "+Hub.waiting()+" change"+(Hub.waiting()>1?"s are":" is")+" waiting to save. Keep HQ open.":"No connection. What you see may be out of date."}));
   const held=Hub.held(); if(held.length&&!S.gate) out.push(el("p",{class:"banner"},held.length+" record"+(held.length>1?"s":"")+" by "+[...new Set(held.map(q=>q.by.name))].join(" and ")+" didn’t save. They need to sign in again on this device to finish. ",w&&w.lvl>=1&&el("button",{class:"btn ghost",type:"button",text:"Throw them away",onclick:()=>confirmDlg("Throw these records away?",held.map(q=>q.by.name+": "+((q.op.data&&q.op.data.label)||"a check")).join(", "),"Throw away",()=>Hub.discard())})));
-  if(w&&!S.gate&&!RecipePage.on()&&(w.lvl>=2||S.tab!=="today")) out.push(el("button",{class:"fab",type:"button","aria-label":"Quick add a job",title:"Add a job",text:"+",onclick:quickDlg}));
+  if(w&&!S.gate&&!RecipePage.on()&&(w.lvl>=2||S.tab!=="today")) out.push(el("button",{class:"fab",type:"button","aria-label":w.lvl>=2?"Add something":"Quick add a job",title:w.lvl>=2?"Add something":"Add a job",text:"+",onclick:addSomething}));
   if(!w&&!S.gate&&!Simple.on()) out.push(el("p",{class:"banner",text:"Tap “Who’s logging?” and pick your name to tick checks or see more."}));
   if(w&&!S.gate) out.push(Hr.kept());
   const eye=$("figBtn"), dir=!!w&&!S.gate&&lvl()>=2; eye.hidden=!dir; eye.setAttribute("aria-label",S.figs?"Hide figures":"Show figures"); eye.title=S.figs?"Hide figures":"Show figures"; eye.lastElementChild.textContent=S.figs?"Hide figures":"Show figures"; eye.classList.toggle("on",!!S.figs); document.body.dataset.figs=figs()?"":"off";

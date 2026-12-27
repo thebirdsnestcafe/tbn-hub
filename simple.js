@@ -169,8 +169,9 @@ const Simple=(()=>{
     const fill=()=>{ const f=L=>L.filter(r=>matchQ(r.name)).sort(by), fn=costing?r=>recipeDlg(r):r=>recipeCard(r), small=costing?cost:mayBuild()||!costs()?word:r=>[cost(r),r.method?"":"no method written yet"].filter(Boolean).join(" · "), A=f(live), B=f(dishes.filter(r=>!onMenu(r))), C=f(subs), q=!!S.q.trim(), part=(t,L,k)=>!L.length?null:el("details",{class:"donebox","data-k":k,open:q||(k==="mOff"&&!live.length)},el("summary",{text:t+" ("+L.length+")"}),rows(L,small,fn));
       box.replaceChildren(...[A.length>0&&el("h3",{text:"On the menu now"}),A.length>0&&rows(A,small,fn),part("Not on the menu",B,"mOff"),part("Sauces, mixes and bases",C,"mSub"),A.length+B.length+C.length===0&&el("div",{class:"sheet"},emptyRow(q?"Nothing matches.":"No recipes yet."))].filter(Boolean)); };
     fill(); const links=COSTING.map(find).filter(Boolean);
+    const sheet=lvl()>=1&&Sheets.card();
     return [...top,el("p",{class:"muted",text:costing?"Make a new recipe, or open one to change it.":"Tap a dish to see what goes in it, "+(costs()?"what it costs ":"")+"and how to make each part."}),
-      costing&&el("div",{class:"bar"},btnTo("Make a new recipe",()=>recipeDlg(null,"dish"),true),find("subs")&&btnTo("New sauce or mix",()=>recipeDlg(null,"prep"))),el("div",{class:"bar"},searchBox("Search dishes",fill)),box,
+      costing&&el("div",{class:"bar"},btnTo("Make a new recipe",()=>recipeDlg(null,"dish"),true),find("subs")&&btnTo("New sauce or mix",()=>recipeDlg(null,"prep"))),el("div",{class:"bar"},searchBox("Search dishes",fill)),sheet,box,
       (costing||!mayBuild())&&links.length>0&&el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:costing?"More for recipes":"More about the menu"})),links.map(p=>ckRow(null,about(p)[0],about(p)[1],()=>open(p))))].filter(Boolean);
   }
 

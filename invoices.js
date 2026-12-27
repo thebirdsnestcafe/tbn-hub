@@ -1,5 +1,6 @@
 /* Supplier invoices, for directors: what each one changed, anything that needs an answer, and a way to add one that isn't emailed. */
 const Bills=(()=>{
+  const READY=!!window.TBN_BILLS; /* off while the ingredient names are being sorted out. Set it to true to bring back adding invoices. */
   let got=null, asking=false, whose="", all=false;
   const id=()=>S.me.id+(S.practice?"p":""), may=()=>!!S.me.prices, plural=(n,w)=>n+" "+w+(n===1?"":"s");
   async function load(){ if(asking) return; asking=true; const w=id(); let r=null; try{ r=await Hub.ask({do:"bills"}); }finally{ asking=false; } if(!S.me||id()!==w) return; if(r) got=r.bills; else if(!got) got=false; if(S.tab==="bills") render(true); }
@@ -43,13 +44,13 @@ const Bills=(()=>{
         bad.length?el("div",null,el("h3",{text:"Not used"}),el("div",{class:"sheet"},bad.map(x=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:x[0]}),el("div",{class:"small muted",text:x[1]})))))):""); });
     btn.addEventListener("click",async()=>{ btn.disabled=true; file.disabled=true; const todo=L, bad=[]; let done=0; /* a few at a time, so nobody else's save waits long */
       for(let i=0;i<todo.length;i+=4){ btn.textContent="Saving "+Math.min(i+4,todo.length)+" of "+todo.length+"…"; const part=todo.slice(i,i+4); const res=await Hub.save(part.map(b=>({op:"billAdd",pages:b.pages}))); if(!res.length||res.every(r=>!r.ok&&!r.message)){ out.replaceChildren(el("p",{class:"banner",text:(done?plural(done,"invoice")+" saved, then it stopped. ":"")+"Pick the same file again. Anything already saved is skipped."})); file.disabled=false; btn.textContent="Use these prices"; L=[]; load(); return; } res.forEach((r,j)=>{ if(r.ok) done++; else bad.push([part[j].supplier+", invoice "+part[j].inv,r.message||"Couldn’t save this one."]); }); }
-      S.inv=null; load(); if(bad.length){ openDlg("Some weren’t used",[done>0&&el("p",{text:plural(done,"invoice")+" added."}),el("div",{class:"sheet"},bad.map(x=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:x[0]}),el("div",{class:"small muted",text:x[1]})))))],[el("button",{class:"btn",type:"button",text:"Close",onclick:closeDlg})]); return; } closeDlg(); toast(plural(done,"invoice")+" added"); });
-    openDlg("Add an invoice PDF",[el("p",{text:"For invoices that don’t come by email. Download them as PDFs from the supplier’s website, then pick them here. You can pick several."}),field("PDF files",file),out],[btn,cancelBtn()],true);
+      S.inv=null; const show=()=>{ if(S.tab!=="bills") go("menu","bills"); load(); }; if(bad.length){ openDlg("Some weren’t used",[done>0&&el("p",{text:plural(done,"invoice")+" added."}),el("div",{class:"sheet"},bad.map(x=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:x[0]}),el("div",{class:"small muted",text:x[1]})))))],[el("button",{class:"btn",type:"button",text:"Close",onclick:closeDlg})]); show(); return; } closeDlg(); show(); toast(plural(done,"invoice")+" added"); });
+    openDlg("Add an invoice PDF",[el("p",{text:"For invoices that don’t come by email. Download them as PDFs from the supplier’s website, then add them here, as many as you like."}),dropField("PDF files",file),out],[btn,cancelBtn()],true);
   }
   function view(){
     if(whose!==id()){ whose=id(); got=null; all=false; } if(got===null) setTimeout(load,0);
-    const out=[el("h2",{text:"Supplier invoices"}),el("p",{class:"muted",text:"HQ looks for new invoices in the café’s email every hour. It updates the prices, adds anything new, and puts the month in front of the name. Your recipes follow."}),
-      el("div",{class:"bar"},may()&&btnTo("Add an invoice PDF",addDlg,true),btnTo("Refresh",load))];
+    const out=[el("h2",{text:"Supplier invoices"}),el("p",{class:"muted",text:"HQ looks for new invoices in the café’s email early each morning. It updates the prices, adds anything new, and puts the month in front of the name. Your recipes follow."}),
+      el("div",{class:"bar"},READY&&may()&&btnTo("Add an invoice PDF",addDlg,true),btnTo("Refresh",load)),!READY&&el("p",{class:"banner",text:"Paused while the ingredient names are being tidied up. No prices are changing from invoices yet."})].filter(Boolean);
     if(!may()) out.push(el("p",{class:"small muted",text:"Only "+(S.me.priceNames||"a director")+" can change prices, so this page is for looking."}));
     if(got===null||got===false){ out.push(el("div",{class:"sheet"},emptyRow(got===null?"Looking…":"Couldn’t load the invoices. Check the connection and tap “Refresh”."))); return out; }
     const ask=got.flatMap(b=>(b.lines||[]).map((l,n)=>({b,l,n})).filter(x=>x.l.s==="ask"));
@@ -60,5 +61,5 @@ const Bills=(()=>{
     if(got.length>L.length) out.push(el("div",{class:"bar"},btnTo("Show all "+got.length,()=>{ all=true; render(true); })));
     return out;
   }
-  return {view};
+  return {view,add:addDlg,ready:READY};
 })();
