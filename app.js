@@ -14,7 +14,7 @@ const STARTER=[
  ["close","x6","Equipment switched off"],["close","x7","Today’s records complete"]];
 const UNIT_TYPES={fridge:"Fridge",freezer:"Freezer",hot:"Hot holding"};
 const PROBE_TYPES={cook:"Cooked",reheat:"Reheated",hot:"Hot held",delivery:"Chilled delivery"};
-const TARGET={fridge:"5°C or colder (8°C is the legal limit)",freezer:"−18°C or colder",hot:"63°C or hotter",cook:"75°C or hotter",reheat:"75°C or hotter",delivery:"8°C or colder"};
+const TARGET={fridge:"5°C or colder (8°C is the legal limit)",freezer:"−18°C or colder",hot:"63°C or hotter",cook:"75°C or hotter for 30 seconds",reheat:"75°C or hotter for 30 seconds",delivery:"8°C or colder"};
 const STATUS_WORD={ok:"OK",warn:"Watch",fail:"Problem"};
 const BASE={g:{big:"kg",f:1000},ml:{big:"l",f:1000},each:{big:"each",f:1}};
 const PACK_UNITS={g:["g",1],kg:["g",1000],ml:["ml",1],l:["ml",1000],each:["each",1]};
@@ -182,6 +182,12 @@ function problemDlg(){
    }}),cancelBtn()]);
   what.focus();
 }
+/* The tick that says cooked or reheated food stayed hot for long enough. Only shown once the reading is hot enough. */
+function holdBox(){
+  const box=el("input",{type:"checkbox"}), node=el("label",{class:"c",hidden:true},box,"It stayed at 75°C or hotter for 30 seconds");
+  return {node,show:(type,v)=>{ node.hidden=!(needsHold(type)&&v!==null&&judge(type,v)==="ok"); if(node.hidden) box.checked=false; },
+    ok:()=>{ if(node.hidden||box.checked) return true; toast("Keep the probe in for 30 seconds, then tick the box."); return false; },put:e=>{ if(!node.hidden){ e.held=true; e.qty="held for 30 seconds"; } }};
+}
 function tempDlg(opts){
   if(!needWho(()=>tempDlg(opts))) return;
   const food=el("input",{type:"text",maxlength:"80"});
@@ -189,20 +195,20 @@ function tempDlg(opts){
   const val=el("input",{type:"text",inputmode:"decimal",autocomplete:"off"});
   const verdict=el("p",{class:"muted"}), did=el("textarea",{maxlength:"400"});
   const didWrap=el("label",{class:"f",hidden:true},el("span",{text:"What did you do about it?"}),did);
-  const curType=()=>opts.unit?opts.unit.type:type.value;
+  const curType=()=>opts.unit?opts.unit.type:type.value, H=holdBox();
   const rd=()=>{const v=num(val.value); return v===null?null:Math.round(v*10)/10;};
-  function refresh(){const v=rd(); if(v===null){verdict.textContent="Target: "+TARGET[curType()]; didWrap.hidden=true; return;}
-    const st=judge(curType(),v); verdict.textContent=deg(v)+" is "+(st==="ok"?"fine.":st==="warn"?"warmer than we want. Check again within the hour.":"outside the safe limit.")+" Target: "+TARGET[curType()]; didWrap.hidden=st!=="fail";}
+  function refresh(){const v=rd(); if(v===null){verdict.textContent="Target: "+TARGET[curType()]; didWrap.hidden=true; H.show(curType(),v); return;}
+    const st=judge(curType(),v); H.show(curType(),v); verdict.textContent=deg(v)+" is "+(st==="ok"?(needsHold(curType())?"hot enough.":"fine."):st==="warn"?"warmer than we want. Check again within the hour.":"outside the safe limit.")+" Target: "+TARGET[curType()]; didWrap.hidden=st!=="fail";}
   val.addEventListener("input",refresh); type.addEventListener("change",refresh); refresh();
   const body=opts.unit?[el("p",{class:"muted",text:UNIT_TYPES[opts.unit.type]}),field("Reading in °C",val),verdict,didWrap]
-    :[field("Food",food),field("What was done",type),field("Probe reading in °C",val),verdict,didWrap];
+    :[field("Food",food),field("What was done",type),field("Probe reading in °C",val),verdict,H.node,didWrap];
   openDlg(opts.unit?opts.unit.name:"Log a probe reading",body,[el("button",{class:"btn",type:"button",text:"Save reading",onclick:async()=>{
     const v=rd(); if(v===null){toast("Type the temperature as a number."); return;}
     if(v<-40||v>250){toast("That reading doesn’t look right."); return;}
     if(!opts.unit&&!food.value.trim()){toast("Say which food it was."); return;}
-    const st=judge(curType(),v); if(st==="fail"&&!did.value.trim()){toast("Say what you did about it."); return;}
+    const st=judge(curType(),v); if(st==="fail"&&!did.value.trim()){toast("Say what you did about it."); return;} if(!H.ok()) return;
     const e=opts.unit?{kind:"temp",unit:opts.unit.id,label:opts.unit.name,type:opts.unit.type,value:v,status:st}:{kind:"probe",label:food.value.trim(),type:type.value,value:v,status:st};
-    if(st==="fail") e.action=did.value.trim();
+    if(st==="fail") e.action=did.value.trim(); H.put(e);
     if(await logEntry((opts.unit?"t_"+opts.unit.id:"p")+"_"+Date.now(),e)){closeDlg(); toast("Reading saved");}
   }}),cancelBtn()]);
   (opts.unit?val:food).focus();
@@ -987,26 +993,26 @@ function readingRow(list,x,e,day,locked){
   const col=st=>el("span",{class:"deg "+st});
   const line=(v,st,at,extra)=>{const b=col(st); b.textContent=deg(v); return el("div",null,b," at "+time(at)+(extra?" · "+extra:""));};
   if(list==="cool"){ const f=e.fin; return el("div",{class:"rd"},el("div",{class:"grow"},el("div",{text:"Start: "+deg(e.value)+" at "+time(e.at)}),f?line(f.value,f.status,f.at,"finished in "+(f.qty||Math.round((f.at-e.at)/60000)+" minutes")):!locked&&el("button",{class:"btn ghost",type:"button",text:"Add finish temp",onclick:()=>readingDlg(list,x,day,e)}),f&&f.action&&el("div",{class:"small",text:"Action: "+f.action}),el("div",{class:"small muted",text:stamp((f||e).by,(f||e).at)})),f?bin("cf_"+e.key.slice(3),"finish temperature"):bin(e.key,"start temperature")); }
-  return el("div",{class:"rd"},el("div",{class:"grow"},line(e.value,e.status,e.at,list==="cook"?PROBE_TYPES[e.type]:""),e.action&&el("div",{class:"small",text:"Action: "+e.action}),el("div",{class:"small muted",text:stamp(e.by,e.at)})),bin(e.key,"reading"));
+  return el("div",{class:"rd"},el("div",{class:"grow"},line(e.value,e.status,e.at,list==="cook"?PROBE_TYPES[e.type]+(e.qty?", "+e.qty:""):""),e.action&&el("div",{class:"small",text:"Action: "+e.action}),el("div",{class:"small muted",text:stamp(e.by,e.at)})),bin(e.key,"reading"));
 }
 function readingDlg(list,x,day,start){
   if(!needWho(()=>readingDlg(list,x,day,start))) return;
   let type=list==="temps"?x.type:list==="cook"?"cook":list==="hothold"?"hot":start?"cooling":"start", minus=list==="temps"&&x.type==="freezer";
-  const val=el("input",{type:"text",inputmode:"decimal",autocomplete:"off"}), tm=el("input",{type:"time",value:day===today()?time(Date.now()):""}), did=el("textarea",{maxlength:"400"}), didW=el("label",{class:"f",hidden:true},el("span",{text:"What did you do about it?"}),did), verdict=el("p",{class:"muted"}), t0=Date.now(), was=tm.value;
+  const val=el("input",{type:"text",inputmode:"decimal",autocomplete:"off"}), tm=el("input",{type:"time",value:day===today()?time(Date.now()):""}), did=el("textarea",{maxlength:"400"}), didW=el("label",{class:"f",hidden:true},el("span",{text:"What did you do about it?"}),did), verdict=el("p",{class:"muted"}), t0=Date.now(), was=tm.value, H=holdBox();
   const rd=()=>{ let v=num(val.value); if(v===null) return null; if(minus&&v>0) v=-v; return Math.round(v*10)/10; };
   const at=()=>{ if(!tm.value) return null; if(day===today()&&tm.value===was) return t0; const [h,m]=tm.value.split(":").map(Number), d=keyDate(day); d.setHours(h,m,0,0); return d.getTime(); };
   const mins=()=>start&&at()?Math.floor(at()/60000)-Math.floor(start.at/60000):0;
   const st=v=>type==="start"?"ok":type==="cooling"?(judge("cooling",v)==="ok"&&mins()<=90?"ok":"fail"):judge(type,v);
   const goal=()=>type==="start"?"Add the finish temperature once it’s cold: 8°C or colder within 90 minutes.":type==="cooling"?"Target: 8°C or colder within 90 minutes.":"Target: "+TARGET[type];
-  const draw=()=>{ const v=rd(); if(v===null){ verdict.textContent=goal(); didW.hidden=true; return; } const s=st(v); verdict.textContent=(type==="start"?deg(v)+". ":deg(v)+" is "+(s==="ok"?"fine. ":s==="warn"?"warmer than we want. Check again within the hour. ":type==="cooling"&&v<=8?"cold enough, but it took "+mins()+" minutes. ":"outside the safe limit. "))+goal(); didW.hidden=s!=="fail"; };
+  const draw=()=>{ const v=rd(); H.show(type,v); if(v===null){ verdict.textContent=goal(); didW.hidden=true; return; } const s=st(v); verdict.textContent=(type==="start"?deg(v)+". ":deg(v)+" is "+(s==="ok"?(needsHold(type)?"hot enough. ":"fine. "):s==="warn"?"warmer than we want. Check again within the hour. ":type==="cooling"&&v<=8?"cold enough, but it took "+mins()+" minutes. ":"outside the safe limit. "))+goal(); didW.hidden=s!=="fail"; };
   val.addEventListener("input",draw); tm.addEventListener("input",draw);
   const seg=(opts,cur,fn)=>{ const b=el("div",{class:"yn"}); const dr=()=>b.replaceChildren(...opts.map(([k,t])=>el("button",{type:"button",class:"a-pick","aria-pressed":String(cur()===k),text:t,onclick:()=>{fn(k); dr(); draw();}}))); dr(); return b; };
   draw();
-  openDlg(x.name||x.text,[list==="temps"&&seg([[true,"−°C"],[false,"+°C"]],()=>minus,k=>{minus=k;}),list==="cook"&&seg([["cook","Cooking"],["reheat","Reheating"]],()=>type,k=>{type=k;}),el("div",{class:"two"},field(start?"Finish temperature, °C":list==="cool"?"Start temperature, °C":"Temperature, °C",val),field(start?"Finish time":"Time",tm)),verdict,didW],
+  openDlg(x.name||x.text,[list==="temps"&&seg([[true,"−°C"],[false,"+°C"]],()=>minus,k=>{minus=k;}),list==="cook"&&seg([["cook","Cooking"],["reheat","Reheating"]],()=>type,k=>{type=k;}),el("div",{class:"two"},field(start?"Finish temperature, °C":list==="cool"?"Start temperature, °C":"Temperature, °C",val),field(start?"Finish time":"Time",tm)),verdict,H.node,didW],
    [el("button",{class:"btn",type:"button",text:"Save reading",onclick:async()=>{
       const v=rd(), a=at(); if(v===null){toast("Type the temperature as a number."); return;} if(v<-40||v>250){toast("That reading doesn’t look right."); return;} if(!a){toast("Put in the time."); return;} if(a>Date.now()+60000){toast("That time hasn’t happened yet."); return;} if(start&&mins()<0){toast("The finish time is before the start time."); return;}
-      const s=st(v); if(s==="fail"&&!did.value.trim()){toast("Say what you did about it."); return;}
-      const n=Date.now(), e={kind:list==="temps"?"temp":list==="cool"?"cool":"probe",unit:x.id,label:x.name||x.text,type:list==="cool"?(start?"finish":"start"):type,value:v,status:s}; if(s==="fail") e.action=did.value.trim(); if(start) e.qty=mins()+" minutes";
+      const s=st(v); if(s==="fail"&&!did.value.trim()){toast("Say what you did about it."); return;} if(!H.ok()) return;
+      const n=Date.now(), e={kind:list==="temps"?"temp":list==="cool"?"cool":"probe",unit:x.id,label:x.name||x.text,type:list==="cool"?(start?"finish":"start"):type,value:v,status:s}; if(s==="fail") e.action=did.value.trim(); if(start) e.qty=mins()+" minutes"; H.put(e);
       const key=list==="temps"?"t_"+x.id+"_"+n:list==="cool"?(start?"cf_"+start.key.slice(3):"co_"+x.id+"_"+n):"p_"+x.id+"_"+n;
       closeDlg(); S.ckOpen.add(day+list+x.id); if(await logEntry(key,e,{day:day,at:Math.min(a,Date.now()),typed:true})) toast("Reading saved"); }}),cancelBtn()]);
   val.focus();
@@ -1127,7 +1133,7 @@ function reportText(n){
     en.forEach(e=>{ if(e.kind==="check"){ if(isPeriodic(e.list)) L.push("  "+(e.list==="week"?"Weekly":"Monthly")+" check: "+e.label+" ("+e.by+", "+time(e.at)+")"); }
       else if(e.kind==="off") L.push("  "+e.label+" ("+e.by+")");
       else if(e.kind==="cool") L.push("  "+time(e.at)+" "+e.label+": "+(e.type==="finish"?"cooled to "+deg(e.value)+" in "+e.qty+" "+STATUS_WORD[e.status||"ok"]:"started cooling at "+deg(e.value))+(e.action?". Action: "+e.action:"")+" ("+e.by+")");
-      else if(e.kind==="temp"||e.kind==="probe") L.push("  "+time(e.at)+" "+e.label+(e.kind==="probe"?" ("+PROBE_TYPES[e.type]+")":"")+": "+deg(e.value)+" "+STATUS_WORD[e.status||"ok"]+(e.action?". Action: "+e.action:"")+" ("+e.by+")");
+      else if(e.kind==="temp"||e.kind==="probe") L.push("  "+time(e.at)+" "+e.label+(e.kind==="probe"?" ("+PROBE_TYPES[e.type]+(e.qty?", "+e.qty:"")+")":"")+": "+deg(e.value)+" "+STATUS_WORD[e.status||"ok"]+(e.action?". Action: "+e.action:"")+" ("+e.by+")");
       else if(e.kind==="problem"||e.kind==="log") L.push("  "+time(e.at)+" "+e.label+(e.value!=null?" "+deg(e.value):"")+(e.reason?" ["+e.reason+"]":"")+(e.action?". Action: "+e.action:"")+(e.resolved===false?". Still open":"")+" ("+e.by+")"); });
     dl.forEach(d=>{ L.push("  Delivery from "+d.supplier+", "+time(d.at)+(d.done?"":", check not finished")+" ("+d.by+"):"); (d.answers||[]).forEach(a=>L.push("    "+QN[a.s]+": "+a.t+(a.d?" ["+a.d+"]":""))); }); }
   Object.values(S.signoffs).filter(x=>x.kind!=="day"&&x.day>=dayKey(daysAgo(n+31))).forEach(x=>L.push("\n"+(x.kind==="week"?"Weekly":"Monthly")+" review, "+revName(x.kind,x.day)+": signed by "+x.by+". All issues resolved? "+ANS[x.answer]+"."+(x.details?" "+x.details:"")+(x.answers||[]).map(a=>"\n    "+(a.a?ANS[a.a]+": ":"")+a.t+(a.d?" ["+a.d+"]":"")).join("")));

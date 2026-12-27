@@ -1,5 +1,7 @@
 /* ---- Shared by the app and the Google script, so both work out allergens and costs the same way ---- */
 var ALLERGEN_KEYS=["celery","gluten","crustaceans","eggs","fish","lupin","milk","molluscs","mustard","peanuts","sesame","soya","sulphites","nuts"];
+/* Cooked and reheated food has to stay at its temperature, not only touch it */
+var needsHold=function(type){ return type==="cook"||type==="reheat"; };
 function judge(type,v){
   if(type==="fridge") return v<=5?"ok":v<=8?"warn":"fail";
   if(type==="freezer") return v<=-18?"ok":v<=-15?"warn":"fail";
