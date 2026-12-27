@@ -302,5 +302,28 @@ body[data-gate]:not([data-gate=""]){padding-left:0;padding-bottom:0} body[data-g
 /* ---- food labels ---- Arial at 8pt has small letters 1.46 mm tall. The law asks for 1.2 mm. */
 .lab{font:8pt/1.25 Arial,Helvetica,sans-serif;color:#000;background:#fff;border:1px solid var(--line);border-radius:8px;padding:3mm;width:62mm;max-width:100%;overflow-wrap:anywhere} .lab h4{font:700 11pt/1.15 Arial,Helvetica,sans-serif;margin:0 0 1mm} .lab p{margin:0 0 1mm} .lab .by{font-size:13pt} .lab .al{font-weight:700}
 #labels{display:none} .labelling #labels{display:block;position:absolute;left:0;top:0;background:#fff} #labels .lab{border:0;border-radius:0;max-width:none} #labels.s102 .lab{width:102mm;font-size:10pt} #labels.s102 h4{font-size:14pt} #labels.s102 .by{font-size:18pt} #labels.sa4 .lab{display:inline-block;vertical-align:top;border:1px dashed #888;margin:0 2mm 2mm 0;break-inside:avoid} #labels:not(.sa4) .lab{break-after:page} #labels:not(.sa4) .lab:last-child{break-after:auto}
+/* practice and notes */
+#try .btn{min-height:2.75rem;padding:.35rem .9rem;font-size:.95rem} #try .grow{flex:1;min-width:0}
+.prac{position:fixed;z-index:12;left:0;right:0;top:0;display:flex;align-items:center;gap:.5rem;padding:calc(.35rem + env(safe-area-inset-top,0px)) .8rem .35rem;background:var(--yolk-bg);color:var(--yolk-ink);border-bottom:2px dashed var(--yolk)} .prac b{font-family:var(--display)}
+[data-practice="on"]{padding-top:3.6rem} [data-practice="on"] .top{top:3.6rem}
+.notepill{position:fixed;z-index:6;left:calc(1.2rem + env(safe-area-inset-left,0px));bottom:calc(1.2rem + env(safe-area-inset-bottom,0px));min-height:2.9rem;padding:.4rem 1.1rem;border:1px solid var(--accent);border-radius:999px;background:var(--surface);color:var(--soft-ink);font-weight:700;box-shadow:0 10px 24px -12px rgba(16,45,42,.55)}
+.noting{position:fixed;z-index:12;left:50%;transform:translateX(-50%);bottom:calc(1.2rem + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:.5rem;width:max-content;max-width:calc(100vw - 1.5rem);padding:.6rem .7rem .6rem 1.1rem;border-radius:20px;background:var(--accent);color:var(--accent-ink);box-shadow:0 14px 34px -10px rgba(16,45,42,.7)}
+.notemode main,.notemode .nav,.notemode .top,.notemode .sub,.notemode main *,.notemode .nav *,.notemode .top *{cursor:crosshair!important} .hot{outline:3px solid var(--accent)!important;outline-offset:2px;border-radius:8px}
+.notelink{align-self:flex-start;min-height:2.75rem;margin:-.4rem 0 .2rem;padding:0;border:0;background:none;color:var(--soft-ink);text-decoration:underline;font-size:.92rem;text-align:left} .notewhat{margin:0;padding:.7rem .95rem;border-radius:12px;background:var(--soft);color:var(--soft-ink);overflow-wrap:anywhere}
+@media (min-width:43.75rem){.notepill{left:calc(var(--side) + env(safe-area-inset-left,0px) + 1.2rem)} .noting{left:calc(50% + var(--side)/2)} [data-practice="on"] .nav{top:3.6rem}}
+@media (min-width:68.75rem){[data-practice="on"] h1{top:4.8rem}}
+@media (max-width:43.74rem){.notepill,.noting{bottom:calc(var(--bar) + .9rem + env(safe-area-inset-bottom,0px))} body:has(.savefab) .notepill{bottom:calc(var(--bar) + 5rem + env(safe-area-inset-bottom,0px))} .notepill .long{display:none} .prac .grow{color:transparent;height:1px;overflow:hidden} .prac b{white-space:nowrap}}
+[data-practice="on"] .lab::before,[data-practice="on"] .dlg::before{content:"Practice only, made-up data";display:block;font-weight:700;color:var(--yolk-ink);background:var(--yolk-bg);border-radius:8px;padding:.15rem .5rem} [data-practice="on"] #labels .lab::before{content:"PRACTICE. NOT FOR FOOD";color:#000;background:#fff;border:1px solid #000;padding:0 2mm;border-radius:0}
+@media print{#try,.notelink{display:none!important}}
 @media print{.labelling,.labelling body{background:#fff} .labelling>*:not(#labels){display:none!important}}
 @media print{body{padding:0}body>:is(header,nav,main),#toast{display:none!important} dialog[open]{position:static;border:0;width:auto;max-height:none;margin:0} .dlg{max-height:none;overflow:visible}.dlg .bar{display:none}}
+
+/* ---- the café's logo ---- used as a stencil, so it is dark on light and white on dark */
+.logo{flex:none;display:block;background:var(--ink);-webkit-mask:url(logo-wide.png) center/contain no-repeat;mask:url(logo-wide.png) center/contain no-repeat;width:9rem;aspect-ratio:865/334}
+.logo.stack{width:11rem;aspect-ratio:768/794;align-self:center;-webkit-mask-image:url(logo-stack.png);mask-image:url(logo-stack.png)}
+@media (max-width:43.74rem){.brand h1{gap:.5rem} h1 .logo{width:2.9rem;aspect-ratio:768/794;-webkit-mask-image:url(logo-stack.png);mask-image:url(logo-stack.png)}}
+@media (max-width:22.49rem){.brand h1 img{display:none}}
+@media (max-width:29.99rem){.find{padding:0;justify-content:center}.find>span:last-child{display:none}}
+@media (min-width:68.75rem){h1 .logo{width:8.3rem;background:var(--nav-on)}}
+.gate img{width:8rem}
+@media (forced-colors:active){.logo{forced-color-adjust:none;background:CanvasText}}
