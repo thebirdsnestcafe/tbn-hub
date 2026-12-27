@@ -12,7 +12,8 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <meta name="apple-mobile-web-app-title" content="TBN Hub">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#35B8A9">
+<meta name="theme-color" content="#F5F2EC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121A19" media="(prefers-color-scheme: dark)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Raleway:wght@600;700;800&display=swap" rel="stylesheet">
@@ -20,10 +21,9 @@
 </head>
 <body>
 <header class="top"><div class="top-in">
-  <div class="brand"><h1><img class="art" src="bird.png" alt="" width="420" height="371">TBN Hub</h1><span class="who" id="saving" role="status" hidden>Saving…</span><button class="who" id="whoBtn" type="button">Who’s logging?</button></div>
-  <nav class="tabs" id="tabs" aria-label="Sections"></nav>
-</div>
-<div class="strip"><nav class="sub" id="sub" aria-label="Pages"></nav></div></header>
+  <div class="brand"><h1><img class="art" src="bird.png" alt="" width="420" height="371">TBN Hub</h1><span class="who" id="saving" role="status" hidden>Saving…</span><button class="who" id="whoBtn" type="button">Who’s logging?</button></div></div></header>
+<nav class="nav" id="tabs" aria-label="Sections"></nav>
+<nav class="sub" id="sub" aria-label="Pages"></nav>
 <main id="main"></main>
 <dialog id="dlg"></dialog>
 <div id="toast" role="status" hidden></div>

@@ -540,7 +540,7 @@ function viewAllergens(){
       el("button",{class:"grow",type:"button",style:"background:none;border:0;text-align:left;padding:0;min-height:2.6rem","aria-expanded":String(isOpen),onclick:()=>{isOpen?S.open.delete(key):S.open.add(key); render();}},
         el("div",{text:d.name}),el("div",{class:"small muted",text:(d.section?d.section+" · ":"")+(d.contains.length?"Contains "+d.contains.map(aName).join(", ")+(d.checked?"":", and maybe others"):d.checked?"None of the 14 allergens":"Allergens not known yet")})),
       avoid.length?el("span",{class:"tag "+(r===2?"fail":r===1||!d.checked?"warn":"ok"),text:r===2?"Contains "+hits.join(", "):r===1?"May contain "+hits.join(", "):d.checked?"Safe to offer":"Not checked. Read the labels"}):null,
-      !d.checked&&!(avoid.length&&r===0)&&el("span",{class:"tag plain",text:"Not checked"}),
+      !d.checked&&!(avoid.length&&r===0)&&el("span",{class:"tag warn",text:"Not checked"}),
       isOpen&&el("div",{style:"flex-basis:100%"},
         el("p",{class:"small",text:"Contains: "+(d.contains.map(aName).join(", ")||(d.checked?"none of the 14":"not known yet"))}),el("p",{class:"small",text:"May contain: "+(d.may.map(aName).join(", ")||(d.checked?"none of the 14":"not known yet"))}),
         d.notes&&el("p",{class:"small",text:"Notes: "+d.notes}),
@@ -1574,9 +1574,10 @@ function render(soft){
   if(soft&&S.signing) return;
   calcCache=new Map();
   document.body.dataset.group=S.group;
-  $("tabs").replaceChildren(...groups.map(x=>el("button",{type:"button","aria-current":x[0]===S.group?"page":null,text:x[1],onclick:()=>go(x[0],x[2][0][0])})));
-  $("sub").replaceChildren(...g[2].map(t=>el("button",{type:"button","aria-current":t[0]===S.tab?"page":null,text:t[1],onclick:()=>go(g[0],t[0])})));
-  const w=who(); $("whoBtn").replaceChildren(...(w?[el("b",{text:w.name}),", change"]:["Who’s logging?"]));
+  const pageBtns=x=>x[2].map(t=>el("button",{type:"button","aria-current":x[0]===S.group&&t[0]===S.tab?"page":null,text:t[1],onclick:()=>go(x[0],t[0])}));
+  $("tabs").replaceChildren(...groups.map(x=>el("div",{class:"navg"+(x[0]===S.group?" on":"")},el("button",{type:"button","data-g":x[0],"aria-current":x[0]===S.group?"true":null,onclick:()=>go(x[0],x[2][0][0])},el("span",{class:"ic","aria-hidden":"true"}),x[1]),x[0]===S.group&&el("div",{class:"navsub"},pageBtns(x)))));
+  $("sub").replaceChildren(...pageBtns(g));
+  const w=who(); $("whoBtn").replaceChildren(...(w?[el("span",{class:"av","aria-hidden":"true",text:w.name.split(/\s+/).map(p=>p[0]).slice(0,2).join("")}),el("b",{text:w.name})]:["Who’s logging?"]));
   const out=[];
   if(S.offline) out.push(el("p",{class:"banner",text:Hub.waiting()?"No connection. "+Hub.waiting()+" change"+(Hub.waiting()>1?"s are":" is")+" waiting to save. Keep the hub open.":"No connection. What you see may be out of date."}));
   const held=Hub.held(); if(held.length&&!S.gate) out.push(el("p",{class:"banner"},held.length+" record"+(held.length>1?"s":"")+" by "+[...new Set(held.map(q=>q.by.name))].join(" and ")+" didn’t save. They need to sign in again on this device to finish. ",w&&w.lvl>=1&&el("button",{class:"btn ghost",type:"button",text:"Throw them away",onclick:()=>confirmDlg("Throw these records away?",held.map(q=>q.by.name+": "+((q.op.data&&q.op.data.label)||"a check")).join(", "),"Throw away",()=>Hub.discard())})));
