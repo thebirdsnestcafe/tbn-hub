@@ -25,7 +25,7 @@ const ROLES={Team:0,Chef:1,Manager:1,Director:2};
 const ALL="-TCMD";
 const NAV=[
  ["home","Home",[["home","Home","TCMD"],["todos","To-do list","TCMD"],["requests","Requests","CMD"]]],
- ["kitchen","Kitchen",[["today","Daily checks",ALL],["prep","Prep",ALL],["allergens","Allergens",ALL],["log","Log book",ALL]]],
+ ["kitchen","Kitchen",[["today","Daily checks",ALL],["prep","Prep",ALL],["labels","Labels",ALL],["allergens","Allergens",ALL],["log","Log book",ALL]]],
  ["stock","Stock",[["count","Count",ALL],["waste","Waste",ALL],["sunday","Weekly order","CMD"],["orders","Low stock","CMD"],["suppliers","Suppliers","CMD"]]],
  ["menu","Menu",[["menugp","Menu profit","$"],["recipes","Recipes","CMD"],["subs","Sub-recipes","CMD"],["ingredients","Ingredients","CMD"],["prices","Prices","$"],["tocheck","To check","CMD"]]],
  ["team","Team",[["rota","Rota",ALL],["leave","Time off",ALL],["times","Timesheets","MD"],["people","People","D"]]],
@@ -34,7 +34,7 @@ const NAV=[
 /* ---------- state ---------- */
 const S={db:null,user:null,canEdit:false,confirmed:false,slow:false,dead:false,
   team:[],units:[],checks:[],dishes:[],ingredients:[],recipes:[],days:{},stock:{},staff:{},sales:{},rota:{},settings:{},
-  whoId:null,group:"kitchen",tab:"today",avoid:new Set(),open:new Set(),week:0,q:"",cat:"",sup:"",sort:"gap",inv:null,invTried:false,orders:{},sun:null,todos:{},requests:{},leave:{},cashups:{},signoffs:{},deliveries:{},files:{},ncass:{},rev:null,ck:{page:"week"},ckView:"0",ckAdd:{},ckOpen:new Set(),draft:null,sig:null,suppliers:{},costImport:null,imap:new Map(),rmap:new Map()};
+  whoId:null,group:"kitchen",tab:"today",avoid:new Set(),open:new Set(),week:0,q:"",cat:"",sup:"",sort:"gap",inv:null,invTried:false,orders:{},sun:null,todos:{},requests:{},leave:{},cashups:{},signoffs:{},deliveries:{},files:{},ncass:{},batches:{},rev:null,ck:{page:"week"},ckView:"0",ckAdd:{},ckOpen:new Set(),draft:null,sig:null,suppliers:{},costImport:null,imap:new Map(),rmap:new Map()};
 const $=id=>document.getElementById(id);
 function el(tag,props,...kids){
   const n=document.createElement(tag);
@@ -256,18 +256,22 @@ function ingDlg(ing,queue){
   const use=el("input",{type:"checkbox",checked:d.use!==false}), review=el("input",{type:"checkbox",checked:!!d.review}), algOk=el("input",{type:"checkbox",checked:!!d.algOk});
   [name,sup,pack].forEach(n=>n.addEventListener("input",()=>{ if(algOk.checked){ algOk.checked=false; toast("Different product? Check its label again, then tick the box."); } }));
   const notes=el("textarea",{maxlength:"600"}); notes.value=d.notes||"";
+  const call=el("input",{type:"text",maxlength:"80",value:d.labelName||"",placeholder:d.name}), words=el("textarea",{maxlength:"3000",rows:"4"}), eachG=el("input",{type:"text",inputmode:"decimal",value:d.eachG?String(d.eachG):""}), said=el("div"); words.value=d.label||"";
+  const facts=()=>({name:name.value.trim(),labelName:call.value.trim(),label:Lab.tidy(words.value),contains:segOut(st,"yes"),may:segOut(st,"may")});
+  const look=()=>{ const f=facts(); said.replaceChildren(...(f.label?[el("p",{class:"small"},"On a label: ",shout(f.label.toLowerCase()===Lab.callIt(f).toLowerCase()?Lab.callIt(f):Lab.callIt(f)+" ("+f.label+")")),...(segFull(st)?Lab.packetTrouble(f,aName).map(t=>el("p",{class:"banner",text:t})):[])]:[])); };
+  [name,call,words].forEach(n=>n.addEventListener("input",look)); words.addEventListener("input",()=>{ if(algOk.checked){ algOk.checked=false; toast("Check the 14 answers against the packet again, then tick the box."); } }); look();
   const meta=[d.sku&&"Supplier code "+d.sku,d.lastInvoice&&"last invoice "+niceDate(d.lastInvoice)].filter(Boolean).join(", ");
   openDlg(ing?"Edit ingredient":"Add an ingredient",[field("Name",name),el("div",{class:"two"},field("Supplier",sup),field("Category",cat)),dl,dlc,meta&&el("p",{class:"small muted",text:meta}),
     field("Pack, as the supplier describes it",pack),el("div",{class:"two"},field("Pack size",size),field("Unit",unit)),costs()&&field("Pack price in £, before VAT",cost),
     field("Top up to (in kg, litres or each). Leave blank if you don’t count it.",par),
     el("label",{class:"c"},use,"Use in recipes"),el("label",{class:"c"},review,"Needs reviewing"),
-    el("h3",{text:"Allergens, from the label"}),allergenSeg(st),el("label",{class:"c"},algOk,"I’ve read the label and all 14 answers are right"),d.algOk&&d.algBy&&el("p",{class:"small muted",text:"Label checked by "+d.algBy+" on "+new Date(d.algAt).toLocaleDateString("en-GB")+"."}),costs()&&field("Notes",notes)],
+    el("h3",{text:"Allergens, from the label"}),allergenSeg(st,look),el("details",{class:"more",open:!!d.label||null},el("summary",{text:"For ingredients labels on wrapped food"}),field("What to call it on a label, if different",call),field("Ingredients, exactly as printed on the packet",words),el("div",{class:"bar"},el("button",{class:"btn ghost",type:"button",text:"It’s just one thing, like a cucumber",onclick:()=>{ words.value=call.value.trim()||name.value.trim(); words.dispatchEvent(new Event("input")); }})),d.base==="each"&&field("How many grams is one?",eachG),said),el("label",{class:"c"},algOk,"I’ve read the label and all 14 answers are right"),d.algOk&&d.algBy&&el("p",{class:"small muted",text:"Label checked by "+d.algBy+" on "+new Date(d.algAt).toLocaleDateString("en-GB")+"."}),costs()&&field("Notes",notes)],
    [el("button",{class:"btn",type:"button",text:queue&&queue.length?"Save and do the next one":"Save ingredient",onclick:async()=>{
       if(!name.value.trim()){toast("Give it a name."); return;}
       if(algOk.checked&&!segFull(st)){toast("Answer all 14 allergens before you tick the label box."); return;}
       const [base,f]=PACK_UNITS[unit.value]; const q=num(size.value)||0, c=num(cost.value)||0, p=num(par.value)||0;
       const data={name:name.value.trim(),supplier:sup.value.trim(),category:cat.value.trim(),pack:pack.value.trim(),base:base,packCost:c,
-        contains:segOut(st,"yes"),may:segOut(st,"may"),no:segOut(st,"no"),use:use.checked,review:review.checked,algOk:algOk.checked,labelAgain:algOk.checked,notes:notes.value.trim()};
+        contains:segOut(st,"yes"),may:segOut(st,"may"),no:segOut(st,"no"),use:use.checked,review:review.checked,algOk:algOk.checked,labelAgain:algOk.checked,label:facts().label,labelName:call.value.trim(),eachG:num(eachG.value)||null,notes:notes.value.trim()};
       if(!ing||size.value!==size0||unit.value!==pu){ data.packQty=q*f; } else data.base=ing.base; if(!ing||par.value!==par0) data.par=p*BASE[data.base].f;
       if(costs()&&ing&&ing.packCost>0&&Math.abs(c-ing.packCost)>0.004){data.prevCost=ing.packCost; data.histCost=c; data.prevDate=today();}
       if(!costs()){ delete data.packCost; delete data.notes; }
@@ -504,6 +508,7 @@ function viewPrep(){
   const ents={}; entriesOf(today()).forEach(e=>{ if(e.kind==="prep") ents[e.key]=e; });
   const list=S.recipes.filter(r=>r.prepPar>0);
   const out=[el("h2",{text:"Prep list"})];
+  out.push(el("div",{class:"bar"},el("button",{class:"btn ghost",type:"button",text:"Make a prep label",onclick:()=>batchDlg()})));
   if(!list.length){ out.push(el("div",{class:"sheet"},el("div",{class:"empty",text:"Nothing on the prep list yet. A manager sets “keep this many ready each day” on a recipe and it appears here."}))); return out; }
   const left=list.filter(r=>{const e=ents["pr_"+r.id]; return !e||!e.done;}).length;
   out.push(el("p",{class:"muted",text:left?left+" still to sort.":"Everything is prepped."}),el("div",{class:"sheet"},list.map(r=>{
@@ -842,6 +847,7 @@ function weekPage(){
   const rk=v==="1"?addDays(mon,-7):mon, revs=[["month",monthOf(rk),"Monthly review"],["week",rk,"Weekly review"]], rota=rotaFor(new Date());
   return [el("div",{class:"bar viewbar"},el("span",{class:"small muted",text:"Showing"}),sel,lvl()>=1&&btnTo("Report",()=>go("biz","records"))),
     new Date().getDay()===1&&lvl()>=1&&S.ingredients.some(i=>i.weekly)&&!weekOrders().length&&el("p",{class:"banner"},"It’s Monday and the weekly order hasn’t been sent yet. ",btnTo("Start the weekly order",()=>go("stock","sunday"))),
+    lateBatches().length&&el("p",{class:"banner"},"Some food is past its use-by date. ",btnTo("See what to throw away",()=>go("kitchen","labels"))),
     section("Checks and temperatures",days.length,days.map(dayRow),"Nothing recorded in these days.",btnTo("Start day",startDayDlg,true)),
     section("Actions",openActions().length,actionRows().concat(old),"Nothing waiting to be sorted.",btnTo("Add action",actionDlg,true)),
     section("Deliveries",who()?dl.length:null,dl.map(d=>ckRow(el("span",{class:"cdot "+(d.done?"ok":"warn"),role:"img","aria-label":d.done?"Finished":"Not finished"}),d.supplier,stamp(d.by,d.at),()=>ck({page:"delivery",id:d.id}),d.done)),who()?"No deliveries checked in these days.":"Pick your name to see deliveries.",btnTo("Add delivery",deliveryDlg,true)),
@@ -1228,6 +1234,7 @@ function alerts(){
   const a=[], n=(x,one,many)=>x+" "+(x===1?one:many), add=(cls,t,grp,tab,cat)=>a.push([cls,t,grp&&(()=>go(grp,tab,cat))]);
   const ents=entriesOf(today()), cold=S.units.filter(u=>u.type!=="hot"&&!ents.some(e=>e.unit===u.id)).length;
   if(cold&&openOn(today())) add("warn",n(cold,"fridge or freezer has","fridges and freezers have")+" no temperature logged today.","kitchen","today","temps");
+  const lb=lateBatches().length; if(lb) add("fail",n(lb,"item is","items are")+" past the use-by date. Throw "+(lb===1?"it":"them")+" away.","kitchen","labels");
   const oa=openActions().length; if(oa) add("fail",n(oa,"action is","actions are")+" waiting to be sorted.","kitchen","today");
   const od=daysBetween(dayKey(daysAgo(7)),dayKey(daysAgo(1))).filter(k=>!dayClosed(k)).length; if(od) add("warn",n(od,"day","days")+" in the last week "+(od===1?"hasn’t":"haven’t")+" been closed.","kitchen","today");
   const un=allergenItems().filter(d=>!d.checked).length; if(un) add("fail",n(un,"dish on the menu has","dishes on the menu have")+" allergens not checked against the labels.","menu","ingredients","noalg");
@@ -1614,7 +1621,7 @@ function viewSetup(){
 }
 
 /* ---------- shell ---------- */
-const VIEWS={home:viewHome,todos:viewTodos,requests:viewRequests,today:viewToday,prep:viewPrep,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:viewLog,leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,overview:viewOverview,sales:viewSales,records:viewRecords,files:viewFiles,setup:viewSetup};
+const VIEWS={home:viewHome,todos:viewTodos,requests:viewRequests,today:viewToday,prep:viewPrep,labels:viewLabels,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:viewLog,leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,overview:viewOverview,sales:viewSales,records:viewRecords,files:viewFiles,setup:viewSetup};
 function go(group,tab,cat){ guard(()=>{ if(tab==="today") S.ck=cat==="temps"?{page:"list",day:today(),list:"temps"}:{page:"week"}; go2(group,tab,tab==="today"?"":cat); }); }
 function go2(group,tab,cat){S.group=group; S.tab=tab; S.q=""; S.cat=cat||""; S.sup=""; render(); window.scrollTo(0,0);}
 function render(soft){
@@ -1643,7 +1650,7 @@ let lastTouch=Date.now(); ["pointerdown","keydown"].forEach(ev=>document.addEven
 setInterval(()=>{ const w=who(); if(w&&Date.now()-lastTouch>(w.lvl>0?5:10)*60*1000&&!$("dlg").open){ if(S.draft) saveDraft(true); S.sig=null; Hub.lock(); render(); } },30000);
 $("dlg").addEventListener("click",e=>{ if(e.target===$("dlg")) closeDlg(); });
 /* ---------- talking to the Google Sheet ---------- */
-const SMAP={days:"days",stock:"stock",rota:"rota",staff:"staff",orders:"orders",leave:"leave",todos:"todos",requests:"requests",suppliers:"suppliers",cashups:"cashups",sales:"sales",signoffs:"signoffs",deliveries:"deliveries",files:"files",ncass:"ncass"};
+const SMAP={days:"days",stock:"stock",rota:"rota",staff:"staff",orders:"orders",leave:"leave",todos:"todos",requests:"requests",suppliers:"suppliers",cashups:"cashups",sales:"sales",signoffs:"signoffs",deliveries:"deliveries",files:"files",ncass:"ncass",batches:"batches"};
 const SLIST=["team","units","checks","dishes","ingredients","recipes"];
 const Hub=(()=>{
   const store={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch(e){}}};

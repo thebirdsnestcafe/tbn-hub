@@ -28,7 +28,7 @@ body[data-group="kitchen"]{--sec:var(--c-kitchen)} body[data-group="stock"]{--se
 body[data-group="team"]{--sec:var(--c-team)} body[data-group="biz"]{--sec:var(--c-biz)}
 
 /* ---- basics ---- */
-*,*::before,*::after{box-sizing:inherit}
+*,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
 html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 4.5rem);-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 1.0625rem/1.5 var(--body);-webkit-tap-highlight-color:transparent}
@@ -298,4 +298,8 @@ dialog::backdrop{background:rgba(15,30,28,.5)}
 .gate{max-width:26rem;margin:2rem auto;display:flex;flex-direction:column;gap:1rem} .gate img{width:10rem;height:auto;align-self:center;background:var(--logo);border-radius:28px;padding:1rem} .gate .muted{margin:0}
 body[data-gate]:not([data-gate=""]){padding-left:0;padding-bottom:0} body[data-gate]:not([data-gate=""]) :is(.nav,.sub,.top){display:none}
 @media (prefers-reduced-motion:no-preference){.btn,.chip,.tile,.nav button,.sub button{transition:background-color .15s,border-color .15s} dialog[open]{animation:up .2s ease-out} @keyframes up{from{transform:translateY(1.2rem);opacity:0}}}
+/* ---- food labels ---- Arial at 8pt has small letters 1.46 mm tall. The law asks for 1.2 mm. */
+.lab{font:8pt/1.25 Arial,Helvetica,sans-serif;color:#000;background:#fff;border:1px solid var(--line);border-radius:8px;padding:3mm;width:62mm;max-width:100%;overflow-wrap:anywhere} .lab h4{font:700 11pt/1.15 Arial,Helvetica,sans-serif;margin:0 0 1mm} .lab p{margin:0 0 1mm} .lab .by{font-size:13pt} .lab .al{font-weight:700}
+#labels{display:none} .labelling #labels{display:block;position:absolute;left:0;top:0;background:#fff} #labels .lab{border:0;border-radius:0;max-width:none} #labels.s102 .lab{width:102mm;font-size:10pt} #labels.s102 h4{font-size:14pt} #labels.s102 .by{font-size:18pt} #labels.sa4 .lab{display:inline-block;vertical-align:top;border:1px dashed #888;margin:0 2mm 2mm 0;break-inside:avoid} #labels:not(.sa4) .lab{break-after:page} #labels:not(.sa4) .lab:last-child{break-after:auto}
+@media print{.labelling,.labelling body{background:#fff} .labelling>*:not(#labels){display:none!important}}
 @media print{body{padding:0}body>:is(header,nav,main),#toast{display:none!important} dialog[open]{position:static;border:0;width:auto;max-height:none;margin:0} .dlg{max-height:none;overflow:visible}.dlg .bar{display:none}}

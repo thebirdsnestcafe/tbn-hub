@@ -3,7 +3,7 @@
    Looks only through what this device already holds for the person signed in (S), and only at pages they may open.
    Nothing typed is ever stored or sent. All text goes in through el(), as text and never as markup. */
 const Find=(()=>{
-  const WORDS={home:"dashboard start",todos:"tasks jobs reminders calendar lists organiser",requests:"ask elliot answer",today:"checks opening closing cleaning temperatures fridge freezer probe cooking reheating cooling hot holding delivery deliveries sign close day food safety",prep:"prep list make ahead",allergens:"allergy intolerance vegan gluten free matrix print sheet customer",log:"accident pest fault complaint training problem",
+  const WORDS={home:"dashboard start",todos:"tasks jobs reminders calendar lists organiser",requests:"ask elliot answer",today:"checks opening closing cleaning temperatures fridge freezer probe cooking reheating cooling hot holding delivery deliveries sign close day food safety",prep:"prep list make ahead",labels:"label print use by date wrapped natashas law shelf life opened packaging",allergens:"allergy intolerance vegan gluten free matrix print sheet customer",log:"accident pest fault complaint training problem",
     count:"stock take inventory",waste:"bin thrown away",sunday:"supplier order shopping weekly",orders:"running out reorder",suppliers:"booker wholesaler contact",menugp:"gp gross profit margin menu price",recipes:"dish cost costing method",subs:"sauce batch base",ingredients:"products labels pack price",prices:"price changes increase invoice",tocheck:"missing gaps labels",
     rota:"shifts who is on",leave:"holiday annual leave absence",times:"clock in hours wages timesheet",people:"staff pin certificate team member",overview:"business figures wages food cost",sales:"takings revenue lightspeed till import",cash:"till drawer float cashing up banking",records:"inspector eho report history",files:"documents certificate insurance policy risk assessment coshh licence expiry inspector",setup:"settings targets vat email alerts café code equipment fridge backup"};
   const norm=s=>String(s==null?"":s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’']/g,"").replace(/[^a-z0-9]+/g," ").trim();
@@ -28,6 +28,7 @@ const Find=(()=>{
         ()=>{ if(d.src==="recipe"&&page("recipes")) return recipeDlg(d.raw); guard(()=>{ S.avoid.clear(); S.open.clear(); S.open.add(d.src+d.id); to("allergens")(); const b=document.querySelector('#main button[aria-expanded="true"]'); if(b){ b.scrollIntoView({block:"center"}); b.focus({preventScroll:true}); } }); }));
     }
     if(page("allergens")) ncassList().forEach(d=>add("Dishes",d.name,"ncass "+d.contains.map(aName).join(" "),"NCASS list · "+(d.contains.length?"lists "+d.contains.map(aName).join(", ")+", and maybe others":"lists none of the 14"),tag("warn",d.query?"May be wrong":"Allergens not checked"),()=>guard(()=>{ S.avoid.clear(); to("allergens")(); const h=[...document.querySelectorAll("#main .row")].filter(x=>x.querySelector(".grow>div")&&x.querySelector(".grow>div").textContent===d.name).pop(); if(h) h.scrollIntoView({block:"center"}); })));
+    if(page("labels")){ liveBatches().forEach(b=>{ const t=batchTag(b); add("Labels",b.name,"use by date prep",(b.kind==="i"?"Opened ":"Made ")+shortDate(b.made),tag(t[0],t[1]),to("labels")); }); S.recipes.filter(r=>r.wrapped).forEach(r=>add("Labels",r.name+" label","wrapped ingredients","Wrapped food",null,()=>foodDlg(r))); }
     if(page("files")) fileList().forEach(f=>{ const t=fileTag(f); add("Documents",f.name,f.group+" "+(f.notes||""),f.group,tag(t[0],t[1]),to("files")); });
     if(page("recipes")) S.recipes.filter(r=>r.type==="dish"&&r.live===false).forEach(r=>add("Dishes",r.name,r.section,"Not on the menu",null,()=>recipeDlg(r)));
     if(page("subs")) S.recipes.filter(r=>r.type!=="dish").forEach(r=>add("Sub-recipes",r.name,r.section,"Sub-recipe",null,()=>recipeDlg(r)));
@@ -44,7 +45,7 @@ const Find=(()=>{
     if(page("suppliers")) [...new Set(S.ingredients.map(i=>i.supplier).concat(Object.values(S.suppliers).map(s=>s.name)).filter(Boolean))].forEach(n=>add("Suppliers",n,"supplier","Supplier",null,()=>supplierDlg(n)));
     return out;
   }
-  const ORDER=["Pages","Dishes","Jobs","Checks","Ingredients","Sub-recipes","Requests","People","Suppliers","Documents","Log book"], FEW=4;
+  const ORDER=["Pages","Dishes","Labels","Jobs","Checks","Ingredients","Sub-recipes","Requests","People","Suppliers","Documents","Log book"], FEW=4;
   let all=[], more=new Set(), hits=[];
   const d=el("dialog",{id:"find","aria-label":"Search the hub"}), box=el("input",{type:"search",id:"findBox",placeholder:"Search the hub","aria-label":"Search the hub",autocomplete:"off",autocapitalize:"off",spellcheck:"false",enterkeyhint:"search",maxlength:"80"}), list=el("div",{class:"found"}), said=el("p",{class:"small muted",role:"status"});
   d.append(el("div",{class:"findtop"},el("span",{class:"ic","aria-hidden":"true"}),box,el("button",{class:"btn quiet",type:"button",text:"Close",onclick:()=>shut()})),said,list); document.body.append(d);
