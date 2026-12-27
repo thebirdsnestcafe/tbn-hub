@@ -310,20 +310,16 @@ function recipeDlg(rec,asType,idea){
   const method=ta(d.method,3000), storage=ta(d.storage), plating=ta(d.plating), algNote=ta(d.allergenNote);
   const shelf=el("input",{type:"text",maxlength:"80",value:d.shelf||""}), mname=el("input",{type:"text",maxlength:"80",value:d.menuName||"",placeholder:d.name});
   const linesBox=el("div"), preview=el("p",{class:"banner"}), rows=[];
-  const tpl=el("select",null,el("option",{value:"",text:"Choose…"}),
-    el("optgroup",{label:"Sub-recipes"},S.recipes.filter(r=>r.type==="prep"&&(!rec||r.id!==rec.id)).map(r=>el("option",{value:"r:"+r.id,text:r.name}))),
-    el("optgroup",{label:"Ingredients"},S.ingredients.filter(i=>i.use!==false).map(i=>el("option",{value:"i:"+i.id,text:i.name+(i.supplier?" · "+i.supplier:"")+(i.pack?" · "+i.pack:"")}))));
   function unitOf(v){ if(!v) return ""; const [k,id]=v.split(":"); if(k==="r"){const s=recById(id); return s?(s.yieldUnit||"portion"):"";} const i=ingById(id); return i?i.base:""; }
   function addLine(l){
     const row={orig:l||null};
     const rm=node=>el("button",{type:"button","aria-label":"Remove line",text:"✕",onclick:()=>{rows.splice(rows.indexOf(row),1); row.node.remove(); calc();}});
     if(l&&l.k==="x"){ row.x=l; row.node=el("div",{class:"line"},el("span",{class:"small",text:l.n+(costs()?" (typed cost, "+money(l.c)+" each)":" (typed in)")}),el("span",{class:"small",text:String(l.q)}),el("span",{class:"small muted",text:l.unit||""}),rm()); }
     else{
-      const sel=tpl.cloneNode(true); sel.value=l?l.k+":"+l.id:"";
-      if(l&&!sel.value){ sel.append(el("option",{value:l.k+":"+l.id,text:(l.n||"Missing item")+" (not in the list)"})); sel.value=l.k+":"+l.id; }
+      const sel=itemPicker({value:l?l.k+":"+l.id:"",name:l&&l.n,skip:rec&&rec.id,onpick:cleared=>{ u.textContent=unitOf(sel.value); calc(); if(!cleared) q.focus(); }});
       const q=el("input",{type:"text",inputmode:"decimal",value:l?String(l.q):""}), u=el("span",{class:"small muted",text:(l&&l.u)||unitOf(sel.value)});
-      row.sel=sel; row.q=q; row.node=el("div",{class:"line"},sel,q,u,rm());
-      sel.addEventListener("change",()=>{u.textContent=unitOf(sel.value); calc();}); q.addEventListener("input",()=>{ if(row.orig&&row.orig.u) u.textContent=unitOf(sel.value); calc(); });
+      row.sel=sel; row.q=q; row.node=el("div",{class:"line item"},sel.box,q,u,rm(),sel.list);
+      q.setAttribute("aria-label","How much"); q.addEventListener("keydown",e=>{ if(e.key==="Enter"&&num(q.value)>0){ e.preventDefault(); if(row===rows[rows.length-1]) addLine(null); const n=rows[rows.indexOf(row)+1]; if(n&&n.sel) n.sel.box.focus(); } }); q.addEventListener("input",()=>{ if(row.orig&&row.orig.u) u.textContent=unitOf(sel.value); calc(); });
     }
     rows.push(row); linesBox.append(row.node);
   }
@@ -346,12 +342,13 @@ function recipeDlg(rec,asType,idea){
   openDlg(rec?"Edit recipe":(d.type==="prep"?"Add a sub-recipe":"Add a recipe"),[field("Name",name),field("What is it?",type),field("Category",section),dls,
     el("div",{class:"two"},field("One batch makes",portions),yWrap),priceWrap,gpWrap,flags,
     el("h3",{text:"What goes in one batch"}),el("p",{class:"small muted",text:"Weights in grams, liquids in ml, or a count. Sub-recipes in the unit they’re measured in."}),linesBox,
-    el("div",{class:"bar"},el("button",{class:"btn ghost",type:"button",text:"Add a line",onclick:()=>{addLine(null); calc();}})),preview,
+    el("div",{class:"bar"},el("button",{class:"btn ghost",type:"button",text:"Add a line",onclick:()=>{addLine(null); calc(); rows[rows.length-1].sel.box.focus();}})),preview,
     field("Method",method),field("Plating and service",plating),field("Allergen and must-know notes",algNote),el("div",{class:"two"},field("Storage",storage),field("Shelf life",shelf)),
     field("Keep this many ready each day (puts it on the prep list)",par)],
    [el("button",{class:"btn",type:"button",text:"Save recipe",onclick:async()=>{
       if(!name.value.trim()){toast("Give the recipe a name."); return;}
-      const blank=rows.find(r=>!r.x&&r.sel.value&&!(num(r.q.value)>0)); if(blank){ toast("Type an amount in numbers for "+blank.sel.selectedOptions[0].text.split(" · ")[0]+"."); blank.q.focus(); return; }
+      const lost=rows.find(r=>!r.x&&!r.sel.value&&(r.sel.typed()||num(r.q.value)>0)); if(lost){ toast(lost.sel.typed()?"Pick “"+lost.sel.typed()+"” from the list, or clear that line.":"Say what that amount is for, or clear the line."); lost.sel.box.focus(); return; }
+      const blank=rows.find(r=>!r.x&&r.sel.value&&!(num(r.q.value)>0)); if(blank){ toast("Type an amount in numbers for "+blank.sel.label()+"."); blank.q.focus(); return; }
       if(num(portions.value)===null||!(num(portions.value)>0)){ toast("Say how many one batch makes."); portions.focus(); return; }
       const prep=type.value==="prep";
       const data={name:name.value.trim(),type:type.value,section:section.value.trim(),portions:num(portions.value)||1,yieldUnit:prep?yunit.value:"portion",
