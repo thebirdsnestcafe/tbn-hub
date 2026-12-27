@@ -1,0 +1,72 @@
+"use strict";
+/* ---- Search anything ----
+   Looks only through what this device already holds for the person signed in (S), and only at pages they may open.
+   Nothing typed is ever stored or sent. All text goes in through el(), as text and never as markup. */
+const Find=(()=>{
+  const WORDS={home:"dashboard start",todos:"tasks jobs reminders calendar lists organiser",requests:"ask elliot answer",today:"checks opening closing cleaning temperatures fridge freezer probe cooking reheating cooling hot holding delivery deliveries sign close day food safety",prep:"prep list make ahead",allergens:"allergy intolerance vegan gluten free matrix print sheet customer",log:"accident pest fault complaint training problem",
+    count:"stock take inventory",waste:"bin thrown away",sunday:"supplier order shopping weekly",orders:"running out reorder",suppliers:"booker wholesaler contact",menugp:"gp gross profit margin menu price",recipes:"dish cost costing method",subs:"sauce batch base",ingredients:"products labels pack price",prices:"price changes increase invoice",tocheck:"missing gaps labels",
+    rota:"shifts who is on",leave:"holiday annual leave absence",times:"clock in hours wages timesheet",people:"staff pin certificate team member",overview:"business figures wages food cost",sales:"takings revenue lightspeed till import",cash:"till drawer float cashing up banking",records:"inspector eho report history",setup:"settings targets vat email alerts café code equipment fridge backup"};
+  const norm=s=>String(s==null?"":s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’']/g,"").replace(/[^a-z0-9]+/g," ").trim();
+  /* one letter wrong, missing, extra or swapped */
+  function near(a,b){ if(Math.abs(a.length-b.length)>1) return false; let i=0; while(i<a.length&&i<b.length&&a[i]===b[i]) i++; const x=a.slice(i), y=b.slice(i);
+    return x.slice(1)===y.slice(1)||x.slice(1)===y||x===y.slice(1)||(x.length>1&&x[0]===y[1]&&x[1]===y[0]&&x.slice(2)===y.slice(2)); }
+  function score(q,words,name,more,loose){
+    const n=norm(name), nw=n.split(" "), mw=norm(more).split(" "); if(n===q) return 100; if(n.startsWith(q)) return 80; let s=0;
+    for(const w of words){ if(nw.some(x=>x.startsWith(w))) s+=20; else if(w.length>2&&n.includes(w)) s+=10; else if(mw.some(x=>x.startsWith(w))) s+=5; else if(loose&&w.length>3&&nw.concat(mw).some(x=>near(w,x.slice(0,w.length))||near(w,x))) s+=2; else return 0; }
+    return s/words.length+(n.includes(q)?20:0);
+  }
+  const page=id=>{ for(const g of NAV) for(const t of g[2]) if(t[0]===id&&mayOpen(t)) return [g[0],t[0]]; return null; };
+  const to=(id,cat)=>()=>{ const p=page(id); if(p) go(p[0],p[1],cat); };
+  const tag=(c,t)=>({c:c,t:t});
+  /* [group, name, extra words to match, small line, tag, what a tap does] */
+  function items(){
+    const out=[], add=(g,name,more,sub,tg,fn)=>{ if(name) out.push({g:g,name:String(name),more:more||"",sub:sub||"",tag:tg||null,fn:fn}); };
+    NAV.forEach(g=>g[2].filter(mayOpen).forEach(t=>add("Pages",t[1],g[1]+" "+(WORDS[t[0]]||""),g[1],null,()=>go(g[0],t[0]))));
+    if(page("allergens")){
+      ALLERGENS.forEach(([k,n])=>add("Pages","A customer can’t have "+n.toLowerCase(),"allergy allergen free "+k,"Allergens",null,()=>guard(()=>{ S.avoid.clear(); S.avoid.add(k); to("allergens")(); })));
+      allergenItems().forEach(d=>add("Dishes",d.name,(d.section||"")+" "+d.contains.map(aName).join(" "),(d.section?d.section+" · ":"")+(d.contains.length?"Contains "+d.contains.map(aName).join(", ")+(d.checked?"":", and maybe others"):d.checked?"None of the 14 allergens":"Allergens not known yet"),d.checked?null:tag("warn","Allergens not checked"),
+        ()=>{ if(d.src==="recipe"&&page("recipes")) return recipeDlg(d.raw); guard(()=>{ S.avoid.clear(); S.open.clear(); S.open.add(d.src+d.id); to("allergens")(); const b=document.querySelector('#main button[aria-expanded="true"]'); if(b){ b.scrollIntoView({block:"center"}); b.focus({preventScroll:true}); } }); }));
+    }
+    if(page("recipes")) S.recipes.filter(r=>r.type==="dish"&&r.live===false).forEach(r=>add("Dishes",r.name,r.section,"Not on the menu",null,()=>recipeDlg(r)));
+    if(page("subs")) S.recipes.filter(r=>r.type!=="dish").forEach(r=>add("Sub-recipes",r.name,r.section,"Sub-recipe",null,()=>recipeDlg(r)));
+    if(page("ingredients")) S.ingredients.forEach(i=>add("Ingredients",i.name,[i.supplier,i.category,i.desc,i.sku].join(" "),[i.supplier,(costs()||!/£/.test(i.pack||""))&&i.pack].filter(Boolean).join(" · "),labelChecked(i)?null:tag("warn","Label not checked"),()=>ingDlg(i)));
+    if(page("today")){
+      const lists=Object.keys(CK); lists.forEach(l=>add("Checks",CK[l],"list today","Today",null,()=>guard(()=>{ to("today")(); openList(today(),l); })));
+      lists.forEach(l=>ckItems(l).forEach(c=>add("Checks",c.name||c.text,l==="temps"?"fridge freezer temperature":"",CK[l],null,()=>guard(()=>{ to("today")(); openList(today(),l); }))));
+      Object.keys(S.deliveries).forEach(id=>{ const d=S.deliveries[id]; add("Checks","Delivery from "+d.supplier,"",d.at?shortDate(dayKey(new Date(d.at))):"",null,()=>guard(()=>{ to("today")(); ck({page:"delivery",id:id}); })); });
+    }
+    if(page("log")) Object.keys(S.days).sort().reverse().forEach(k=>entriesOf(k).filter(e=>e.kind==="log"||e.kind==="problem").forEach(e=>add("Log book",e.label,e.action,[shortDate(k),e.by].filter(Boolean).join(" · "),e.resolved===false?tag("warn","Open"):null,to("log"))));
+    if(page("todos")) todos().filter(t=>mineToo(t)||lvl()>=1).forEach(t=>add("Jobs",t.text,[t.list,t.section,t.notes,(t.steps||[]).map(s=>s.t).join(" ")].join(" "),[t.area==="home"?"Home":"Work",t.done?"Done":t.due&&shortDate(t.due)].filter(Boolean).join(" · "),null,lvl()>=1&&!t.done?()=>todoDlg(t):to("todos")));
+    if(page("requests")) reqs().forEach(r=>add("Requests",r.text,r.details+" "+r.by,r.by,r.status==="open"?tag("warn","Waiting"):null,to("requests",["open","back"].includes(r.status)?"":"old")));
+    if(who()) S.team.forEach(m=>add("People",m.name,m.role+" staff",m.role,null,page("people")?()=>personDlg(m):to("rota")));
+    if(page("suppliers")) [...new Set(S.ingredients.map(i=>i.supplier).concat(Object.values(S.suppliers).map(s=>s.name)).filter(Boolean))].forEach(n=>add("Suppliers",n,"supplier","Supplier",null,()=>supplierDlg(n)));
+    return out;
+  }
+  const ORDER=["Pages","Dishes","Jobs","Checks","Ingredients","Sub-recipes","Requests","People","Suppliers","Log book"], FEW=4;
+  let all=[], more=new Set(), hits=[];
+  const d=el("dialog",{id:"find","aria-label":"Search the hub"}), box=el("input",{type:"search",id:"findBox",placeholder:"Search the hub","aria-label":"Search the hub",autocomplete:"off",autocapitalize:"off",spellcheck:"false",enterkeyhint:"search",maxlength:"80"}), list=el("div",{class:"found"}), said=el("p",{class:"small muted",role:"status"});
+  d.append(el("div",{class:"findtop"},el("span",{class:"ic","aria-hidden":"true"}),box,el("button",{class:"btn quiet",type:"button",text:"Close",onclick:()=>d.close()})),said,list); document.body.append(d);
+  function pick(x){ d.close(); x.fn(); }
+  function search(q){ const n=norm(q), w=n.split(" ").filter(Boolean); if(!n) return []; const run=loose=>all.map(x=>[score(n,w,x.name,x.more+" "+x.g,loose),x]).filter(x=>x[0]); let r=run(false); if(r.length<5){ const got=new Set(r.map(x=>x[1])); r=r.concat(run(true).filter(x=>!got.has(x[1])).map(x=>[Math.min(x[0],1),x[1]])); } return r.sort((a,b)=>b[0]-a[0]||a[1].name.localeCompare(b[1].name)); }
+  function draw(){
+    const q=box.value, r=search(q), groups=ORDER.map(g=>[g,r.filter(x=>x[1].g===g)]).filter(g=>g[1].length).sort((a,b)=>b[1][0][0]-a[1][0][0]); hits=[];
+    said.textContent=!norm(q)?"Try a dish, ingredient, page, job, check or name.":r.length?r.length+(r.length===1?" result":" results"):"Nothing found for “"+q.trim()+"”. Try fewer or different words.";
+    list.replaceChildren(...groups.map(([g,L])=>{ const show=more.has(g)?L.slice(0,60):L.slice(0,FEW); return el("section",{"aria-label":g},el("h3",{text:g}),el("div",{class:"sheet"},
+      show.map(([,x])=>{ hits.push(x); return el("button",{class:"row",type:"button",onclick:()=>pick(x)},el("span",{class:"grow"},el("span",{class:"label",text:x.name}),x.sub&&el("span",{class:"small muted",text:x.sub})),x.tag&&el("span",{class:"tag "+x.tag.c,text:x.tag.t}),el("span",{class:"chev","aria-hidden":"true",text:"›"})); }),
+      L.length>show.length&&!more.has(g)&&el("button",{class:"row all",type:"button",text:"Show all "+L.length+" in "+g.toLowerCase(),onclick:()=>{ more.add(g); draw(); box.focus(); }}))); }));
+    if(more.size&&r.length>60) said.textContent+=". Up to 60 shown in each group";
+  }
+  function open(){ if(S.gate||d.open||$("dlg").open) return; all=items(); more.clear(); box.value=""; draw(); d.showModal(); box.focus(); }
+  function wipe(){ all=[]; hits=[]; more.clear(); box.value=""; list.replaceChildren(); }
+  box.addEventListener("input",()=>{ more.clear(); draw(); list.scrollTop=0; });
+  d.addEventListener("close",wipe);
+  d.addEventListener("click",e=>{ if(e.target===d) d.close(); });
+  d.addEventListener("keydown",e=>{ const b=[...list.querySelectorAll("button")], i=b.indexOf(document.activeElement);
+    if(e.key==="Enter"&&document.activeElement===box){ e.preventDefault(); if(hits[0]) pick(hits[0]); }
+    else if(e.key==="ArrowDown"&&b.length){ e.preventDefault(); b[Math.min(i+1,b.length-1)].focus(); } else if(e.key==="ArrowUp"&&i>=0){ e.preventDefault(); i?b[i-1].focus():box.focus(); } });
+  document.addEventListener("keydown",e=>{ if((e.key==="/"&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))||(e.key.toLowerCase()==="k"&&(e.metaKey||e.ctrlKey))){ e.preventDefault(); open(); } });
+  /* someone else signs in, or the hub locks itself: close, so nothing is left on the screen */
+  let was=S.me&&S.me.id; new MutationObserver(()=>{ const now=S.me&&S.me.id; if(now!==was){ was=now; if(d.open) d.close(); wipe(); } }).observe($("whoBtn"),{childList:true,subtree:true,characterData:true});
+  $("findBtn").addEventListener("click",open);
+  return {open:open,items:items,search:q=>{ all=items(); const r=search(q).map(x=>x[1]); all=[]; return r; }};
+})();
