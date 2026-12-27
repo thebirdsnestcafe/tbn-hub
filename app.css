@@ -292,7 +292,7 @@ body[data-gate]:not([data-gate=""]) .find{display:none}
 dialog{border:0;border-radius:24px;padding:0;background:var(--surface);color:var(--ink);width:min(34rem,calc(100vw - 1.5rem));max-height:calc(100dvh - 2rem);box-shadow:0 30px 80px -20px rgba(10,25,23,.5)} dialog.wide{width:min(72rem,calc(100vw - 1.5rem))}
 dialog::backdrop{background:rgba(15,30,28,.5)}
 .dlg{padding:1.4rem 1.3rem;display:flex;flex-direction:column;gap:.9rem;overflow:auto;max-height:calc(100dvh - 2rem)} .dlg h2{margin:0;font-size:1.45rem}
-#toast{position:fixed;left:50%;bottom:calc(1.2rem + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:.75rem 1.3rem;border-radius:999px;z-index:20;width:max-content;max-width:90vw}
+#toast{pointer-events:none;position:fixed;left:50%;bottom:calc(1.2rem + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:.75rem 1.3rem;border-radius:999px;z-index:20;width:max-content;max-width:90vw}
 @media (max-width:43.74rem){#toast{bottom:calc(var(--bar) + .9rem + env(safe-area-inset-bottom,0px))}
   dialog{margin:auto auto 0;width:100%;max-width:none;border-radius:24px 24px 0 0;max-height:calc(100dvh - 3rem)} dialog.wide{width:100%} .dlg{max-height:calc(100dvh - 3rem);padding-bottom:calc(1.2rem + env(safe-area-inset-bottom,0px))}}
 @media (max-width:43.74rem){#find{margin:0;width:100%;max-width:none;height:100dvh;max-height:none;border-radius:0;padding-top:env(safe-area-inset-top,0px)}.found .tag{white-space:normal;max-width:7rem;text-align:center;border-radius:12px}}

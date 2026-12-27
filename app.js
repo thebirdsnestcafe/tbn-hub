@@ -68,7 +68,7 @@ function mondayOf(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());
 /* An open pop-up covers everything else on the page, so the message has to go inside it or nobody sees why something didn't save. */
 let toastT; const toastBox=$("toast");
 function toast(msg){const d=[...document.querySelectorAll("dialog[open]")].pop(); (d||document.body).append(toastBox); toastBox.textContent=msg; toastBox.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>{toastBox.hidden=true;},d?7000:2800);}
-document.addEventListener("close",e=>{ if(e.target.contains(toastBox)) document.body.append(toastBox); },true); /* and it stays on show when the pop-up closes */
+document.addEventListener("close",e=>{ if(!e.target.contains(toastBox)) return; document.body.append(toastBox); clearTimeout(toastT); toastT=setTimeout(()=>{toastBox.hidden=true;},2800); },true); /* and it stays on show when the pop-up closes */
 /* ---------- derived ---------- */
 function who(){return S.me;}
 function lvl(){return S.me?S.me.lvl:0;}
