@@ -395,3 +395,4 @@ details.step{border-top:1px solid var(--line)} details.step summary{display:flex
 /* three answers fit on a narrow phone */ @media(max-width:30rem){.q{min-width:0} .q h3{overflow-wrap:anywhere} .yn{flex-wrap:wrap}}
 /* ---- messages while a pop-up is open go at the top of the screen, inside it ---- */
 dialog #toast{top:calc(.9rem + env(safe-area-inset-top,0px));bottom:auto;border-radius:16px;background:#A93526;color:#fff;font-weight:700;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+input:disabled,select:disabled,textarea:disabled{background:var(--bg,#f4f1ea);color:#5b6b67;-webkit-text-fill-color:#5b6b67;opacity:1;border-style:dashed}

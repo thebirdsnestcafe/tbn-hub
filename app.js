@@ -262,13 +262,14 @@ function ingDlg(ing,queue){
   const unit=el("select",null,Object.keys(PACK_UNITS).map(k=>el("option",{value:k,text:k,selected:k===pu})));
   const cost=el("input",{type:"text",inputmode:"decimal",value:d.packCost?String(d.packCost):""});
   const par=el("input",{type:"text",inputmode:"decimal",value:d.par?String(r2(d.par/BASE[d.base].f)):""});
-  const size0=size.value, par0=par.value;
+  const size0=size.value, par0=par.value, pricer=!!S.me.prices, crew=!!ing&&lvl()<2, boxed=!!ing&&!pricer; /* the server checks all of this again */
   const use=el("input",{type:"checkbox",checked:d.use!==false}), review=el("input",{type:"checkbox",checked:!!d.review}), algOk=el("input",{type:"checkbox",checked:!!d.algOk});
   [name,sup,pack].forEach(n=>n.addEventListener("input",()=>{ if(algOk.checked){ algOk.checked=false; toast("Different product? Check its label again, then tick the box."); } }));
   const notes=el("textarea",{maxlength:"600"}); notes.value=d.notes||"";
+  if(boxed) [pack,size,unit,cost].forEach(n=>{n.disabled=true;}); if(crew) [name,sup,cat,use,review,notes].forEach(n=>{n.disabled=true;});
   const meta=[d.sku&&"Supplier code "+d.sku,d.lastInvoice&&"last invoice "+niceDate(d.lastInvoice)].filter(Boolean).join(", ");
-  openDlg(ing?"Edit ingredient":"Add an ingredient",[field("Name",name),el("div",{class:"two"},field("Supplier",sup),field("Category",cat)),dl,dlc,meta&&el("p",{class:"small muted",text:meta}),
-    field("Pack, as the supplier describes it",pack),el("div",{class:"two"},field("Pack size",size),field("Unit",unit)),costs()&&field("Pack price in £, before VAT",cost),
+  openDlg(ing?(crew?ing.name:"Edit ingredient"):"Add an ingredient",[crew?el("p",{class:"muted",text:"You can answer the allergens and set the top-up level here. "+(S.me.priceNames||"A director")+" looks after the price and pack size, and only a director can change the rest."}):!pricer&&el("p",{class:"muted",text:ing?"Only "+S.me.priceNames+" can change the price or pack size.":"Add it by name and "+S.me.priceNames+" will put the price in."}),field("Name",name),el("div",{class:"two"},field("Supplier",sup),field("Category",cat)),dl,dlc,meta&&el("p",{class:"small muted",text:meta}),
+    field("Pack, as the supplier describes it",pack),el("div",{class:"two"},field("Pack size",size),field("Unit",unit)),costs()&&(ing||pricer)&&field("Pack price in £, before VAT",cost),
     field("Top up to (in kg, litres or each). Leave blank if you don’t count it.",par),
     el("label",{class:"c"},use,"Use in recipes"),el("label",{class:"c"},review,"Needs reviewing"),
     el("h3",{text:"Allergens, from the label"}),allergenSeg(st),el("label",{class:"c"},algOk,"I’ve read the label and all 14 answers are right"),d.algOk&&d.algBy&&el("p",{class:"small muted",text:"Label checked by "+d.algBy+" on "+new Date(d.algAt).toLocaleDateString("en-GB")+"."}),costs()&&field("Notes",notes)],
@@ -281,9 +282,10 @@ function ingDlg(ing,queue){
       if(!ing||size.value!==size0||unit.value!==pu){ data.packQty=q*f; } else data.base=ing.base; if(!ing||par.value!==par0) data.par=p*BASE[data.base].f;
       if(costs()&&ing&&ing.packCost>0&&Math.abs(c-ing.packCost)>0.004){data.prevCost=ing.packCost; data.histCost=c; data.prevDate=today();}
       if(!costs()){ delete data.packCost; delete data.notes; }
+      if(!pricer) ["packCost","prevCost","histCost","prevDate"].concat(ing?["pack","packQty","base"]:[]).forEach(k=>{ delete data[k]; }); if(crew) ["name","supplier","category","use","review","notes"].forEach(k=>{ delete data[k]; });
       if(await saveDoc("ingredients",ing&&ing.id,data,ing&&{exists:true,v:ing.v})){closeDlg(); toast("Ingredient saved"); if(queue&&queue.length){ const nx=queue.map(ingById).filter(Boolean); if(nx.length) ingDlg(nx[0],queue.slice(queue.indexOf(nx[0].id)+1)); }}
    }}),costs()&&ing&&d.sku&&el("button",{class:"btn ghost",type:"button",text:"Price history",onclick:()=>histDlg(ing)}),
-   ing&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+ing.name+"?","Recipes that use it will show a gap, and their allergens will show as not checked, until you replace it.","Remove",()=>delDoc("ingredients",ing.id))}),cancelBtn()]);
+   ing&&!crew&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+ing.name+"?","Recipes that use it will show a gap, and their allergens will show as not checked, until you replace it.","Remove",()=>delDoc("ingredients",ing.id))}),cancelBtn()]);
 }
 function recipeDlg(rec,asType,idea){
   const d=rec||{status:idea?"Developing":"",name:"",type:asType||"dish",section:"",portions:1,price:0,lines:[],method:"",tillName:"",prepPar:0,zeroVat:false,onMenu:false};
@@ -323,10 +325,10 @@ function recipeDlg(rec,asType,idea){
     const o=r.orig, out={k,id,q}; if(o&&o.k===k&&o.id===id){ if(o.n) out.n=o.n; if(o.a) out.a=o.a; if(o.note) out.note=o.note; if(o.u&&o.q===q) out.u=o.u; } return out; }).filter(Boolean);
   const priceWrap=el("div",{class:"two"},costs()&&field("Menu price in £, with VAT",price),field("Name on the till, if different",till));
   const gpWrap=el("div",{class:"two"},field("Wastage allowance, %",waste),field("Profit target, %",tgt));
-  const flags=el("div",null,el("label",{class:"c"},zero,"No VAT on this item"),field("Where is it up to?",live),field("Name customers see on the menu, if different",mname),el("p",{class:"small muted",text:"Customers’ allergens and the printed menu only ever use dishes that are on the menu now."}));
+  const flags=el("div",null,lvl()>=2&&el("label",{class:"c"},zero,"No VAT on this item"),field("Where is it up to?",live),field("Name customers see on the menu, if different",mname),el("p",{class:"small muted",text:"Customers’ allergens and the printed menu only ever use dishes that are on the menu now."}));
   const yWrap=field("Measured in",yunit);
   function calc(){
-    const prep=type.value==="prep"; priceWrap.hidden=prep; gpWrap.hidden=prep||!costs(); preview.hidden=!costs(); flags.hidden=prep; yWrap.hidden=!prep;
+    const prep=type.value==="prep"; priceWrap.hidden=prep; gpWrap.hidden=prep||!costs()||lvl()<2; preview.hidden=!costs(); flags.hidden=prep; yWrap.hidden=!prep;
     const tmp={portions:num(portions.value)||1,price:num(price.value)||0,zeroVat:zero.checked,wastage:num(waste.value),targetGP:num(tgt.value),lines:collect()};
     const pc=portionCost(tmp), g=gpOf(tmp);
     const gap=gapIn(recipeCalc(tmp))?"Some lines can’t be costed, so the real cost is higher. ":"";
@@ -349,10 +351,10 @@ function recipeDlg(rec,asType,idea){
       const data={name:name.value.trim(),type:type.value,section:section.value.trim(),portions:num(portions.value)||1,yieldUnit:prep?yunit.value:"portion",
         price:prep?0:(num(price.value)||0),zeroVat:zero.checked,onMenu:!prep&&live.value==="on",status:live.value==="dev"&&!prep?"Developing":d.status==="Developing"?"":d.status||"",wastage:num(waste.value),targetGP:num(tgt.value),lines:collect(),method:method.value.trim(),plating:plating.value.trim(),
         allergenNote:algNote.value.trim(),menuName:prep?"":mname.value.trim(),storage:storage.value.trim(),shelf:shelf.value.trim(),tillName:till.value.trim(),prepPar:num(par.value)||0};
-      if(prep){ data.live=true; } if(!costs()){ delete data.price; delete data.wastage; delete data.targetGP; }
+      if(prep){ data.live=true; } if(!costs()) delete data.price; if(!costs()||lvl()<2) ["wastage","targetGP","zeroVat"].forEach(k=>{ delete data[k]; });
       if(await saveDoc("recipes",rec&&rec.id,data,rec&&{exists:true,v:rec.v})){closeDlg(); toast("Recipe saved");}
    }}),rec&&el("button",{class:"btn ghost",type:"button",text:"See the card",onclick:()=>recipeCard(rec)}),
-   rec&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+rec.name+"?","It comes off the costing, allergen list and prep list.","Remove",()=>delDoc("recipes",rec.id))}),cancelBtn()]);
+   rec&&lvl()>=2&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+rec.name+"?","It comes off the costing, allergen list and prep list.","Remove",()=>delDoc("recipes",rec.id))}),cancelBtn()]);
 }
 /* A dish is only on the menu when someone has switched it on in HQ. Everything else is the recipe builder: old, in progress or practice. */
 const onMenu=r=>r.type==="dish"&&r.onMenu===true, menuState=r=>onMenu(r)?"on":r.status==="Developing"?"dev":"off", MENU_WORD={on:"On the menu",dev:"Being developed",off:"Not on the menu"};
@@ -713,7 +715,7 @@ function viewIngredients(){
   const sups=[...new Set(S.ingredients.map(i=>i.supplier).filter(Boolean))].sort();
   const supSel=el("select",{"aria-label":"Supplier"},el("option",{value:"",text:"All suppliers"}),sups.map(s=>el("option",{value:s,text:s,selected:S.sup===s})));
   const fill=()=>{
-    const L=S.ingredients.filter(i=>(!S.sup||i.supplier===S.sup)&&(S.cat===""||(S.cat==="used"&&um.has(i.id))||(S.cat==="review"&&i.review)||(S.cat==="noalg"&&um.has(i.id)&&noAlg(i)))&&matchQ(i.name+" "+(i.desc||"")+" "+(i.sku||"")));
+    const L=S.ingredients.filter(i=>(!S.sup||i.supplier===S.sup)&&(S.cat===""||(S.cat==="used"&&um.has(i.id))||(S.cat==="review"&&i.review)||(S.cat==="noprice"&&i.review&&!(i.packCost>0))||(S.cat==="noalg"&&um.has(i.id)&&noAlg(i)))&&matchQ(i.name+" "+(i.desc||"")+" "+(i.sku||"")));
     list.replaceChildren(...(L.length?L.slice(0,80).map(i=>{ const b=BASE[i.base]||BASE.each, n=(um.get(i.id)||[]).length;
       return el("button",{class:"row",type:"button",onclick:()=>ingDlg(i,S.cat==="noalg"?L.slice(L.indexOf(i)+1).map(x=>x.id):null)},el("span",{class:"grow"},el("span",{text:i.name}),
         el("div",{class:"small muted",text:[i.supplier,i.pack,costs()&&money(i.packCost)+" a pack",n?"in "+n+" dish"+(n>1?"es":""):"",(i.contains||[]).length?"contains "+i.contains.map(aName).join(", "):""].filter(Boolean).join(" · ")})),
@@ -724,7 +726,7 @@ function viewIngredients(){
   };
   supSel.addEventListener("change",()=>{S.sup=supSel.value; fill();});
   out.push(el("div",{class:"bar"},searchBox("Search by name or supplier code",fill),supSel,el("button",{class:"btn",type:"button",text:"Add an ingredient",onclick:()=>ingDlg(null)})),
-    pickChips([["","All"],["used","Used in dishes"],["review","Needs reviewing"],["noalg","Labels to check"]]),foot,list);
+    pickChips([["","All"],["used","Used in dishes"],["review","Needs reviewing"],...(S.me.prices?[["noprice","Needs a price"]]:[]),["noalg","Labels to check"]]),foot,list);
   fill(); return out;
 }
 function viewPrices(){
@@ -1281,6 +1283,7 @@ function alerts(){
     S.team.forEach(m=>{const st=S.staff[m.id]||{}; [["foodHygiene","food hygiene certificate"],["allergen","allergen training"]].forEach(([f,t])=>{const c=certState(st[f]), pg=lvl()>=2?["hr","people"]:[]; if(c==="fail") add("fail",m.name+"’s "+t+" has run out.",...pg); else if(c==="warn") add("warn",m.name+"’s "+t+" runs out on "+keyDate(st[f]).toLocaleDateString("en-GB")+".",...pg);});
       if(lvl()>=2&&m.role!=="Team"&&!m.pinHash) add("warn",m.name+" is a "+m.role+" with no PIN, so they can’t sign in yet.","hr","people"); });
   }
+  if(S.me&&S.me.prices){ const np=S.ingredients.filter(i=>i.review&&!(i.packCost>0)).length; if(np) add("warn",n(np,"ingredient needs","ingredients need")+" a price from you.","menu","ingredients","noprice"); }
   More.alerts(add,n);
   const ow=Object.keys(S.orders).filter(k=>!S.orders[k].received).length; if(ow) add("warn",n(ow,"order hasn’t","orders haven’t")+" been checked in yet.","stock","sunday");
   const low=orderLines().length; if(low) add("warn",n(low,"stock item is","stock items are")+" below the top-up level.","stock","orders");
@@ -1536,7 +1539,7 @@ function costCard(){
 }
 function homeDirector(){
   const o=(n,x)=>{ if(x) x.style.order=n; return x; };
-  return [el("div",{class:"cols"},el("div",null,o(1,mondayCard()),o(2,planCard()),o(3,requestCard()),o(6,weekAhead())),el("div",null,o(4,salesCard()),o(4,Week.card()),o(5,costCard()),el("h2",{text:"In the café today"}),homeChecks(),el("h3",{text:"Who’s on",style:"margin:1.2rem 0 .4rem"}),homeOn(),el("h2",{text:"Needs your attention"}),alertRows(alerts())))];
+  return [el("div",{class:"cols"},el("div",null,o(1,mondayCard()),o(2,planCard()),o(3,requestCard()),o(6,weekAhead())),el("div",null,o(4,salesCard()),o(4,Week.card()),o(5,costCard()),el("h2",{text:"In the café today"}),homeChecks(),el("h3",{text:"Who’s on",style:"margin:1.2rem 0 .4rem"}),homeOn(),el("h2",{text:"Needs your attention"}),alertRows(alerts()),Changes.card()))];
 }
 function homeManager(){
   const so=dayClosed(today());
@@ -1620,10 +1623,13 @@ function viewSetup(){
   out.push(el("h2",{text:"Who sees money"}),el("p",{class:"muted",text:"Sales, wages and profit are for directors only. Managers count the cash drawer each day but never see card sales."}),
     el("label",{class:"c"},cc,"Chefs can see what ingredients and dishes cost, and menu prices"),
     el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Save who sees money",onclick:async()=>{ if(await saveDoc("settings","main",{chefCosts:cc.checked})) toast("Saved"); }})));
+  if(S.me.prices){ const D=S.team.filter(m=>m.role==="Director"), now=S.settings.priceBy||[], ids=D.some(m=>now.includes(m.id))?now:D.map(m=>m.id), box=D.map(m=>[m,el("input",{type:"checkbox",checked:ids.includes(m.id)})]);
+    out.push(el("h2",{text:"Who can change ingredient prices"}),el("p",{class:"muted",text:"Everyone else can add and adapt dishes, and add a new ingredient without a price."}),el("div",{class:"chips"},box.map(x=>el("label",{class:"c"},x[1],x[0].name))),
+      el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Save who can change prices",onclick:async()=>{ const L=box.filter(x=>x[1].checked).map(x=>x[0].id); if(!L.length){toast("Tick at least one person."); return;} if(await saveDoc("settings","main",{priceBy:L})) toast("Saved"); }}))); }
   const mails=el("input",{type:"text",value:(S.settings.alertEmails||[]).join(", "),placeholder:"one or more email addresses"}), on=el("input",{type:"checkbox",checked:!!S.settings.alertsOn});
   const od=S.settings.openDays||[], dayBox=DAYS.map((t,i)=>{const v=(i+1)%7; return [v,el("input",{type:"checkbox",checked:od.includes(v)}),t];});
   const by=el("input",{type:"text",inputmode:"numeric",value:String(S.settings.openBy||10)}), cb=el("input",{type:"text",inputmode:"numeric",value:String(S.settings.closeBy||18)}), from=el("input",{type:"date",value:S.settings.alertsFrom||""});
-  out.push(el("h2",{text:"Email alerts"}),el("p",{class:"muted",text:"A problem emails you straight away. Missed checks, missed temperatures and a forgotten weekly order email you once that day. So does a job with a reminder on it, and anything about to run out or due a service. A round-up comes on Mondays. Nothing about HR, home jobs or amounts of money is ever emailed."}),
+  out.push(el("h2",{text:"Email alerts"}),el("p",{class:"muted",text:"A problem emails you straight away. Missed checks, missed temperatures and a forgotten weekly order email you once that day. So does a job with a reminder on it, and anything about to run out or due a service. A new request or time off request is emailed as it comes in. What the team changed is emailed once each evening. A round-up comes on Mondays. Nothing about HR, home jobs or amounts of money is ever emailed."}),
     el("label",{class:"c"},on,"Send email alerts"),field("Send them to",mails),el("p",{text:"Days we’re open"}),el("div",{class:"chips"},dayBox.map(x=>el("label",{class:"c"},x[1],x[2]))),
     el("div",{class:"two"},field("Opening checks done by (hour, 24h)",by),field("Closing checks done by (hour, 24h)",cb)),field("Start missed-check alerts from",from),
     el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Save alerts",onclick:async()=>{ const list=mails.value.split(/[,;\s]+/).filter(Boolean); if(on.checked&&!list.length){toast("Add an email address first."); return;} const hr=(n,d)=>{const v=num(n.value); return v!=null&&v>=0&&v<=23?Math.round(v):d;};
