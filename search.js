@@ -17,7 +17,7 @@ const Find=(()=>{
   }
   const page=id=>{ for(const g of NAV) for(const t of g[2]) if(t[0]===id&&mayOpen(t)) return [g[0],t[0]]; return null; };
   const to=(id,cat)=>()=>{ const p=page(id); if(p) go(p[0],p[1],cat); };
-  const tag=(c,t)=>({c:c,t:t});
+  const tag=(c,t)=>({c:c,t:t}), openDish=r=>Simple.on()?recipeCard(r):recipeDlg(r); /* staff want the card, not the edit screen */
   /* [group, name, extra words to match, small line, tag, what a tap does] */
   function items(){
     const out=[], add=(g,name,more,sub,tg,fn)=>{ if(name) out.push({g:g,name:String(name),more:more||"",sub:sub||"",tag:tg||null,fn:fn}); };
@@ -25,15 +25,15 @@ const Find=(()=>{
     if(page("allergens")){
       ALLERGENS.forEach(([k,n])=>add("Pages","A customer can’t have "+n.toLowerCase(),"allergy allergen free "+k,"Allergens",null,()=>guard(()=>{ S.avoid.clear(); S.avoid.add(k); to("allergens")(); })));
       allergenItems().forEach(d=>add("Dishes",d.name,(d.section||"")+" "+d.contains.map(aName).join(" "),(d.section?d.section+" · ":"")+(d.contains.length?"Contains "+d.contains.map(aName).join(", ")+(d.checked?"":", and maybe others"):d.checked?"None of the 14 allergens":"Allergens not known yet"),d.checked?null:tag("warn","Allergens not checked"),
-        ()=>{ if(d.src==="recipe"&&page("recipes")) return recipeDlg(d.raw); guard(()=>{ S.avoid.clear(); S.open.clear(); S.open.add(d.src+d.id); to("allergens")(); const b=document.querySelector('#main button[aria-expanded="true"]'); if(b){ b.scrollIntoView({block:"center"}); b.focus({preventScroll:true}); } }); }));
+        ()=>{ if(d.src==="recipe"&&page("recipes")) return openDish(d.raw); guard(()=>{ S.avoid.clear(); S.open.clear(); S.open.add(d.src+d.id); to("allergens")(); const b=document.querySelector('#main button[aria-expanded="true"]'); if(b){ b.scrollIntoView({block:"center"}); b.focus({preventScroll:true}); } }); }));
     }
     if(page("files")) fileList().forEach(f=>{ const t=fileTag(f); add("Documents",f.name,f.group+" "+(f.notes||""),f.group,tag(t[0],t[1]),to("files")); });
     if(who()) Object.keys(S.posts).forEach(k=>add("Noticeboard",S.posts[k].title,S.posts[k].text,shortDate(dayKey(new Date(S.posts[k].at))),null,to("board")));
     if(page("gear")) Object.keys(S.gear).forEach(k=>add("Equipment",S.gear[k].name,[S.gear[k].make,S.gear[k].place,S.gear[k].serial].filter(Boolean).join(" "),"Equipment log",null,()=>More.gearOpen(k)));
     if(page("plan")) Object.keys(S.plan).filter(k=>k!=="main").forEach(k=>add("Food safety plan",S.plan[k].step,"haccp "+(S.plan[k].control||""),"Food safety plan",null,to("plan")));
     if(page("hrdocs")||page("training")||page("sheets")) Hr.list().filter(d=>!d.empty).forEach(d=>add("HR",d.name,"hr "+(d.about||""),d.kind==="train"?"Training":d.kind==="sheet"?"Check sheet":"HR",null,()=>Hr.open(d.id))); /* only what this person has been let into, and never the filled-in records */
-    if(page("recipes")) S.recipes.filter(r=>r.type==="dish"&&!onMenu(r)).forEach(r=>add("Dishes",r.name,r.section,"Not on the menu",null,()=>recipeDlg(r)));
-    if(page("subs")) S.recipes.filter(r=>r.type!=="dish").forEach(r=>add("Sub-recipes",r.name,r.section,"Sub-recipe",null,()=>recipeDlg(r)));
+    if(page("recipes")) S.recipes.filter(r=>r.type==="dish"&&!onMenu(r)).forEach(r=>add("Dishes",r.name,r.section,"Not on the menu",null,()=>openDish(r)));
+    if(page("subs")) S.recipes.filter(r=>r.type!=="dish").forEach(r=>add("Sub-recipes",r.name,r.section,"Sub-recipe",null,()=>openDish(r)));
     if(page("ingredients")) S.ingredients.forEach(i=>add("Ingredients",i.name,[i.supplier,i.category,i.desc,i.sku].join(" "),[i.supplier,(costs()||!/£/.test(i.pack||""))&&i.pack].filter(Boolean).join(" · "),labelChecked(i)?null:tag("warn","Label not checked"),()=>ingDlg(i)));
     if(page("today")){
       const lists=Object.keys(CK); lists.forEach(l=>add("Checks",CK[l],"list today","Today",null,()=>guard(()=>{ to("today")(); openList(today(),l); })));
@@ -43,7 +43,7 @@ const Find=(()=>{
     if(page("log")) Object.keys(S.days).sort().reverse().forEach(k=>entriesOf(k).filter(e=>e.kind==="log"||e.kind==="problem").forEach(e=>add("Log book",e.label,e.action,[shortDate(k),e.by].filter(Boolean).join(" · "),e.resolved===false?tag("warn","Open"):null,to("log"))));
     if(page("todos")) todos().filter(t=>mineToo(t)||lvl()>=1).forEach(t=>add("Jobs",t.text,[t.list,t.section,t.notes,(t.steps||[]).map(s=>s.t).join(" ")].join(" "),[t.area==="home"?"Home":"Work",t.done?"Done":t.due&&shortDate(t.due)].filter(Boolean).join(" · "),null,lvl()>=1&&!t.done?()=>todoDlg(t):to("todos")));
     if(page("requests")) reqs().forEach(r=>add("Requests",r.text,r.details+" "+r.by,r.by,r.status==="open"?tag("warn","Waiting"):null,to("requests",["open","back"].includes(r.status)?"":"old")));
-    if(who()) S.team.forEach(m=>add("People",m.name,m.role+" staff",m.role,null,page("people")?()=>People.open(m.id):to("rota")));
+    if(who()) S.team.forEach(m=>page("people")&&add("People",m.name,m.role+" staff",m.role,null,()=>People.open(m.id)));
     if(page("suppliers")) [...new Set(S.ingredients.map(i=>i.supplier).concat(Object.values(S.suppliers).map(s=>s.name)).filter(Boolean))].forEach(n=>add("Suppliers",n,"supplier","Supplier",null,()=>supplierDlg(n)));
     return out;
   }

@@ -112,6 +112,6 @@ const More=(()=>{
     if(!dir()) return; tipMonths().filter(x=>x.came>x.shared&&dueOf(x.m)<=addDays(k,14)).forEach(x=>add(dueOf(x.m)<k?"fail":"warn","Tips for "+monthName(x.m)+" need sharing out by "+niceDate(dueOf(x.m))+".","biz","tips"));
     const m=mainOf(); if(steps().length&&!m.ok) add("warn","The food safety plan is still a draft.","kitchen","plan"); else if(m.ok&&m.review<=addDays(k,30)) add(m.review<k?"fail":"warn","The food safety plan needs looking at by "+niceDate(m.review)+".","kitchen","plan");
     if(!S.practice){ const g=S.backup&&S.backup.good; if((S.backup&&!S.backup.ok)||(g&&Date.now()-g.at>9*864e5)) add("fail","HQ’s backup hasn’t worked lately.","biz","setup"); }
-    const gaps=hols().filter(h=>hol(h).gaps).length; if(gaps) add("warn",n(gaps,"person has","people have")+" approved time off with no amount of holiday set.","team","leave"); }
+    const gaps=TIMEOFF?hols().filter(h=>hol(h).gaps).length:0; if(gaps) add("warn",n(gaps,"person has","people have")+" approved time off with no amount of holiday set.","team","leave"); }
   return {board,unread,gear,plan,tips,holCard,approve:approveDlg,backups,alerts,split,hol,gearOpen,postDlg,holOpen,left:h=>say(h,hol(h).left)};
 })();

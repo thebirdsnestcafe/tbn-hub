@@ -12,7 +12,7 @@ const Try=(()=>{
   /* the bar along the bottom, and the practice strip along the top */
   function bar(){
     const kids=[];
-    if(S.practice) kids.push(el("div",{class:"prac"},el("b",{text:"Practice"}),el("span",{class:"grow",text:"Made-up data. Nothing here touches the real HQ."}),btn("See it as…",()=>pickWho(),"ghost"),btn("Leave practice",leave,"ghost")));
+    if(S.practice) kids.push(el("div",{class:"prac"},el("b",{text:"Practice"}),el("span",{class:"grow",text:"Made-up data. Nothing here touches the real HQ."}),!S.gate&&btn("See it as…",()=>guard(()=>pickWho()),"ghost"),btn("Leave practice",leave,"ghost")));
     if(S.mayNote&&!S.gate) kids.push(on?el("div",{class:"noting"},el("span",{class:"grow",text:"Tap anything you want to change."}),btn("Whole page",()=>write(null),"ghost"),btn("Stop",()=>start(false),"ghost")):el("button",{class:"notepill",type:"button","aria-label":"Notes and practice",onclick:menu},"Notes",el("span",{class:"long",text:" and practice"})));
     $("try").replaceChildren(...kids); document.body.classList.toggle("notemode",on);
   }

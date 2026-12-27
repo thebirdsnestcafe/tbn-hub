@@ -1,6 +1,6 @@
 /* Keeps the app's own files so it opens without a connection. It never stores café data.
    Always asks for the newest copy, so an update never arrives half old and half new. */
-const V="tbn-29", FILES=["./","index.html","app.css","app.js","shared.js","lightspeed.js","search.js","recipe.js","files.js","changes.js","simple.js","law.js","try.js","report.js","social.js","rota.js","hr.js","people.js","more.js","order.js","words.js","config.js","bird.png","logo-wide.png","logo-stack.png","thumb.png","icon-180.png","icon-512.png","manifest.webmanifest"];
+const V="tbn-32", FILES=["./","index.html","app.css","app.js","shared.js","lightspeed.js","search.js","recipe.js","files.js","changes.js","quotes.js","simple.js","law.js","try.js","report.js","social.js","rota.js","hr.js","people.js","more.js","order.js","words.js","config.js","bird.png","logo-wide.png","logo-stack.png","thumb.png","icon-180.png","icon-512.png","manifest.webmanifest"];
 self.addEventListener("install",e=>{ e.waitUntil(caches.open(V).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:"reload"})))).then(()=>self.skipWaiting())); });
 self.addEventListener("activate",e=>{ e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())); });
 self.addEventListener("fetch",e=>{ const u=new URL(e.request.url); if(e.request.method!=="GET"||u.origin!==location.origin) return;

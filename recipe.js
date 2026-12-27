@@ -1,11 +1,24 @@
-/* Making a recipe: finding an ingredient by typing a few letters */
+/* Making a recipe: finding an ingredient by typing a few letters, and the page a recipe is written on */
 /* A box you type in, with the matches under it. value is "i:<id>" for an ingredient or "r:<id>" for a sub-recipe, or "" until one is picked. */
 let pickerN=0;
+const pence=n=>n>0&&n<0.005?"under 1p":money(n), unitPrice=i=>money(ingCost(i)*BASE[i.base].f)+(i.base==="each"?" each":" per "+BASE[i.base].big);
+const priced=i=>i.packQty>0&&i.packCost>0, slices=i=>i.base==="each"&&i.packQty>1&&(/slice/i.test(i.name+" "+(i.pack||""))||/sourdough|loaf/i.test(i.name)&&!/baguette|roll|bun/i.test(i.name)&&/^\d+\s*g$/i.test(String(i.pack||"").trim())); /* a loaf counted as more than one is counted in slices */
+const packOf=i=>i.base==="each"?r2(i.packQty)+(slices(i)?" slices":""):r2(i.packQty/(i.packQty>=1000?1000:1))+" "+(i.packQty>=1000?BASE[i.base].big:i.base);
+/* How a line's cost is worked out, in words, so nobody has to guess what a "1" means */
+function lineSay(l,o){
+  if(!l||!o) return ""; const q=l.q>0?l.q:0, each=l.k==="i"&&o.base==="each";
+  if(l.u) return "This came across as “"+l.q+" "+l.u+"”, so it isn’t costed. Type the amount again"+(l.k==="i"&&!each?" in "+o.base:"")+".";
+  if(l.k==="r"){ const n=o.portions||1, u=o.yieldUnit||"portion", c=recipeCalc(o).cost/n; return !costs()?"One batch makes "+n+" "+u+".":"A batch costs "+money(recipeCalc(o).cost)+" and makes "+n+" "+u+"."+(q?" "+q+" "+u+" costs "+pence(c*q)+".":""); }
+  if(!costs()) return o.packQty>0?"A pack has "+packOf(o)+".":"";
+  if(!priced(o)) return "No price yet, so this isn’t in the cost.";
+  const word=slices(o)?(q===1?" slice":" slices"):each?"":" "+o.base;
+  return "A pack is "+money(o.packCost)+" for "+packOf(o)+(each&&o.packQty===1?"":", so "+(slices(o)?money(ingCost(o))+" a slice":unitPrice(o)))+"."+(q?" "+q+word+(q===1||!each?" costs ":" cost ")+pence(ingCost(o)*q)+".":"");
+}
 function itemPicker({value,name,skip,onpick}){
-  const SHOW=8, id="pick"+(++pickerN); let pool=null;
+  const SHOW=innerWidth<640?5:8, id="pick"+(++pickerN); let pool=null, from=null;
   const nameOf=v=>{ const [k,x]=v.split(":"), o=k==="r"?recById(x):ingById(x); return o?o.name:""; };
-  const items=()=>{ if(pool) return pool; const used=usageMap(); return pool=[...S.recipes.filter(r=>r.type==="prep"&&r.id!==skip).map(r=>({v:"r:"+r.id,name:r.name,more:"Sub-recipe",hay:r.name.toLowerCase(),used:true})),
-    ...S.ingredients.filter(i=>i.use!==false).map(i=>({v:"i:"+i.id,name:i.name,more:[i.supplier,i.pack].filter(Boolean).join(" · "),hay:(i.name+" "+(i.supplier||"")).toLowerCase(),used:used.has(i.id)}))]; };
+  const items=()=>{ if(pool&&from===S.ingredients) return pool; from=S.ingredients; const used=usageMap(); return pool=[...S.recipes.filter(r=>r.type==="prep"&&r.id!==skip).map(r=>({v:"r:"+r.id,name:r.name,more:"Sub-recipe",cost:()=>money(recipeCalc(r).cost/(r.portions||1))+" per "+(r.yieldUnit||"portion"),hay:r.name.toLowerCase(),used:true})),
+    ...S.ingredients.filter(i=>i.use!==false).map(i=>({v:"i:"+i.id,name:i.name,more:[i.supplier,i.pack].filter(Boolean).join(" · "),cost:()=>priced(i)?unitPrice(i):"No price yet",hay:(i.name+" "+(i.supplier||"")).toLowerCase(),used:used.has(i.id)}))]; };
   const box=el("input",{type:"text",role:"combobox",autocomplete:"off",autocapitalize:"off",spellcheck:"false","aria-expanded":"false","aria-controls":id,"aria-autocomplete":"list","aria-label":"Ingredient or sub-recipe",placeholder:"Type to search"});
   const list=el("div",{class:"picks",id,role:"listbox",hidden:true}); let val=value||"", at=-1, hits=[];
   const label=()=>val?nameOf(val)||(name||"Missing item")+" (not in the list)":"";
@@ -17,23 +30,149 @@ function itemPicker({value,name,skip,onpick}){
     return items().filter(x=>w.every(p=>x.hay.includes(p))).map(x=>[score(x),x]).sort((a,b)=>a[0]-b[0]||a[1].name.localeCompare(b[1].name)).map(x=>x[1]);
   }
   function shut(){ list.hidden=true; at=-1; box.setAttribute("aria-expanded","false"); box.removeAttribute("aria-activedescendant"); }
-  function mark(n){ at=n; [...list.querySelectorAll("[role=option]")].forEach((b,i)=>{ b.setAttribute("aria-selected",String(i===n)); if(i===n){ box.setAttribute("aria-activedescendant",b.id); b.scrollIntoView({block:"nearest"}); } }); }
+  function mark(n,go){ at=n; [...list.querySelectorAll("[role=option]")].forEach((b,i)=>{ b.setAttribute("aria-selected",String(i===n)); if(i===n){ box.setAttribute("aria-activedescendant",b.id); if(go) b.scrollIntoView({block:"nearest"}); } }); }
   function pick(x){ val=x.v; box.value=x.name; shut(); onpick(); }
+  const fresh=t=>ingDlg(null,null,{name:t,done:id=>{ const i=ingById(id); if(i) pick({v:"i:"+id,name:i.name}); }});
+  /* Moves the page once, when the matches first open, and only as far as they need to clear a phone keyboard. Moving it on every letter made the page jump about under your finger. */
+  function room(){ const v=window.visualViewport, end=v?v.offsetTop+v.height:innerHeight, bar=document.querySelector(".top"), top=bar?bar.getBoundingClientRect().bottom:0, by=Math.min(list.getBoundingClientRect().bottom+8-end,box.getBoundingClientRect().top-Math.max(top,0)-8); if(by>0) window.scrollBy(0,by); }
   function draw(){
     const t=box.value.trim(), all=find(t); hits=all.slice(0,SHOW);
     if(!t){ shut(); return; }
-    list.replaceChildren(...(hits.length?hits.map((x,i)=>el("button",{type:"button",role:"option",tabindex:"-1",id:id+"-"+i,"aria-selected":"false",onmousedown:e=>e.preventDefault(),onclick:()=>pick(x)},el("span",{text:x.name}),el("span",{class:"small muted",text:x.more}))):[el("p",{class:"small muted",text:"Nothing matches “"+t+"”. Try fewer letters."})]),
-      ...(all.length>SHOW?[el("p",{class:"small muted",text:(all.length-SHOW)+" more. Type a bit more to narrow it down."})]:[]));
-    list.hidden=false; box.setAttribute("aria-expanded","true"); mark(hits.length?0:-1); if(innerWidth<640) box.scrollIntoView({block:"start"}); /* leaves room for the matches above a phone keyboard */
+    list.replaceChildren(...(hits.length?hits.map((x,i)=>el("button",{type:"button",role:"option",tabindex:"-1",id:id+"-"+i,"aria-selected":"false",onmousedown:e=>e.preventDefault(),onclick:()=>pick(x)},el("span",{text:x.name}),el("span",{class:"small muted",text:[x.more,costs()&&x.cost()].filter(Boolean).join(" · ")}))):[el("p",{class:"small muted",text:"Nothing matches “"+t+"”. Try fewer letters."})]),
+      ...(all.length>SHOW?[el("p",{class:"small muted",text:(all.length-SHOW)+" more. Type a bit more to narrow it down."})]:[]),el("button",{type:"button",class:"new",tabindex:"-1",onmousedown:e=>e.preventDefault(),onclick:()=>{ shut(); fresh(t); }},el("span",{text:"Add “"+t+"” as a new ingredient"})));
+    const first=list.hidden; list.hidden=false; box.setAttribute("aria-expanded","true"); mark(hits.length?0:-1); if(first) room();
   }
   box.addEventListener("input",()=>{ if(val){ val=""; onpick(true); } draw(); });
   box.addEventListener("focus",()=>{ if(val) box.select(); });
   box.addEventListener("blur",shut);
   box.addEventListener("keydown",e=>{
     if(list.hidden){ if(e.key==="ArrowDown"&&!val) draw(); return; }
-    if(e.key==="ArrowDown"||e.key==="ArrowUp"){ e.preventDefault(); if(hits.length) mark((at+(e.key==="ArrowDown"?1:hits.length-1))%hits.length); }
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){ e.preventDefault(); if(hits.length) mark((at+(e.key==="ArrowDown"?1:hits.length-1))%hits.length,true); }
     else if(e.key==="Enter"){ e.preventDefault(); if(hits[at]) pick(hits[at]); }
     else if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); shut(); }
   });
   return {box,list,get value(){return val;},label,typed:()=>box.value.trim()};
 }
+
+/* A recipe on a page of its own. The page is built once and kept, so news arriving from Google never wipes what someone is typing. */
+const RecipePage=(()=>{
+  let page=null; /* {node,save,dirty,y} */
+  const on=()=>!!page, shown=()=>!!page&&page.node.isConnected, busy=()=>!!page&&page.dirty, drop=()=>{ page=null; };
+  const view=()=>page?[page.node]:null;
+  function back(){ const y=page?page.y:0; drop(); render(); window.scrollTo(0,y); }
+  /* Leaving with something unsaved asks first */
+  function leave(fn){
+    const off=()=>{ const n=page&&page.node; drop(); fn(); if(!page&&n&&n.isConnected) render(); };
+    if(!page||!page.dirty) return off();
+    openDlg("Save this recipe?",el("p",{text:"You’ve made changes that aren’t saved yet."}),[
+      el("button",{class:"btn",type:"button",text:"Save recipe",onclick:async()=>{ closeDlg(); if(await page.save(true)) off(); }}),
+      el("button",{class:"btn quiet",type:"button",text:"Don’t save",onclick:()=>{ closeDlg(); off(); }}),cancelBtn()]);
+  }
+  const card=(title,...kids)=>el("section",{class:"card pad1"},el("div",{class:"cardh"},el("h3",{text:title})),el("div",{class:"in stack"},kids));
+
+  function open(rec,asType,idea){
+    if(page) return leave(()=>open(rec,asType,idea)); closeDlg();
+    const d=rec||{status:idea?"Developing":"",name:"",type:asType||"dish",section:"",portions:1,price:0,lines:[],also:[],method:"",tillName:"",prepPar:0,zeroVat:false,onMenu:false};
+    const me={node:null,save:null,dirty:false,y:window.scrollY}, touch=()=>{ me.dirty=true; };
+    const name=el("input",{type:"text",maxlength:"80",value:d.name});
+    const type=el("select",null,[["dish","Menu item we sell"],["prep","Sub-recipe used in other recipes"]].map(([v,t])=>el("option",{value:v,text:t,selected:d.type===v})));
+    const section=el("input",{type:"text",maxlength:"40",value:d.section||"",list:"secs"}), dls=el("datalist",{id:"secs"},[...new Set(S.recipes.map(r=>r.section).filter(Boolean))].sort().map(s=>el("option",{value:s})));
+    const portions=el("input",{type:"text",inputmode:"decimal",value:String(d.portions||1)});
+    const yunit=el("select",null,["portion","g","ml","each"].map(u=>el("option",{value:u,text:u,selected:(d.yieldUnit||"portion")===u})));
+    const price=el("input",{type:"text",inputmode:"decimal",value:d.price?String(d.price):""});
+    const zero=el("input",{type:"checkbox",checked:!!d.zeroVat}), live=el("select",null,[["off","Not on the menu"],["dev","Being developed"],["on","On the menu now"]].map(([v,t])=>el("option",{value:v,text:t,selected:v===menuState(d)})));
+    const waste=el("input",{type:"text",inputmode:"decimal",value:d.wastage!=null?String(d.wastage):"",placeholder:String(wasteOf(null)*100)});
+    const tgt=el("input",{type:"text",inputmode:"decimal",value:d.targetGP!=null?String(d.targetGP):"",placeholder:String(Math.round(targetGP()*100))});
+    const till=el("input",{type:"text",maxlength:"80",value:d.tillName||""});
+    const par=el("input",{type:"text",inputmode:"decimal",value:d.prepPar?String(d.prepPar):""});
+    const ta=(v,max)=>{const t=el("textarea",{maxlength:String(max||600)}); t.value=v||""; return t;};
+    const method=ta(d.method,3000), storage=ta(d.storage), plating=ta(d.plating), algNote=ta(d.allergenNote);
+    const shelf=el("input",{type:"text",maxlength:"80",value:d.shelf||""}), mname=el("input",{type:"text",maxlength:"80",value:d.menuName||"",placeholder:d.name});
+    const linesBox=el("div"), sum=el("p",{class:"banner sofar"}), whatGoes=el("h3"), whatFor=el("p",{class:"small muted"}), makes=el("span"), preview=el("p",{class:"banner"}), rows=[];
+
+    /* ----- what goes in it ----- */
+    const partOf=v=>{ if(!v) return null; const [k,id]=v.split(":"); return k==="r"?recById(id):ingById(id); };
+    function unitOf(v){ if(!v) return ""; const o=partOf(v); if(v[0]==="i"&&o&&slices(o)) return "slices"; const [k,id]=v.split(":"); if(k==="r"){const s=recById(id); return s?(s.yieldUnit||"portion"):"";} const i=ingById(id); return i?i.base:""; }
+    function addLine(l){
+      const row={orig:l||null};
+      const rm=()=>el("button",{type:"button","aria-label":"Remove line",text:"✕",onclick:()=>{rows.splice(rows.indexOf(row),1); row.node.remove(); touch(); calc();}});
+      if(l&&l.k==="x"){ row.x=l; row.node=el("div",{class:"line"},el("span",{class:"small",text:l.n+(costs()?" (typed cost, "+money(l.c)+" each)":" (typed in)")}),el("span",{class:"small",text:String(l.q)}),el("span",{class:"small muted",text:l.unit||""}),rm()); }
+      else{
+        const sel=itemPicker({value:l?l.k+":"+l.id:"",name:l&&l.n,skip:rec&&rec.id,onpick:cleared=>{ touch(); u.textContent=unitOf(sel.value); calc(); if(!cleared) q.focus(); }});
+        const q=el("input",{type:"text",inputmode:"decimal","aria-label":"How much",value:l?String(l.q):""}), u=el("span",{class:"small muted",text:(l&&l.u)||unitOf(sel.value)});
+        const how=el("p",{class:"small muted how"}); row.sel=sel; row.q=q; row.node=el("div",{class:"line item"},sel.box,q,u,rm(),sel.list,how);
+        row.say=()=>{ const n=num(q.value), o=row.orig, v=sel.value, same=o&&o.u&&o.k+":"+o.id===v&&o.q===n; how.textContent=lineSay(v&&{k:v[0],q:n,u:same?o.u:""},partOf(v)); how.hidden=!how.textContent; };
+        q.addEventListener("keydown",e=>{ if(e.key==="Enter"&&num(q.value)>0){ e.preventDefault(); if(row===rows[rows.length-1]) addLine(null); const n=rows[rows.indexOf(row)+1]; if(n&&n.sel) n.sel.box.focus(); } });
+        q.addEventListener("input",()=>{ if(row.orig&&row.orig.u) u.textContent=unitOf(sel.value); calc(); });
+      }
+      rows.push(row); linesBox.append(row.node);
+    }
+    const collect=any=>rows.map(r=>{ if(r.x) return r.x; if(!r.sel.value) return null; const [k,id]=r.sel.value.split(":"); let q=num(r.q.value); if(!(q>0)){ if(!any) return null; q=1; }
+      const o=r.orig, out={k,id,q}; if(o&&o.k===k&&o.id===id){ if(o.n) out.n=o.n; if(o.a) out.a=o.a; if(o.note) out.note=o.note; if(o.u&&o.q===q) out.u=o.u; } return out; }).filter(Boolean);
+
+    /* ----- the 14 allergens -----
+       Ticks from the ingredients can't be taken off here. Anyone writing the recipe can add more. A blank box is only ever a "no" once every label has been checked. */
+    const also=new Set(d.also||[]), algSay=el("p",{class:"banner"});
+    const algs=ALLERGENS.map(([k,t])=>{ const box=el("input",{type:"checkbox",onchange:()=>{ box.checked?also.add(k):also.delete(k); drawAlg(); }}), why=el("span",{class:"small muted"}); return {k,box,why,node:el("label",{class:"alg"},box,el("span",null,el("span",{text:t}),why))}; });
+    function drawAlg(){
+      const L=collect(true), has={}, may={}, nameOf=l=>{ const o=l.k==="r"?recById(l.id):l.k==="i"?ingById(l.id):null; return o?o.name:l.n||"an old item"; };
+      L.forEach(l=>{ const c=calcRecipe({name:nameOf(l),lines:[l]},ingById,recById); c.contains.forEach(a=>{ (has[a]=has[a]||[]).push(nameOf(l)); }); c.may.forEach(a=>{ (may[a]=may[a]||[]).push(nameOf(l)); }); });
+      const c=calcRecipe({name:"This recipe",lines:L},ingById,recById), ready=algReady(c), list=a=>{ const n=[...new Set(a)]; return n.slice(0,3).join(", ")+(n.length>3?" and "+(n.length-3)+" more":""); };
+      algs.forEach(a=>{ const h=has[a.k]; a.box.disabled=!!h; a.box.checked=!!h||also.has(a.k); a.node.className="alg"+(a.box.checked?" yes":may[a.k]?" may":"");
+        a.why.textContent=h?"In "+list(h):(also.has(a.k)?"Added by hand":may[a.k]?"May contain, from "+list(may[a.k]):ready?"Not in any ingredient":"Not known yet"); });
+      const names=uncheckedNames(c).filter(x=>x!=="This recipe (no ingredients)");
+      algSay.className="banner"+(ready?" good":""); algSay.textContent=!L.length?"Add the ingredients and these will tick themselves.":ready?"Every label is checked, so a blank box means it isn’t in any of the ingredients.":"A blank box doesn’t mean free from. "+(names.length===1?"This still needs its label checking: ":"These still need their labels checking: ")+names.slice(0,5).join(", ")+(names.length>5?" and "+(names.length-5)+" more":"")+".";
+    }
+
+    /* ----- costs ----- */
+    const priceWrap=el("div",{class:"two"},costs()&&field("Menu price in £, with VAT",price),field("Name on the till, if different",till));
+    const gpWrap=el("div",{class:"two"},field("Wastage allowance, %",waste),field("Profit target, %",tgt));
+    const zeroW=lvl()>=2&&el("label",{class:"c"},zero,"No VAT on this item"), yWrap=field("Measured in",yunit);
+    const sell=card("On the menu",field("Where is it up to?",live),priceWrap,zeroW,gpWrap,field("Name customers see on the menu, if different",mname),el("p",{class:"small muted",text:"Customers’ allergens and the printed menu only ever use dishes that are on the menu now."}));
+    const costCard=costs()&&card("What it costs",preview);
+    function calc(){
+      const prep=type.value==="prep"; sell.hidden=prep; gpWrap.hidden=!costs()||lvl()<2; yWrap.hidden=!prep; const n=num(portions.value)||1;
+      whatGoes.textContent=prep?"What goes in one batch?":"What goes in this dish?"; makes.textContent=prep?"One batch makes":"How many portions does it make?";
+      whatFor.textContent=(prep?"":n===1?"Put in what one portion uses. ":"Put in what all "+n+" portions use. ")+"Weights in grams, liquids in ml, or a count.";
+      rows.forEach(r=>{ if(r.say) r.say(); }); drawAlg(); sum.hidden=!costs()||!collect().length; if(!costs()) return;
+      const tmp={portions:num(portions.value)||1,price:prep?0:num(price.value)||0,zeroVat:zero.checked,wastage:num(waste.value),targetGP:num(tgt.value),lines:collect()};
+      if(!tmp.lines.length){ preview.textContent="Add ingredients and amounts to see the cost."; return; }
+      const pc=portionCost(tmp), g=gpOf(tmp), gap=gapIn(recipeCalc(tmp))?"Some lines can’t be costed, so the real cost is higher. ":"";
+      sum.textContent=gap+(prep?"So far a batch costs "+money(recipeCalc(tmp).cost)+", "+pence(pc)+" per "+yunit.value+".":"So far it costs "+money(recipeCalc(tmp).cost)+" to make"+(n===1?"":", "+money(pc)+" a portion")+". With wastage, "+money(costW(tmp))+(n===1?"":" a portion")+". "+(g==null?"Add a menu price to see the profit.":"Sold at "+money(tmp.price)+", it makes "+pct(g)+" gross profit."));
+      preview.textContent=gap+(prep?"Costs "+money(recipeCalc(tmp).cost)+" a batch, "+(pc<0.1?"£"+pc.toFixed(4):money(pc))+" per "+yunit.value+"."
+        :"Costs "+money(pc)+" a portion, "+money(costW(tmp))+" with wastage."+(g==null?"":" Makes "+pct(g)+" gross profit.")+" To hit "+pct(tgtOf(tmp))+", charge "+money(recPrice(tmp))+".");
+    }
+    (d.lines||[]).forEach(addLine); if(!rows.length) addLine(null);
+    [portions,price,waste,tgt].forEach(n=>n.addEventListener("input",calc)); [zero,type,yunit].forEach(n=>n.addEventListener("change",calc)); calc();
+
+    /* ----- saving ----- */
+    async function save(stay){
+      const stop=(t,n)=>{ toast(t); if(n) n.focus(); return false; };
+      if(!name.value.trim()) return stop("Give the recipe a name.",name);
+      const lost=rows.find(r=>!r.x&&!r.sel.value&&(r.sel.typed()||num(r.q.value)>0)); if(lost) return stop(lost.sel.typed()?"Pick “"+lost.sel.typed()+"” from the list, or clear that line.":"Say what that amount is for, or clear the line.",lost.sel.box);
+      const blank=rows.find(r=>!r.x&&r.sel.value&&!(num(r.q.value)>0)); if(blank) return stop("Type an amount in numbers for "+blank.sel.label()+".",blank.q);
+      if(!(num(portions.value)>0)) return stop(type.value==="prep"?"Say how much one batch makes.":"Say how many portions it makes.",portions);
+      const prep=type.value==="prep";
+      const data={name:name.value.trim(),type:type.value,section:section.value.trim(),portions:num(portions.value)||1,yieldUnit:prep?yunit.value:"portion",
+        price:prep?0:(num(price.value)||0),zeroVat:zero.checked,onMenu:!prep&&live.value==="on",status:live.value==="dev"&&!prep?"Developing":d.status==="Developing"?"":d.status||"",wastage:num(waste.value),targetGP:num(tgt.value),lines:collect(),also:[...also],method:method.value.trim(),plating:plating.value.trim(),
+        allergenNote:algNote.value.trim(),menuName:prep?"":mname.value.trim(),storage:storage.value.trim(),shelf:shelf.value.trim(),tillName:till.value.trim(),prepPar:num(par.value)||0};
+      if(prep){ data.live=true; } if(!costs()) delete data.price; if(!costs()||lvl()<2) ["wastage","targetGP","zeroVat"].forEach(k=>{ delete data[k]; });
+      saveBtn.disabled=true; const ok=await saveDoc("recipes",rec&&rec.id,data,rec&&{exists:true,v:rec.v}); saveBtn.disabled=false; if(!ok) return false;
+      me.dirty=false; toast("Recipe saved"); if(!stay&&page===me) back(); return true;
+    }
+    me.save=save; const saveBtn=el("button",{class:"btn savefab",type:"button",text:"Save recipe",onclick:()=>save()});
+    const extra=el("div",{class:"bar"},rec&&btnTo("See the recipe card",()=>recipeCard(rec)),
+      rec&&lvl()>=2&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+rec.name+"?","It comes off the costing, allergen list and prep list.","Remove",async()=>{ if(await delDoc("recipes",rec.id)&&page===me) back(); })}));
+    me.node=el("div",{class:"recpage"},crumb(rec?rec.name:d.type==="prep"?"Add a sub-recipe":"Add a recipe",rec?"Edit recipe":"",()=>leave(()=>{ render(); window.scrollTo(0,me.y); })),
+      el("div",{class:"rcols"},
+        el("div",null,card("The basics",field("Name",name),el("div",{class:"two"},field("What is it?",type),field("Category",section)),dls,el("div",{class:"two"},el("label",{class:"f"},makes,portions),yWrap)),
+          el("section",{class:"card pad1"},el("div",{class:"cardh"},whatGoes),el("div",{class:"in stack"},whatFor,linesBox,el("div",{class:"bar"},btnTo("Add a line",()=>{addLine(null); rows[rows.length-1].sel.box.focus();})),sum)),
+          card("How to make it",field("Method",method),field("Plating and service",plating),el("div",{class:"two"},field("Storage",storage),field("Shelf life",shelf)),field("Keep this many ready each day (puts it on the prep list)",par))),
+        el("div",null,card("Allergens",algSay,el("div",{class:"algs"},algs.map(a=>a.node)),field("Allergen and must-know notes",algNote)),costCard,sell)),extra,saveBtn);
+    me.node.addEventListener("input",touch); me.node.addEventListener("change",touch);
+    page=me; render(); window.scrollTo(0,0); if(!rec) name.focus({preventScroll:true});
+  }
+  return {on,shown,busy,drop,view,leave,open};
+})();
+/* The way in from everywhere else in HQ */
+function recipeDlg(rec,asType,idea){ RecipePage.open(rec,asType,idea); }

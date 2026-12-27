@@ -4,15 +4,15 @@
    It only changes what is shown first. Who may open what is still decided by mayOpen() and by the server. */
 const Simple=(()=>{
   const store={get(k){ try{ return JSON.parse(localStorage.getItem(k)||"[]"); }catch(e){ return []; } },set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }};
-  let at="", last=null; /* at: "" is Today, "more" is Everything else, "week" is looking back over the week */
+  let at="", last=null, costing=false; /* costing: the Menu page is showing Costing instead of the dish cards */ /* at: "" is Today, "more" is Everything else, "week" is looking back over the week */
   const on=()=>!window.TBN_FULL&&!S.gate&&lvl()<2;
   const pages=()=>NAV.flatMap(g=>g[2].filter(mayOpen).map(t=>({group:g[0],tab:t[0],name:t[1]})));
   const find=tab=>pages().find(p=>p.tab===tab);
 
   /* ---------- where people are ---------- */
-  const home=()=>guard(()=>{ at=""; go2("home","home"); }), more=()=>guard(()=>{ at="more"; go2("home","home"); });
+  const home=()=>guard(()=>{ at=""; go2("home","home"); }), more=()=>guard(()=>{ at="more"; go2("home","home"); }), menu=()=>guard(()=>{ costing=false; go2("menu","recipes"); });
   function week(){ guard(()=>{ at="week"; S.ck={page:"week"}; go2("kitchen","today"); }); }
-  const open=p=>p.tab==="today"?week():go(p.group,p.tab);
+  const open=p=>p.tab==="today"?week():p.tab==="recipes"?menu():go(p.group,p.tab);
   /* Runs before every draw. Today's checks live on the Today page, so the day page only opens for closing the day. */
   function route(){
     if(!on()) return; const id=S.me?S.me.id:null;
@@ -20,12 +20,13 @@ const Simple=(()=>{
     if(!id||S.tab!=="today") return; const c=S.ck;
     if((c.page==="day"&&c.day===today()&&!c.close)||(c.page==="week"&&at!=="week")){ at=""; S.group="home"; S.tab="home"; }
   }
-  const BAR={T:["allergens","rota"],C:["prep","allergens"],M:["allergens","rota"],"-":["allergens"]}, ICON={allergens:"allergens",rota:"team",prep:"menu"};
+  /* The menu for each role. WIDE ones drop into More on a phone. COSTING pages are opened from the Costing side of the Menu page. */
+  const BAR={T:["allergens","board","todos"],C:["prep","allergens","recipes","board","todos","requests"],M:["allergens","recipes","board","todos","requests"],"-":["allergens"]}, WIDE=["board","todos","requests"], COSTING=["onmenu","subs","ingredients","tocheck","menugp","prices"], ICON={allergens:"allergens",prep:"prep",recipes:"menu",board:"board",todos:"todos",requests:"requests"};
   function nav(){
     document.body.dataset.simple=on()?S.me?"on":"door":""; if(!on()) return;
-    const mid=BAR[role()].map(find).filter(Boolean), cur=mid.some(p=>p.tab===S.tab)?S.tab:!S.me||(S.tab==="home"&&at!=="more")||(S.tab==="today"&&at!=="week")?"now":"more";
-    const b=(key,icon,name,fn)=>el("div",{class:"navg"+(cur===key?" on":"")},el("button",{type:"button","data-g":icon,"aria-current":cur===key?"page":null,onclick:fn},el("span",{class:"ic","aria-hidden":"true"}),name));
-    $("tabs").replaceChildren(b("now","kitchen","Today",S.me?home:()=>go("kitchen","today")),...mid.map(p=>b(p.tab,ICON[p.tab],p.name,()=>open(p))),...(S.me?[b("more","more","More",more)]:[]));
+    const mid=BAR[role()].map(find).filter(Boolean), cur=mid.some(p=>p.tab===S.tab)?S.tab:COSTING.includes(S.tab)&&mid.some(p=>p.tab==="recipes")?"recipes":!S.me||(S.tab==="home"&&at!=="more")||(S.tab==="today"&&at!=="week")?"now":"more";
+    const b=(key,icon,name,fn)=>el("div",{class:"navg"+(cur===key?" on":"")+(WIDE.includes(key)?" wide":key==="more"&&WIDE.includes(cur)?" also":"")},el("button",{type:"button","data-g":icon,"aria-current":cur===key?"page":null,onclick:fn},el("span",{class:"ic","aria-hidden":"true"}),name));
+    $("tabs").replaceChildren(b("now","kitchen","Today",S.me?home:()=>go("kitchen","today")),...mid.map(p=>b(p.tab,ICON[p.tab],p.tab==="recipes"?"Menu":p.name,()=>open(p))),...(S.me?[b("more","more","More",more)]:[]));
     $("sub").replaceChildren();
   }
 
@@ -98,7 +99,7 @@ const Simple=(()=>{
   function nowPage(){
     const k=today(), L=listsFor(k), n=next(k,L), so=dayClosed(k), h=new Date().getHours(), shift=rotaFor(new Date()).find(x=>x.m.id===S.me.id), my=L.filter(l=>part(l,k,true).total), theirs=L.filter(l=>!part(l,k,true).total), acts=openActions(), more2=dayClosed(k)?[]:EXTRA.filter(l=>!L.includes(l)&&ckItems(l).length), food=more2.filter(l=>owners(l).includes(S.me.id)), helpers=more2.filter(l=>!mine(l)), rest=more2.filter(l=>!food.includes(l)&&!helpers.includes(l));
     const inside=[el("span",{class:"grow"},el("span",{class:"small",text:n.done?"":"Do this next"}),el("span",{class:"big",text:n.title}),el("span",{text:n.sub})),!n.done&&el("span",{class:"chev","aria-hidden":"true",text:"›"})];
-    const past=lvl()>=1?daysBetween(dayKey(daysAgo(7)),dayKey(daysAgo(1))).filter(d=>!dayClosed(d)).length:0, off=lvl()>=1&&boss()?askedLeave().length:0, told=find("requests")?reqs().filter(r=>["yes","no","done","back"].includes(r.status)).length:0, jobs=todos().filter(t=>mineToo(t)&&!t.done&&t.due&&t.due<=k).length;
+    const past=lvl()>=1?daysBetween(dayKey(daysAgo(7)),dayKey(daysAgo(1))).filter(d=>!dayClosed(d)).length:0, off=TIMEOFF&&lvl()>=1&&boss()?askedLeave().length:0, told=find("requests")?reqs().filter(r=>["yes","no","done","back"].includes(r.status)).length:0, jobs=todos().filter(t=>mineToo(t)&&!t.done&&t.due&&t.due<=k).length;
     const also=[past&&["warn",past===1?"One day in the last week isn’t closed":past+" days in the last week aren’t closed",week],told&&["warn",told===1?"You have an answer to a request":"You have answers to "+told+" requests",()=>go("home","requests")],off&&["warn",off===1?"Someone has asked for time off":off+" people have asked for time off",()=>go("team","leave")],jobs&&["warn",jobs===1?"You have 1 job today":"You have "+jobs+" jobs today",()=>go("home","todos")]].filter(Boolean);
     return [el("div",{class:"hello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),el("div",{class:"muted",text:longDate(k)+(shift?". You’re on "+shift.s.s+" to "+shift.s.e+".":"")})),
       pointer("now"),...More.unread(),
@@ -120,14 +121,31 @@ const Simple=(()=>{
   const WHAT={today:["This week’s checks","Look back, finish a missed day, and weekly reviews"],prep:["Prep","What to make and how much"],allergens:["Allergens","What’s in each dish"],log:["Log book","Everything that’s been written down"],gear:["Equipment log","Repairs and services"],plan:["Food safety plan","How we keep food safe"],count:["Count stock","How much we have left"],waste:["Waste","Write down what was thrown away"],sunday:["Weekly order","Make the order for each supplier"],orders:["Low stock","What’s running out"],suppliers:["Suppliers","Phone numbers and order days"],
     onmenu:["On the menu","Which dishes we’re selling"],recipes:["Recipes","How to make each dish"],subs:["Sub-recipes","Sauces, mixes and bases"],ingredients:["Ingredients","Packs and allergen labels"],tocheck:["To check","Gaps in the recipes"],menugp:["Menu profit","What each dish makes"],prices:["Prices","What ingredients cost"],rota:["Rota","Who’s working when"],roles:["Roles and tasks","Who does what"],leave:["Time off","Ask for a holiday"],times:["Timesheets","Hours worked"],
     todos:["To-do list","Jobs for you"],requests:["Requests","Ask for something and see the answer"],board:["Noticeboard","Messages for the team"],cash:["Cash up","Count the till"],records:["Records","Reports for an inspector"],files:["Documents","Certificates and policies"],hrdocs:["HR documents","Forms and policies"],training:["Training","Who’s done what"],sheets:["Check sheets","Sheets to print"]};
-  const PARTS=[["Food safety",["today","allergens","log","plan","gear","records","files"]],["Kitchen",["prep","count","waste","onmenu","recipes","subs","ingredients","tocheck","menugp","prices"]],["Ordering",["sunday","orders","suppliers"]],["Team",["rota","leave","times","roles","board","todos","requests"]],["Money",["cash"]]];
+  const PARTS=[["Food safety",["today","allergens","log","plan","gear","records","files"]],["Kitchen",["prep","count","waste"]],["Ordering",["sunday","orders","suppliers"]],["Team",["rota","leave","times","roles","board","todos","requests"]],["Money",["cash"]]];
+  const KEEP=["today","log","plan","prep","count","waste"]; /* what stays in plain sight under More. The rest is folded away underneath. */
   const about=p=>WHAT[p.tab]||[p.name,""];
   function morePage(){
-    const bar=BAR[role()], left=pages().filter(p=>p.tab!=="home"&&!bar.includes(p.tab)), known=PARTS.flatMap(x=>x[1]), al=lvl()>=1?alerts():[];
+    const bar=BAR[role()], left=pages().filter(p=>p.tab!=="home"&&!bar.includes(p.tab)&&!COSTING.includes(p.tab)), small=bar.filter(t=>WIDE.includes(t)).map(find).filter(Boolean), known=PARTS.flatMap(x=>x[1]), al=lvl()>=1?alerts():[];
     const row=p=>{ const w=about(p); return el("button",{class:"row",type:"button",onclick:()=>open(p)},el("span",{class:"grow"},el("span",{class:"label",text:w[0]}),w[1]&&el("div",{class:"small muted",text:w[1]})),el("span",{class:"chev","aria-hidden":"true",text:"›"})); };
-    return [el("h2",{text:"Everything else"}),el("p",{class:"muted",text:"Tap one to open it. “Today” always takes you back to the checks."}),
-      ...PARTS.map(([n,t])=>[n,t.map(x=>left.find(p=>p.tab===x)).filter(Boolean)]).concat([["Other",left.filter(p=>!known.includes(p.tab))]]).filter(x=>x[1].length).map(([n,ps])=>el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:n})),ps.map(row))),
+    const cards=L=>PARTS.map(([n,t])=>[n,t.map(x=>L.find(p=>p.tab===x)).filter(Boolean)]).concat([["Other",L.filter(p=>!known.includes(p.tab))]]).filter(x=>x[1].length).map(([n,ps])=>el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:n})),ps.map(row))), rest=left.filter(p=>!KEEP.includes(p.tab));
+    return [el("h2",{text:"More"}),el("p",{class:"muted",text:"Tap one to open it. “Today” always takes you back to the checks."}),
+      small.length>0&&el("section",{class:"card onsmall"},el("div",{class:"cardh"},el("h3",{text:"Team"})),small.map(row)),
+      ...cards(left.filter(p=>KEEP.includes(p.tab))),rest.length>0&&el("details",{class:"donebox","data-k":"rest"},el("summary",{text:"Other pages ("+rest.length+")"}),cards(rest)),
       al.length>0&&el("details",{class:"donebox","data-k":"later"},el("summary",{text:"Reminders ("+al.length+")"}),alertRows(al))].filter(Boolean);
+  }
+
+  /* ---------- the menu: how to make each dish, and what it costs ---------- */
+  function menuPage(){
+    const dishes=S.recipes.filter(r=>r.type==="dish"), subs=find("subs")?S.recipes.filter(r=>r.type==="prep"):[], live=dishes.filter(onMenu), by=(a,b)=>a.name.localeCompare(b.name), tab=(on,t,fn)=>el("button",{class:"chip pick",type:"button","aria-pressed":String(on),text:t,onclick:fn}), swap=v=>()=>guard(()=>{ costing=v; S.q=""; render(); });
+    const top=[el("h2",{text:"Menu"}),el("div",{class:"chips"},tab(!costing,"Dish cards",swap(false)),tab(costing,"Costing",swap(true)))], box=el("div");
+    const rows=(L,small,fn)=>el("div",{class:"sheet"},L.map(r=>el("button",{class:"row",type:"button",onclick:()=>fn(r)},el("span",{class:"grow"},el("span",{class:"label",text:r.name}),el("div",{class:"small muted",text:small(r)})),costing&&costs()&&r.type==="dish"&&gpTag(gpOf(r),r),el("span",{class:"chev","aria-hidden":"true",text:"›"}))));
+    const word=r=>[r.section,r.method?"":"no method written yet",algReady(recipeCalc(r))?"":"allergens not checked"].filter(Boolean).join(" · "), cost=r=>{ const c=recipeCalc(r), n=(r.lines||[]).length; return [r.section,!costs()?n+" ingredient"+(n===1?"":"s"):r.type==="prep"?"costs "+money(c.cost)+" a batch":"costs "+money(costW(r))+" with wastage"+(r.price?", sells at "+money(r.price):""),costs()&&gapIn(c)?"check costing":""].filter(Boolean).join(" · "); };
+    const fill=()=>{ const f=L=>L.filter(r=>matchQ(r.name)).sort(by), fn=costing?r=>recipeDlg(r):r=>recipeCard(r), small=costing?cost:word, A=f(live), B=f(dishes.filter(r=>!onMenu(r))), C=f(subs), q=!!S.q.trim(), part=(t,L,k)=>!L.length?null:el("details",{class:"donebox","data-k":k,open:q||(k==="mOff"&&!live.length)},el("summary",{text:t+" ("+L.length+")"}),rows(L,small,fn));
+      box.replaceChildren(...[A.length>0&&el("h3",{text:"On the menu now"}),A.length>0&&rows(A,small,fn),part("Not on the menu",B,"mOff"),part("Sauces, mixes and bases",C,"mSub"),A.length+B.length+C.length===0&&el("div",{class:"sheet"},emptyRow(q?"Nothing matches.":"No recipes yet."))].filter(Boolean)); };
+    fill(); const links=COSTING.map(find).filter(Boolean);
+    return [...top,el("p",{class:"muted",text:costing?"Make a new recipe, or open one to change it.":"Tap a dish to see what goes in it and how to make it."}),
+      costing&&el("div",{class:"bar"},btnTo("Make a new recipe",()=>recipeDlg(null,"dish"),true),find("subs")&&btnTo("New sauce or mix",()=>recipeDlg(null,"prep"))),el("div",{class:"bar"},searchBox("Search dishes",fill)),box,
+      costing&&links.length>0&&el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:"More for recipes"})),links.map(p=>ckRow(null,about(p)[0],about(p)[1],()=>open(p))))].filter(Boolean);
   }
 
   /* ---------- for directors: who does what ---------- */
@@ -160,8 +178,9 @@ const Simple=(()=>{
       if(!locked) out.splice(1,0,el("div",{class:"howrow"},pointer(k),c.page==="list"&&k==="q"&&progress(c)));
       return out;
     }
+    if(S.tab==="recipes"&&find("recipes")) return menuPage();
     if(BAR[role()].includes(S.tab)) return v();
-    const p=find(S.tab), w=p&&about(p); return [el("button",{class:"btn quiet backbtn",type:"button",text:"‹ More",onclick:more}),...v()].filter(()=>w);
+    const p=find(S.tab), w=p&&about(p), side=COSTING.includes(S.tab); return [el("button",{class:"btn quiet backbtn",type:"button",text:side?"‹ Costing":"‹ More",onclick:side?()=>guard(()=>{ costing=true; go2("menu","recipes"); }):more}),...v()].filter(()=>w);
   }
   /* Your own questions stay on top. Other people's are folded away underneath, still there if you need to help. */
   function split(c,out){
