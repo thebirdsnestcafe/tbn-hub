@@ -21,10 +21,10 @@ const Simple=(()=>{
     if((c.page==="day"&&!c.close&&(c.day===today()||at!=="week"))||(c.page==="week"&&at!=="week")){ if(c.page==="day") day=c.day<today()?c.day:null; at=""; S.group="home"; S.tab="home"; } /* finishing with another day's list goes back to that day */
   }
   /* The menu for each role. WIDE ones drop into More on a phone. COSTING pages are opened from the Costing side of the Menu page. */
-  const BAR={T:["allergens","board","todos"],C:["prep","allergens","recipes","board","todos","requests"],M:["allergens","recipes","board","todos","requests"],"-":["allergens"]}, WIDE=["board","todos","requests"], COSTING=["onmenu","subs","ingredients","tocheck","menugp","prices"], ICON={allergens:"allergens",prep:"prep",recipes:"menu",board:"board",todos:"todos",requests:"requests"};
+  const BAR={T:["allergens","board","todos"],C:["prep","allergens","recipes","board","todos","requests"],M:["allergens","recipes","hrhome","board","todos","requests"],"-":["allergens"]}, WIDE=["board","todos","requests"], COSTING=["onmenu","subs","ingredients","tocheck","menugp","prices"], ICON={allergens:"allergens",prep:"prep",recipes:"menu",board:"board",todos:"todos",requests:"requests",hrhome:"hr"}, HRTABS=["training","starters","sheets","hrdocs"]; /* opened from the HR page */
   function nav(){
     document.body.dataset.simple=on()?S.me?"on":"door":""; if(!on()) return;
-    const mid=BAR[role()].map(find).filter(Boolean), cur=mid.some(p=>p.tab===S.tab)?S.tab:COSTING.includes(S.tab)&&mid.some(p=>p.tab==="recipes")?"recipes":!S.me||(S.tab==="home"&&at!=="more")||(S.tab==="today"&&at!=="week")?"now":"more";
+    const mid=BAR[role()].map(find).filter(Boolean), cur=mid.some(p=>p.tab===S.tab)?S.tab:HRTABS.includes(S.tab)&&mid.some(p=>p.tab==="hrhome")?"hrhome":COSTING.includes(S.tab)&&mid.some(p=>p.tab==="recipes")?"recipes":!S.me||(S.tab==="home"&&at!=="more")||(S.tab==="today"&&at!=="week")?"now":"more";
     const b=(key,icon,name,fn)=>el("div",{class:"navg"+(cur===key?" on":"")+(WIDE.includes(key)?" wide":key==="more"&&WIDE.includes(cur)?" also":"")},el("button",{type:"button","data-g":icon,"aria-current":cur===key?"page":null,onclick:fn},el("span",{class:"ic","aria-hidden":"true"}),name));
     $("tabs").replaceChildren(b("now","kitchen","Today",S.me?home:()=>go("kitchen","today")),...mid.map(p=>b(p.tab,ICON[p.tab],p.tab==="recipes"?"Menu":p.name,()=>open(p))),...(S.me?[b("more","more","More",more)]:[]));
     $("sub").replaceChildren();
@@ -145,12 +145,12 @@ const Simple=(()=>{
   /* ---------- everything else ---------- */
   const WHAT={today:["This week’s checks","Look back, finish a missed day, and weekly reviews"],prep:["Prep","What to make and how much"],allergens:["Allergens","What’s in each dish"],log:["Log book","Everything that’s been written down"],gear:["Equipment log","Repairs and services"],plan:["Food safety plan","How we keep food safe"],count:["Count stock","How much we have left"],waste:["Waste","Write down what was thrown away"],sunday:["Weekly order","Make the order for each supplier"],orders:["Low stock","What’s running out"],suppliers:["Suppliers","Phone numbers and order days"],
     onmenu:["On the menu","Which dishes we’re selling"],recipes:["Recipes","How to make each dish"],subs:["Sub-recipes","Sauces, mixes and bases"],ingredients:["Ingredients","Packs and allergen labels"],tocheck:["To check","Gaps in the recipes"],menugp:["Menu profit","What each dish makes"],prices:["Prices","What ingredients cost"],rota:["Rota","Who’s working when"],roles:["Roles and tasks","Who does what"],leave:["Time off","Ask for a holiday"],times:["Timesheets","Hours worked"],
-    todos:["To-do list","Jobs for you"],requests:["Requests","Ask for something and see the answer"],board:["Noticeboard","Messages for the team"],cash:["Cash up","Count the till"],records:["Records","Reports for an inspector"],files:["Documents","Certificates and policies"],hrdocs:["HR documents","Forms and policies"],training:["Training","Who’s done what"],sheets:["Check sheets","Sheets to print"]};
+    todos:["To-do list","Jobs for you"],requests:["Requests","Ask for something and see the answer"],board:["Noticeboard","Messages for the team"],cash:["Cash up","Count the till"],records:["Records","Reports for an inspector"],files:["Documents","Certificates and policies"],hrdocs:["HR documents","Forms and policies"],training:["Training","Who’s done what"],sheets:["Check sheets","Sheets to print"],starters:["New starters","A checklist for each new person"],hrhome:["HR","Training, new starters and cleaning"]};
   const PARTS=[["Food safety",["today","allergens","log","plan","gear","records","files"]],["Kitchen",["prep","count","waste"]],["Ordering",["sunday","orders","suppliers"]],["Team",["rota","leave","times","roles","board","todos","requests"]],["Money",["cash"]]];
   const KEEP=["today","log","plan","prep","count","waste"]; /* what stays in plain sight under More. The rest is folded away underneath. */
   const about=p=>WHAT[p.tab]||[p.name,""];
   function morePage(){
-    const bar=BAR[role()], left=pages().filter(p=>p.tab!=="home"&&!bar.includes(p.tab)&&!COSTING.includes(p.tab)), small=bar.filter(t=>WIDE.includes(t)).map(find).filter(Boolean), known=PARTS.flatMap(x=>x[1]), al=lvl()>=1?alerts():[];
+    const bar=BAR[role()], left=pages().filter(p=>p.tab!=="home"&&!bar.includes(p.tab)&&!COSTING.includes(p.tab)&&!(HRTABS.includes(p.tab)&&bar.includes("hrhome"))), small=bar.filter(t=>WIDE.includes(t)).map(find).filter(Boolean), known=PARTS.flatMap(x=>x[1]), al=lvl()>=1?alerts():[];
     const row=p=>{ const w=about(p); return el("button",{class:"row",type:"button",onclick:()=>open(p)},el("span",{class:"grow"},el("span",{class:"label",text:w[0]}),w[1]&&el("div",{class:"small muted",text:w[1]})),el("span",{class:"chev","aria-hidden":"true",text:"›"})); };
     const cards=L=>PARTS.map(([n,t])=>[n,t.map(x=>L.find(p=>p.tab===x)).filter(Boolean)]).concat([["Other",L.filter(p=>!known.includes(p.tab))]]).filter(x=>x[1].length).map(([n,ps])=>el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:n})),ps.map(row))), rest=left.filter(p=>!KEEP.includes(p.tab));
     return [el("h2",{text:"More"}),el("p",{class:"muted",text:"Tap one to open it. “Today” always takes you back to the checks."}),
@@ -205,7 +205,7 @@ const Simple=(()=>{
     }
     if(S.tab==="recipes"&&find("recipes")) return menuPage();
     if(BAR[role()].includes(S.tab)) return v();
-    const p=find(S.tab), w=p&&about(p), side=COSTING.includes(S.tab); return [el("button",{class:"btn quiet backbtn",type:"button",text:side?"‹ Costing":"‹ More",onclick:side?()=>guard(()=>{ costing=true; go2("menu","recipes"); }):more}),...v()].filter(()=>w);
+    const p=find(S.tab), w=p&&about(p), side=COSTING.includes(S.tab); if(HRTABS.includes(S.tab)&&find("hrhome")) return [el("button",{class:"btn quiet backbtn",type:"button",text:"‹ HR",onclick:()=>go("hr","hrhome")}),...v()]; return [el("button",{class:"btn quiet backbtn",type:"button",text:side?"‹ Costing":"‹ More",onclick:side?()=>guard(()=>{ costing=true; go2("menu","recipes"); }):more}),...v()].filter(()=>w);
   }
   /* Your own questions stay on top. Other people's are folded away underneath, still there if you need to help. */
   function split(c,out){
