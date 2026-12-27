@@ -155,7 +155,7 @@ const Simple=(()=>{
       if(c.page==="week") return [crumb("This week’s checks",null,more),...v()];
       if(c.page==="review") return v();
       const out=v(), locked=c.page==="delivery"?!S.deliveries[c.id]||S.deliveries[c.id].done:!canFill(c.day), k=c.page==="delivery"?"delivery":c.page==="day"?"close":QLISTS.includes(c.list)?"q":c.list==="temps"?"temps":"food";
-      if(c.page==="day"){ if(c.day===today()&&c.close) out.splice(0,dayClosed(c.day)||lvl()<1?2:3,crumb("Close the day",longDate(c.day),home,!!dayClosed(c.day))); if(locked||lvl()<1||c.day!==today()) return out; }
+      if(c.page==="day"){ if(c.day===today()&&c.close) out.splice(0,dayClosed(c.day)||lvl()<1?2:3,Law.under(crumb("Close the day",longDate(c.day),home,!!dayClosed(c.day)),"day")); if(locked||lvl()<1||c.day!==today()) return out; }
       if(c.page==="list"&&!locked) split(c,out);
       if(!locked) out.splice(1,0,el("div",{class:"howrow"},pointer(k),c.page==="list"&&k==="q"&&progress(c)));
       return out;

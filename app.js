@@ -65,8 +65,9 @@ const hiddenNote=t=>el("div",{class:"hush"},el("p",{class:"muted",text:t||"Figur
 document.addEventListener("visibilitychange",()=>{ if(document.hidden&&S.figs) showFigs(false); });
 function num(s){ if(typeof s==="number") return s; s=String(s==null?"":s).trim().replace(/[£$€\s]/g,"").replace("−","-").replace(/,(?=\d{3}(\D|$))/g,"").replace(",","."); return s===""||isNaN(Number(s))?null:Number(s); }
 function mondayOf(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()); x.setDate(x.getDate()-((x.getDay()+6)%7)); return x;}
-let toastT;
-function toast(msg){const t=$("toast"); t.textContent=msg; t.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>{t.hidden=true;},2800);}
+/* An open pop-up covers everything else on the page, so the message has to go inside it or nobody sees why something didn't save. */
+let toastT; const toastBox=$("toast");
+function toast(msg){const d=[...document.querySelectorAll("dialog[open]")].pop(); (d||document.body).append(toastBox); toastBox.textContent=msg; toastBox.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>{toastBox.hidden=true;},d?7000:2800);}
 /* ---------- derived ---------- */
 function who(){return S.me;}
 function lvl(){return S.me?S.me.lvl:0;}
@@ -415,11 +416,12 @@ function personDlg(m,back){
   const d=m||{name:"",role:"Team"}, st=(m&&S.staff[m.id])||{};
   const name=el("input",{type:"text",maxlength:"60",value:d.name});
   const role=el("select",null,Object.keys(ROLES).map(r=>el("option",{value:r,text:r,selected:d.role===r})));
-  const pin=el("input",{type:"password",inputmode:"numeric",maxlength:"12",autocomplete:"new-password",placeholder:m&&m.pinHash?"Leave blank to keep the current PIN":"4 numbers, or 6 for chefs, managers and directors"});
+  const pin=el("input",{type:"password",inputmode:"numeric",maxlength:"12",autocomplete:"new-password",placeholder:m&&m.pinHash?"Leave blank to keep the current PIN":""}), pinSay=el("p",{class:"small"}), pinRule=()=>{ pinSay.textContent=(role.value==="Team"?"Team members can leave this blank, or use 4 numbers or more.":"A "+role.value.toLowerCase()+" needs a PIN of 6 numbers or more.")+" Nothing easy to guess, like 123456."; };
+  role.addEventListener("change",pinRule); pinRule();
   const rate=el("input",{type:"text",inputmode:"decimal",value:st.rate?String(st.rate):""});
   const fh=el("input",{type:"date",value:st.foodHygiene||""}), al=el("input",{type:"date",value:st.allergen||""});
   const title=el("input",{type:"text",maxlength:"60",value:d.title||"",placeholder:"Such as Head chef"});
-  openDlg(m?"Edit "+m.name:"Add a person",[field("Name",name),field("Role",role),field("Job title (optional)",title),field("PIN",pin),el("p",{class:"small muted",text:"Without a PIN, anyone on a café device can open that person’s page and to-do list."}),
+  openDlg(m?"Edit "+m.name:"Add a person",[field("Name",name),field("Role",role),field("Job title (optional)",title),field("PIN",pin),pinSay,el("p",{class:"small muted",text:"Without a PIN, anyone on a café device can open that person’s page and to-do list."}),
     el("p",{class:"small muted",text:"Team see the kitchen, stock and rota. Chefs add recipes, orders and records, and choose what’s on the menu. Managers have all that plus the rota, time off and hours. Only directors see sales, costs, wages and profit, unless you allow more under Business, then Set-up."}),
     field("Hourly pay in £",rate),el("div",{class:"two"},field("Food hygiene certificate runs out",fh),field("Allergen training runs out",al))],
    [el("button",{class:"btn",type:"button",text:"Save person",onclick:async()=>{
@@ -543,7 +545,7 @@ function allergenItems(){
 function viewAllergens(){
   const out=[el("h2",{text:"A customer can’t have…"}),el("div",{class:"chips"},ALLERGENS.map(([k,label])=>el("button",{class:"chip",type:"button","aria-pressed":String(S.avoid.has(k)),text:label,onclick:()=>{S.avoid.has(k)?S.avoid.delete(k):S.avoid.add(k); render();}})))];
   const mgr=lvl()>=1;
-  const all=allergenItems(); out.splice(0,1,el("h2",{text:"Allergens on the menu"}),el("p",{class:"muted",text:"Only dishes on the menu now. Tap what a customer can’t have."}));
+  const all=allergenItems(); out.splice(0,1,el("h2",{text:"Allergens on the menu"}),el("p",{class:"muted",text:"Only dishes on the menu now. Tap what a customer can’t have."}),Law.note("allergens"));
   if(mgr&&all.length) out.push(el("div",{class:"bar"},btnTo("Change what’s on the menu",()=>go("menu","onmenu")),btnTo("Allergen sheet",matrixDlg)));
   if(!all.length){ out.push(el("div",{class:"sheet"},el("div",{class:"empty",text:"Nothing is on the menu yet, so there’s nothing to show. A chef or manager switches dishes on under Menu, then On the menu. Until then, read the packet of every ingredient before you answer a customer."})),mgr&&el("div",{class:"bar"},btnTo("Choose what’s on the menu",()=>go("menu","onmenu")))); return out; }
   const avoid=[...S.avoid];
@@ -909,7 +911,7 @@ function actionDlg(){
 }
 function dayPage(c){
   const day=c.day, so=dayClosed(day), L=listsFor(day), more=EXTRA.filter(l=>!L.includes(l)&&ckItems(l).length), left=dayLeft(day);
-  const out=[crumb(longDate(day),day===today()?"Today":so?"Closed":"Not closed yet",openWeek,!!so),
+  const out=[Law.under(crumb(longDate(day),day===today()?"Today":so?"Closed":"Not closed yet",openWeek,!!so),"day"),
     el("section",{class:"card"},L.map(l=>{const s=ckState(l,day); return ckRow(dotOf(s.full,s.any),CK[l],s.done+" of "+s.total+(s.last?" · "+stamp(s.last.by,s.last.at):""),()=>openList(day,l));}),
       !so&&more.length?el("div",{class:"cardf"},btnTo("Add a check",()=>openDlg("Add a check",el("div",{class:"names one"},more.map(l=>btnTo(CK[l],()=>{closeDlg(); S.ckAdd[day]=(S.ckAdd[day]||[]).concat(l); openList(day,l);}))),[cancelBtn()]))):null)];
   if(so) out.push(signedCard(DAYQ,"day",so));
@@ -964,7 +966,7 @@ function guard(fn){
 }
 function listPage(c){
   const {day,list}=c, so=dayClosed(day), locked=!canFill(day), sub=longDate(day)+(so?" · closed":""), en=enOf(day);
-  const top=crumb(CK[list],sub,()=>openDay(day),!!so);
+  const top=Law.under(crumb(CK[list],sub,()=>openDay(day),!!so),list);
   if(QLISTS.includes(list)){ const saved=id=>{const e=en["c_"+id]; return e?{s:e.status||"ok",d:e.reason||"",x:e.action||"",by:e.by,at:e.at}:null;};
     return [top,questions(list,day+"/"+list,{day:day,list:list},saved,locked),saveBtn()]; }
   const its=ckItems(list), on=its.filter(x=>!en["n_"+x.id]).length, need=ckNeed(list);
@@ -1018,7 +1020,7 @@ function deliveryDlg(){
 }
 function deliveryPage(c){
   const d=S.deliveries[c.id]; if(!d) return [crumb("Delivery",null,openWeek),el("p",{class:"muted",text:"Pick your name to see this delivery."})];
-  const by={}; (d.answers||[]).forEach(a=>{by[a.id]=a;}); const top=crumb(d.supplier,stamp(d.by,d.at)+(d.done?" · finished":""),openWeek,d.done);
+  const by={}; (d.answers||[]).forEach(a=>{by[a.id]=a;}); const top=Law.under(crumb(d.supplier,stamp(d.by,d.at)+(d.done?" · finished":""),openWeek,d.done),"delivery");
   if(d.done) return [top,el("div",{class:"qs"},d.answers.map(a=>qCard({text:a.t},a,()=>{},true)))];
   return [top,questions("delivery","delivery/"+c.id,{delivery:c.id,list:"delivery"},id=>by[id]||null,false),saveBtn()];
 }
@@ -1674,7 +1676,7 @@ function render(soft){
   document.body.dataset.group=S.group;
   const pageBtns=x=>x[2].map(t=>el("button",{type:"button","aria-current":x[0]===S.group&&t[0]===S.tab?"page":null,text:t[1],onclick:()=>go(x[0],t[0])}));
   $("tabs").replaceChildren(...groups.map(x=>el("div",{class:"navg"+(x[0]===S.group?" on":"")},el("button",{type:"button","data-g":x[0],"aria-current":x[0]===S.group?"true":null,onclick:()=>go(x[0],x[2][0][0])},el("span",{class:"ic","aria-hidden":"true"}),x[1]),x[0]===S.group&&el("div",{class:"navsub"},pageBtns(x)))));
-  $("sub").replaceChildren(...pageBtns(g)); Simple.nav();
+  $("sub").replaceChildren(...pageBtns(g)); Simple.nav(); $("tabs").prepend(el("button",{class:"bird",type:"button",tabindex:"-1","aria-hidden":"true",onclick:goHome}));
   const w=who(); $("whoBtn").replaceChildren(...(w?[el("span",{class:"av","aria-hidden":"true",text:w.name.split(/\s+/).map(p=>p[0]).slice(0,2).join("")}),el("b",{text:w.name})]:["Who’s logging?"]));
   const out=[];
   if(S.offline) out.push(el("p",{class:"banner",text:Hub.waiting()?"No connection. "+Hub.waiting()+" change"+(Hub.waiting()>1?"s are":" is")+" waiting to save. Keep HQ open.":"No connection. What you see may be out of date."}));
@@ -1689,6 +1691,8 @@ function render(soft){
   document.querySelectorAll("#main details[data-k]").forEach(d=>{ const o=unfolded.find(x=>x[0]===d.dataset.k); if(o) d.open=o[1]; }); /* what was folded open stays open */
 }
 $("whoBtn").addEventListener("click",()=>guard(()=>pickWho()));
+const goHome=()=>{ if(Simple.on()&&S.me) Simple.home(); else go(S.me?"home":"kitchen",S.me?"home":"today"); };
+$("homeBtn").addEventListener("click",goHome);
 $("figBtn").addEventListener("click",()=>showFigs(!S.figs));
 let lastTouch=Date.now(); ["pointerdown","keydown"].forEach(ev=>document.addEventListener(ev,()=>{lastTouch=Date.now();},true));
 setInterval(()=>{ const w=who(); if(w&&Date.now()-lastTouch>(w.lvl>0?5:10)*60*1000&&(Hr.leave()||!$("dlg").open)){ if(S.draft) saveDraft(true); S.sig=null; Hub.lock(); render(); } },30000);
