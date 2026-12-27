@@ -21,7 +21,7 @@ const Simple=(()=>{
     if((c.page==="day"&&!c.close&&(c.day===today()||at!=="week"))||(c.page==="week"&&at!=="week")){ if(c.page==="day") day=c.day<today()?c.day:null; at=""; S.group="home"; S.tab="home"; } /* finishing with another day's list goes back to that day */
   }
   /* The menu for each role. WIDE ones drop into More on a phone. COSTING pages are opened from the Costing side of the Menu page. */
-  const BAR={T:["allergens","board","todos"],C:["prep","allergens","recipes","board","todos","requests"],M:["allergens","recipes","hrhome","board","todos","requests"],"-":["allergens"]}, WIDE=["board","todos","requests"], COSTING=["onmenu","subs","ingredients","tocheck","menugp","prices"], ICON={allergens:"allergens",prep:"prep",recipes:"menu",board:"board",todos:"todos",requests:"requests",hrhome:"hr"}, HRTABS=["training","starters","sheets","hrdocs"]; /* opened from the HR page */
+  const BAR={T:["allergens","board","todos"],C:["prep","allergens","recipes","board","todos","requests"],M:["allergens","recipes","hrhome","board","todos","requests"],"-":["allergens"]}, WIDE=["board","todos","requests"], COSTING=["onmenu","subs","ingredients","tocheck","menugp","prices","bills"], ICON={allergens:"allergens",prep:"prep",recipes:"menu",board:"board",todos:"todos",requests:"requests",hrhome:"hr"}, HRTABS=["training","starters","sheets","hrdocs"]; /* opened from the HR page */
   function nav(){
     document.body.dataset.simple=on()?S.me?"on":"door":""; if(!on()) return;
     const mid=BAR[role()].map(find).filter(Boolean), cur=mid.some(p=>p.tab===S.tab)?S.tab:HRTABS.includes(S.tab)&&mid.some(p=>p.tab==="hrhome")?"hrhome":COSTING.includes(S.tab)&&mid.some(p=>p.tab==="recipes")?"recipes":!S.me||(S.tab==="home"&&at!=="more")||(S.tab==="today"&&at!=="week")?"now":"more";
@@ -70,11 +70,11 @@ const Simple=(()=>{
   const names=ids=>[...new Set(ids)].map(nameOf).join(", ").replace(/, ([^,]*)$/," and $1"), whose=t=>t+(/s$/.test(t)?"’":"’s");
   const items=(l,k)=>ckItems(l).filter(x=>QLISTS.includes(l)||!enOf(k)["n_"+x.id]), did=(l,x,k,n)=>QLISTS.includes(l)?!!enOf(k)["c_"+x.id]:ckDone(l,x,k)>=(n||ckNeed(l));
   /* How far along one person's part of a list is. mineToo false gives the part that belongs to other people. */
-  function part(l,k,me){ const X=items(l,k).filter(x=>mine(l,x)===me), n=X.filter(x=>did(l,x,k)).length, any=n>0||X.some(x=>did(l,x,k,1)); let last=null;
-    X.forEach(x=>(QLISTS.includes(l)?[enOf(k)["c_"+x.id]]:readings(l,x.id,k)).forEach(e=>{ if(e&&(!last||e.at>last.at)) last=e; })); return {n,total:X.length,full:n===X.length,any,last,who:names(here(X.flatMap(x=>owners(l,x))))}; }
+  function part(l,k,me){ const X=items(l,k).filter(x=>mine(l,x)===me), n=X.filter(x=>did(l,x,k)).length, any=n>0||X.some(x=>did(l,x,k,1)); const week=l==="deep"?ckState(l,k).week:""; let last=null;
+    X.forEach(x=>(QLISTS.includes(l)?[enOf(k)["c_"+x.id]]:readings(l,x.id,k)).forEach(e=>{ if(e&&(!last||e.at>last.at)) last=e; })); return {n,total:X.length,full:!!week||n===X.length,any,week,last,who:names(here(X.flatMap(x=>owners(l,x))))}; }
 
   /* ---------- today ---------- */
-  const DO={open:["Do the opening checks","Before the first customer"],temps:["Take the fridge and freezer temperatures",""],clean:["Do the cleaning checks","Once the cleaning is done"],deep:["Fill in the kitchen deep clean","Say what was deep cleaned"],close:["Do the closing checks","Before you lock up"]};
+  const DO={open:["Do the opening checks","Before the first customer"],temps:["Take the fridge and freezer temperatures",""],clean:["Do the cleaning checks","Once the cleaning is done"],deep:["Fill in the kitchen deep clean","Due once a week. Say what was deep cleaned"],close:["Do the closing checks","Before you lock up"]};
   const LATER=14; /* from 2pm the end-of-day jobs come up */
   function next(k,L){
     const has=l=>L.includes(l)&&part(l,k,true).total>0, full=l=>!has(l)||part(l,k,true).full, units=items("temps",k).filter(x=>mine("temps",x)), none=units.filter(x=>!did("temps",x,k,1)).length, box=(l,sub)=>({title:DO[l][0],sub:sub||DO[l][1],go:()=>openList(k,l)});
@@ -91,13 +91,14 @@ const Simple=(()=>{
   /* Each fridge needs two readings, so say which time round it is */
   function rounds(k){ const U=items("temps",k).filter(x=>mine("temps",x)), n=t=>U.filter(x=>did("temps",x,k,t)).length; return n(1)<U.length?"First time: "+n(1)+" of "+U.length+" done":n(2)?"Second time: "+n(2)+" of "+U.length+" done":"First time done, second time later"; }
   function myRow(l,k){ const p=part(l,k,true), o=part(l,k,false), by=p.last?" by "+p.last.by.split(" ")[0]:"";
-    return ckRow(dotOf(p.full,p.any),CK[l],[p.full?"Finished"+by:!p.any?"Not started":l==="temps"?rounds(k):p.n+" of "+p.total+" done",o.total>0&&whose(o.who)+" part: "+(o.full?"finished":o.n+" of "+o.total)].filter(Boolean).join(" · "),()=>openList(k,l)); }
+    return ckRow(dotOf(p.full,p.any),CK[l],[p.week?deepSay(p.week):p.full?"Finished"+by:!p.any?"Not started":l==="temps"?rounds(k):p.n+" of "+p.total+" done",o.total>0&&whose(o.who)+" part: "+(o.full?"finished":o.n+" of "+o.total)].filter(Boolean).join(" · "),()=>openList(k,l)); }
   /* Food probe, cooling and hot holding checks happen whenever food is made, so they are never "next". Whoever they belong to gets them near the top. */
   const FOOD={cook:["Cooked or reheated food","Probe it and write down the temperature"],cool:["Cooling food down","Write down when it started and finished"],hothold:["Keeping food hot","Check it’s still hot enough"]};
   const addFood=(l,k)=>{ S.ckAdd[k]=(S.ckAdd[k]||[]).concat(l); openList(k,l); };
-  const theirRow=(l,k)=>{ const o=part(l,k,false); return ckRow(dotOf(o.full,o.any),CK[l],o.who+" · "+(o.full?"finished":o.any?o.n+" of "+o.total+" done":"not started"),()=>openList(k,l)); };
+  const theirRow=(l,k)=>{ const o=part(l,k,false); return ckRow(dotOf(o.full,o.any),CK[l],o.who+" · "+(o.week?"done for the week, "+shortDate(o.week):o.full?"finished":o.any?o.n+" of "+o.total+" done":"not started"),()=>openList(k,l)); };
   function nowPage(){
-    const k=today(), L=listsFor(k), n=next(k,L), so=dayClosed(k), h=new Date().getHours(), shift=rotaFor(new Date()).find(x=>x.m.id===S.me.id), my=L.filter(l=>part(l,k,true).total), theirs=L.filter(l=>!part(l,k,true).total), acts=openActions(), more2=dayClosed(k)?[]:EXTRA.filter(l=>!L.includes(l)&&ckItems(l).length), food=more2.filter(l=>owners(l).includes(S.me.id)), helpers=more2.filter(l=>!mine(l)), rest=more2.filter(l=>!food.includes(l)&&!helpers.includes(l));
+    const k=today(), L=listsFor(k), n=next(k,L), so=dayClosed(k), h=new Date().getHours(), shift=rotaFor(new Date()).find(x=>x.m.id===S.me.id), my=L.filter(l=>part(l,k,true).total), theirs=L.filter(l=>!part(l,k,true).total), acts=openActions(), more2=dayClosed(k)?[]:EXTRA.filter(l=>!L.includes(l)&&ckItems(l).length), food=more2.filter(l=>owners(l).includes(S.me.id)), helpers=more2.filter(l=>!mine(l)), rest=more2.filter(l=>!food.includes(l)&&!helpers.includes(l)), chef=role()==="C";
+    if(chef) food.push(...rest.splice(0)); /* chefs don’t get the buttons at the bottom, so any food check that would have been there moves up */
     const inside=[el("span",{class:"grow"},el("span",{class:"small",text:n.done?"":"Do this next"}),el("span",{class:"big",text:n.title}),el("span",{text:n.sub})),!n.done&&el("span",{class:"chev","aria-hidden":"true",text:"›"})];
     const past=lvl()>=1?daysBetween(dayKey(daysAgo(7)),dayKey(daysAgo(1))).filter(d=>!dayClosed(d)).length:0, off=TIMEOFF&&lvl()>=1&&boss()?askedLeave().length:0, told=find("requests")?reqs().filter(r=>["yes","no","done","back"].includes(r.status)).length:0, jobs=todos().filter(t=>mineToo(t)&&!t.done&&t.due&&t.due<=k).length;
     const also=[past&&["warn",past===1?"One day in the last week isn’t closed":past+" days in the last week aren’t closed",week],told&&["warn",told===1?"You have an answer to a request":"You have answers to "+told+" requests",()=>go("home","requests")],off&&["warn",off===1?"Someone has asked for time off":off+" people have asked for time off",()=>go("team","leave")],jobs&&["warn",jobs===1?"You have 1 job today":"You have "+jobs+" jobs today",()=>go("home","todos")]].filter(Boolean);
@@ -111,10 +112,10 @@ const Simple=(()=>{
       theirs.length+helpers.length>0&&el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:"Other people’s checks"})),theirs.map(l=>theirRow(l,k)),helpers.map(l=>ckRow(null,FOOD[l][0],names(here(owners(l)))+" · none yet today",()=>addFood(l,k)))),
       acts.length>0&&section("Needs sorting",acts.length,actionRows(),""),
       also.length>0&&el("div",{class:"sheet"},also.map(([c,t,fn])=>el("button",{class:"row",type:"button",onclick:fn},el("span",{class:"cdot "+c,"aria-hidden":"true"}),el("span",{class:"grow label",text:t}),el("span",{class:"chev","aria-hidden":"true",text:"›"})))),
-      el("h2",{text:"When you need them"}),
-      el("div",{class:"big2"},btnTo("A delivery has come",deliveryDlg),btnTo("Something’s wrong",problemDlg),
+      !chef&&el("h2",{text:"When you need them"}),
+      !chef&&el("div",{class:"big2"},btnTo("A delivery has come",deliveryDlg),btnTo("Something’s wrong",problemDlg),
         rest.map(l=>btnTo(FOOD[l][0],()=>addFood(l,k))),
-        btnTo(clockedIn(S.me.id)?"Clock out":"Clock in",clockToggle))].filter(Boolean);
+        CLOCK&&btnTo(clockedIn(S.me.id)?"Clock out":"Clock in",clockToggle))].filter(Boolean);
   }
 
   /* ---------- another day ----------
@@ -130,7 +131,7 @@ const Simple=(()=>{
     return el("div",{class:"daybar"+(past?" past":"")},step(-1,"‹","The day before"),el("div",{class:"grow","aria-live":"polite"},n&&el("b",{text:n}),el("span",{class:n?"muted":"only",text:longDate(k)+year})),step(1,"›","The day after"),past&&el("button",{class:"btn",type:"button",text:"Back to today",onclick:home})); }
   function pastPage(k){
     const so=dayClosed(k), open=canFill(k), L=listsFor(k), en=entriesOf(k), any=!!so||daysBetween(k,k).length>0, more=EXTRA.filter(l=>!L.includes(l)&&ckItems(l).length), n=L.filter(l=>ckState(l,k).full).length;
-    const line=l=>{ const s=ckState(l,k); return ckRow(dotOf(s.full,s.any),CK[l],(s.full?"Finished":s.any?s.done+" of "+s.total+" done":open?"Not started":"Not filled in")+(s.last?" · last by "+stamp(s.last.by,s.last.at)+addedLate(s.last,k):""),()=>openList(k,l)); };
+    const line=l=>{ const s=ckState(l,k); return ckRow(dotOf(s.full,s.any),CK[l],(s.week?deepSay(s.week):s.full?"Finished":s.any?s.done+" of "+s.total+" done":open?"Not started":"Not filled in")+(s.last?" · last by "+stamp(s.last.by,s.last.at)+addedLate(s.last,k):""),()=>openList(k,l)); };
     const wrong=en.filter(e=>e.kind==="problem"||e.kind==="log"||(e.status==="fail"&&["check","temp","probe","cool"].includes(e.kind))), came=Object.keys(S.deliveries).map(id=>Object.assign({id:id},S.deliveries[id])).filter(d=>dayKey(new Date(d.at))===k).sort((a,b)=>a.at-b.at);
     return [dayBar(k),
       el("p",{class:"banner"},el("b",{text:so?"This day is closed. ":open?"This day isn’t closed yet. ":any?"This day was never closed. ":"Nothing was written down for this day. "}),so?"Closed by "+stamp(so.by,so.at)+". You can look, but not change it.":open?"You can still fill in what was missed. HQ keeps the date and time you really add it.":any?"It’s more than a week ago, so you can look but not change it.":""),
@@ -148,7 +149,7 @@ const Simple=(()=>{
     todos:["To-do list","Jobs for you"],requests:["Requests","Ask for something and see the answer"],board:["Noticeboard","Messages for the team"],cash:["Cash up","Count the till"],records:["Records","Reports for an inspector"],files:["Documents","Certificates and policies"],hrdocs:["HR documents","Forms and policies"],training:["Training","Who’s done what"],sheets:["Check sheets","Sheets to print"],starters:["New starters","A checklist for each new person"],hrhome:["HR","Training, new starters and cleaning"]};
   const PARTS=[["Food safety",["today","allergens","log","plan","gear","records","files"]],["Kitchen",["prep","count","waste"]],["Ordering",["sunday","orders","suppliers"]],["Team",["rota","leave","times","roles","board","todos","requests"]],["Money",["cash"]]];
   const KEEP=["today","log","plan","prep","count","waste"]; /* what stays in plain sight under More. The rest is folded away underneath. */
-  const about=p=>WHAT[p.tab]||[p.name,""];
+  const about=p=>p.tab==="today"&&role()==="C"?[WHAT.today[0],"Look back, check a delivery in, or report a problem"]:WHAT[p.tab]||[p.name,""];
   function morePage(){
     const bar=BAR[role()], left=pages().filter(p=>p.tab!=="home"&&!bar.includes(p.tab)&&!COSTING.includes(p.tab)&&!(HRTABS.includes(p.tab)&&bar.includes("hrhome"))), small=bar.filter(t=>WIDE.includes(t)).map(find).filter(Boolean), known=PARTS.flatMap(x=>x[1]), al=lvl()>=1?alerts():[];
     const row=p=>{ const w=about(p); return el("button",{class:"row",type:"button",onclick:()=>open(p)},el("span",{class:"grow"},el("span",{class:"label",text:w[0]}),w[1]&&el("div",{class:"small muted",text:w[1]})),el("span",{class:"chev","aria-hidden":"true",text:"›"})); };
@@ -162,15 +163,15 @@ const Simple=(()=>{
   /* ---------- the menu: how to make each dish, and what it costs ---------- */
   function menuPage(){
     const dishes=S.recipes.filter(r=>r.type==="dish"), subs=find("subs")?S.recipes.filter(r=>r.type==="prep"):[], live=dishes.filter(onMenu), by=(a,b)=>a.name.localeCompare(b.name), tab=(on,t,fn)=>el("button",{class:"chip pick",type:"button","aria-pressed":String(on),text:t,onclick:fn}), swap=v=>()=>guard(()=>{ costing=v; S.q=""; render(); });
-    const top=[el("h2",{text:"Menu"}),el("div",{class:"chips"},tab(!costing,"Dish cards",swap(false)),tab(costing,"Costing",swap(true)))], box=el("div");
-    const rows=(L,small,fn)=>el("div",{class:"sheet"},L.map(r=>el("button",{class:"row",type:"button",onclick:()=>fn(r)},el("span",{class:"grow"},el("span",{class:"label",text:r.name}),el("div",{class:"small muted",text:small(r)})),costing&&costs()&&r.type==="dish"&&gpTag(gpOf(r),r),el("span",{class:"chev","aria-hidden":"true",text:"›"}))));
+    if(!mayBuild()) costing=false; const top=[el("h2",{text:"Menu"}),mayBuild()&&el("div",{class:"chips"},tab(!costing,"Dish cards",swap(false)),tab(costing,"Costing",swap(true)))], box=el("div");
+    const rows=(L,small,fn)=>el("div",{class:"sheet"},L.map(r=>el("button",{class:"row",type:"button",onclick:()=>fn(r)},el("span",{class:"grow"},el("span",{class:"label",text:r.name}),el("div",{class:"small muted",text:small(r)})),(costing||!mayBuild())&&costs()&&r.type==="dish"&&gpTag(gpOf(r),r),el("span",{class:"chev","aria-hidden":"true",text:"›"}))));
     const word=r=>[r.section,r.method?"":"no method written yet",algReady(recipeCalc(r))?"":"allergens not checked"].filter(Boolean).join(" · "), cost=r=>{ const c=recipeCalc(r), n=(r.lines||[]).length; return [r.section,!costs()?n+" ingredient"+(n===1?"":"s"):r.type==="prep"?"costs "+money(c.cost)+" a batch":"costs "+money(costW(r))+" with wastage"+(r.price?", sells at "+money(r.price):""),costs()&&gapIn(c)?"check costing":""].filter(Boolean).join(" · "); };
-    const fill=()=>{ const f=L=>L.filter(r=>matchQ(r.name)).sort(by), fn=costing?r=>recipeDlg(r):r=>recipeCard(r), small=costing?cost:word, A=f(live), B=f(dishes.filter(r=>!onMenu(r))), C=f(subs), q=!!S.q.trim(), part=(t,L,k)=>!L.length?null:el("details",{class:"donebox","data-k":k,open:q||(k==="mOff"&&!live.length)},el("summary",{text:t+" ("+L.length+")"}),rows(L,small,fn));
+    const fill=()=>{ const f=L=>L.filter(r=>matchQ(r.name)).sort(by), fn=costing?r=>recipeDlg(r):r=>recipeCard(r), small=costing?cost:mayBuild()||!costs()?word:r=>[cost(r),r.method?"":"no method written yet"].filter(Boolean).join(" · "), A=f(live), B=f(dishes.filter(r=>!onMenu(r))), C=f(subs), q=!!S.q.trim(), part=(t,L,k)=>!L.length?null:el("details",{class:"donebox","data-k":k,open:q||(k==="mOff"&&!live.length)},el("summary",{text:t+" ("+L.length+")"}),rows(L,small,fn));
       box.replaceChildren(...[A.length>0&&el("h3",{text:"On the menu now"}),A.length>0&&rows(A,small,fn),part("Not on the menu",B,"mOff"),part("Sauces, mixes and bases",C,"mSub"),A.length+B.length+C.length===0&&el("div",{class:"sheet"},emptyRow(q?"Nothing matches.":"No recipes yet."))].filter(Boolean)); };
     fill(); const links=COSTING.map(find).filter(Boolean);
-    return [...top,el("p",{class:"muted",text:costing?"Make a new recipe, or open one to change it.":"Tap a dish to see what goes in it and how to make it."}),
+    return [...top,el("p",{class:"muted",text:costing?"Make a new recipe, or open one to change it.":"Tap a dish to see what goes in it, "+(costs()?"what it costs ":"")+"and how to make each part."}),
       costing&&el("div",{class:"bar"},btnTo("Make a new recipe",()=>recipeDlg(null,"dish"),true),find("subs")&&btnTo("New sauce or mix",()=>recipeDlg(null,"prep"))),el("div",{class:"bar"},searchBox("Search dishes",fill)),box,
-      costing&&links.length>0&&el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:"More for recipes"})),links.map(p=>ckRow(null,about(p)[0],about(p)[1],()=>open(p))))].filter(Boolean);
+      (costing||!mayBuild())&&links.length>0&&el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:costing?"More for recipes":"More about the menu"})),links.map(p=>ckRow(null,about(p)[0],about(p)[1],()=>open(p))))].filter(Boolean);
   }
 
   /* ---------- for directors: who does what ---------- */
@@ -205,7 +206,7 @@ const Simple=(()=>{
     }
     if(S.tab==="recipes"&&find("recipes")) return menuPage();
     if(BAR[role()].includes(S.tab)) return v();
-    const p=find(S.tab), w=p&&about(p), side=COSTING.includes(S.tab); if(HRTABS.includes(S.tab)&&find("hrhome")) return [el("button",{class:"btn quiet backbtn",type:"button",text:"‹ HR",onclick:()=>go("hr","hrhome")}),...v()]; return [el("button",{class:"btn quiet backbtn",type:"button",text:side?"‹ Costing":"‹ More",onclick:side?()=>guard(()=>{ costing=true; go2("menu","recipes"); }):more}),...v()].filter(()=>w);
+    const p=find(S.tab), w=p&&about(p), side=COSTING.includes(S.tab); if(HRTABS.includes(S.tab)&&find("hrhome")) return [el("button",{class:"btn quiet backbtn",type:"button",text:"‹ HR",onclick:()=>go("hr","hrhome")}),...v()]; return [el("button",{class:"btn quiet backbtn",type:"button",text:side?mayBuild()?"‹ Costing":"‹ Menu":"‹ More",onclick:side?()=>guard(()=>{ costing=true; go2("menu","recipes"); }):more}),...v()].filter(()=>w);
   }
   /* Your own questions stay on top. Other people's are folded away underneath, still there if you need to help. */
   function split(c,out){

@@ -57,8 +57,8 @@ function itemPicker({value,name,skip,onpick}){
 /* A recipe on a page of its own. The page is built once and kept, so news arriving from Google never wipes what someone is typing. */
 const RecipePage=(()=>{
   let page=null; /* {node,save,dirty,y} */
-  const on=()=>!!page, shown=()=>!!page&&page.node.isConnected, busy=()=>!!page&&page.dirty, drop=()=>{ page=null; };
-  const view=()=>page?[page.node]:null;
+  const on=()=>!!page, shown=()=>!!page&&!page.make&&page.node.isConnected, busy=()=>!!page&&page.dirty, drop=()=>{ page=null; };
+  const view=()=>{ if(page&&page.make) page.node=page.make(); return page?[page.node]:null; }; /* a page for reading is made fresh each time, so it always shows the latest */
   function back(){ const y=page?page.y:0; drop(); render(); window.scrollTo(0,y); }
   /* Leaving with something unsaved asks first */
   function leave(fn){
@@ -70,9 +70,10 @@ const RecipePage=(()=>{
   }
   const card=(title,...kids)=>el("section",{class:"card pad1"},el("div",{class:"cardh"},el("h3",{text:title})),el("div",{class:"in stack"},kids));
 
-  function open(rec,asType,idea){
-    if(page) return leave(()=>open(rec,asType,idea)); closeDlg();
-    const d=rec||{status:idea?"Developing":"",name:"",type:asType||"dish",section:"",portions:1,price:0,lines:[],also:[],method:"",tillName:"",prepPar:0,zeroVat:false,onMenu:false};
+  function open(rec,asType){
+    if(!mayBuild()){ if(rec) read(rec); return; }
+    if(page) return leave(()=>open(rec,asType)); closeDlg(); const mine=!!S.me.prices; /* drafts belong to whoever does the costing */
+    const d=rec||{status:mine?"Developing":"",name:"",type:asType||"dish",section:"",portions:1,price:0,lines:[],also:[],method:"",tillName:"",prepPar:0,zeroVat:false,onMenu:false};
     const me={node:null,save:null,dirty:false,y:window.scrollY}, touch=()=>{ me.dirty=true; };
     const name=el("input",{type:"text",maxlength:"80",value:d.name});
     const type=el("select",null,[["dish","Menu item we sell"],["prep","Sub-recipe used in other recipes"]].map(([v,t])=>el("option",{value:v,text:t,selected:d.type===v})));
@@ -80,7 +81,7 @@ const RecipePage=(()=>{
     const portions=el("input",{type:"text",inputmode:"decimal",value:String(d.portions||1)});
     const yunit=el("select",null,["portion","g","ml","each"].map(u=>el("option",{value:u,text:u,selected:(d.yieldUnit||"portion")===u})));
     const price=el("input",{type:"text",inputmode:"decimal",value:d.price?String(d.price):""});
-    const zero=el("input",{type:"checkbox",checked:!!d.zeroVat}), live=el("select",null,[["off","Not on the menu"],["dev","Being developed"],["on","On the menu now"]].map(([v,t])=>el("option",{value:v,text:t,selected:v===menuState(d)})));
+    const zero=el("input",{type:"checkbox",checked:!!d.zeroVat}), live=el("select",null,[...(mine?[["dev","Draft, only you can see it"]]:[]),["off","Finished, not on the menu"],["on","Finished and on the menu now"]].map(([v,t])=>el("option",{value:v,text:t,selected:v===menuState(d)})));
     const waste=el("input",{type:"text",inputmode:"decimal",value:d.wastage!=null?String(d.wastage):"",placeholder:String(wasteOf(null)*100)});
     const tgt=el("input",{type:"text",inputmode:"decimal",value:d.targetGP!=null?String(d.targetGP):"",placeholder:String(Math.round(targetGP()*100))});
     const till=el("input",{type:"text",maxlength:"80",value:d.tillName||""});
@@ -128,10 +129,10 @@ const RecipePage=(()=>{
     const priceWrap=el("div",{class:"two"},costs()&&field("Menu price in £, with VAT",price),field("Name on the till, if different",till));
     const gpWrap=el("div",{class:"two"},field("Wastage allowance, %",waste),field("Profit target, %",tgt));
     const zeroW=lvl()>=2&&el("label",{class:"c"},zero,"No VAT on this item"), yWrap=field("Measured in",yunit);
-    const sell=card("On the menu",field("Where is it up to?",live),priceWrap,zeroW,gpWrap,field("Name customers see on the menu, if different",mname),el("p",{class:"small muted",text:"Customers’ allergens and the printed menu only ever use dishes that are on the menu now."}));
+    const sell=card("Selling it",priceWrap,zeroW,gpWrap,field("Name customers see on the menu, if different",mname),el("p",{class:"small muted",text:"Customers’ allergens and the printed menu only ever use dishes that are on the menu now."}));
     const costCard=costs()&&card("What it costs",preview);
     function calc(){
-      const prep=type.value==="prep"; sell.hidden=prep; gpWrap.hidden=!costs()||lvl()<2; yWrap.hidden=!prep; const n=num(portions.value)||1;
+      const prep=type.value==="prep"; sell.hidden=prep; const onOpt=[...live.options].find(o=>o.value==="on"); onOpt.hidden=onOpt.disabled=prep; if(prep&&live.value==="on") live.value="off"; draftBar.hidden=live.value!=="dev"; upWrap.hidden=prep&&!mine; gpWrap.hidden=!costs()||lvl()<2; yWrap.hidden=!prep; const n=num(portions.value)||1;
       whatGoes.textContent=prep?"What goes in one batch?":"What goes in this dish?"; makes.textContent=prep?"One batch makes":"How many portions does it make?";
       whatFor.textContent=(prep?"":n===1?"Put in what one portion uses. ":"Put in what all "+n+" portions use. ")+"Weights in grams, liquids in ml, or a count.";
       rows.forEach(r=>{ if(r.say) r.say(); }); drawAlg(); sum.hidden=foot.hidden=!costs()||!collect().length; if(!costs()) return;
@@ -148,10 +149,10 @@ const RecipePage=(()=>{
         :"Costs "+money(pc)+" a portion, "+money(costW(tmp))+" with wastage."+(g==null?"":" Makes "+pct(g)+" gross profit.")+" To hit "+pct(tgtOf(tmp))+", charge "+money(recPrice(tmp))+".");
     }
     (d.lines||[]).forEach(addLine); if(!rows.length) addLine(null);
-    [portions,price,waste,tgt].forEach(n=>n.addEventListener("input",calc)); [zero,type,yunit].forEach(n=>n.addEventListener("change",calc)); calc();
+    [portions,price,waste,tgt].forEach(n=>n.addEventListener("input",calc)); [zero,type,yunit,live].forEach(n=>n.addEventListener("change",calc));
 
     /* ----- saving ----- */
-    async function save(stay){
+    async function save(stay,said){
       const stop=(t,n)=>{ toast(t); if(n) n.focus(); return false; };
       if(!name.value.trim()) return stop("Give the recipe a name.",name);
       const lost=rows.find(r=>!r.x&&!r.sel.value&&(r.sel.typed()||num(r.q.value)>0)); if(lost) return stop(lost.sel.typed()?"Pick “"+lost.sel.typed()+"” from the list, or clear that line.":"Say what that amount is for, or clear the line.",lost.sel.box);
@@ -159,25 +160,63 @@ const RecipePage=(()=>{
       if(!(num(portions.value)>0)) return stop(type.value==="prep"?"Say how much one batch makes.":"Say how many portions it makes.",portions);
       const prep=type.value==="prep";
       const data={name:name.value.trim(),type:type.value,section:section.value.trim(),portions:num(portions.value)||1,yieldUnit:prep?yunit.value:"portion",
-        price:prep?0:(num(price.value)||0),zeroVat:zero.checked,onMenu:!prep&&live.value==="on",status:live.value==="dev"&&!prep?"Developing":d.status==="Developing"?"":d.status||"",wastage:num(waste.value),targetGP:num(tgt.value),lines:collect(),also:[...also],method:method.value.trim(),plating:plating.value.trim(),
+        price:prep?0:(num(price.value)||0),zeroVat:zero.checked,onMenu:!prep&&live.value==="on",status:live.value==="dev"?"Developing":d.status==="Developing"?"":d.status||"",wastage:num(waste.value),targetGP:num(tgt.value),lines:collect(),also:[...also],method:method.value.trim(),plating:plating.value.trim(),
         allergenNote:algNote.value.trim(),menuName:prep?"":mname.value.trim(),storage:storage.value.trim(),shelf:shelf.value.trim(),tillName:till.value.trim(),prepPar:num(par.value)||0};
       if(prep){ data.live=true; } if(!costs()) delete data.price; if(!costs()||lvl()<2) ["wastage","targetGP","zeroVat"].forEach(k=>{ delete data[k]; });
       saveBtn.disabled=true; const ok=await saveDoc("recipes",rec&&rec.id,data,rec&&{exists:true,v:rec.v}); saveBtn.disabled=false; if(!ok) return false;
-      me.dirty=false; toast("Recipe saved"); if(!stay&&page===me) back(); return true;
+      me.dirty=false; toast(said||"Recipe saved"); if(!stay&&page===me) back(); return true;
     }
+    const upWrap=field("Where is it up to?",live), draftBar=el("div",{class:"banner"},el("p",{text:"This is a draft, so only you can see it. When it’s costed and right, mark it finished and the chefs can see it."}),el("button",{class:"btn ghost",type:"button",text:"Mark it finished",onclick:async()=>{ live.value="off"; calc(); if(!await save(false,"Finished. The chefs can see it now.")){ live.value="dev"; calc(); } }})); calc();
     me.save=save; const saveBtn=el("button",{class:"btn savefab",type:"button",text:"Save recipe",onclick:()=>save()});
     const extra=el("div",{class:"bar"},rec&&btnTo("See the recipe card",()=>recipeCard(rec)),
       rec&&lvl()>=2&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+rec.name+"?","It comes off the costing, allergen list and prep list.","Remove",async()=>{ if(await delDoc("recipes",rec.id)&&page===me) back(); })}));
-    me.node=el("div",{class:"recpage"},crumb(rec?rec.name:d.type==="prep"?"Add a sub-recipe":"Add a recipe",rec?"Edit recipe":"",()=>leave(()=>{ render(); window.scrollTo(0,me.y); })),
+    me.node=el("div",{class:"recpage"},crumb(rec?rec.name:d.type==="prep"?"Add a sub-recipe":"Add a recipe",rec?"Edit recipe":"",()=>leave(()=>{ render(); window.scrollTo(0,me.y); })),draftBar,
       el("div",{class:"rcols"},
-        el("div",null,card("The basics",field("Name",name),el("div",{class:"two"},field("What is it?",type),field("Category",section)),dls,el("div",{class:"two"},el("label",{class:"f"},makes,portions),yWrap)),
+        el("div",null,card("The basics",field("Name",name),el("div",{class:"two"},field("What is it?",type),field("Category",section)),dls,el("div",{class:"two"},el("label",{class:"f"},makes,portions),yWrap),upWrap),
           el("section",{class:"card pad1"},el("div",{class:"cardh"},whatGoes),el("div",{class:"in stack"},whatFor,linesBox,el("div",{class:"bar"},btnTo("Add a line",()=>{addLine(null); rows[rows.length-1].sel.box.focus();})),sum,foot)),
           card("How to make it",field("Method",method),field("Plating and service",plating),el("div",{class:"two"},field("Storage",storage),field("Shelf life",shelf)),field("Keep this many ready each day (puts it on the prep list)",par))),
         el("div",null,card("Allergens",algSay,el("div",{class:"algs"},algs.map(a=>a.node)),field("Allergen and must-know notes",algNote)),costCard,sell)),extra,saveBtn);
     me.node.addEventListener("input",touch); me.node.addEventListener("change",touch);
     page=me; render(); window.scrollTo(0,0); if(!rec) name.focus({preventScroll:true});
   }
-  return {on,shown,busy,drop,view,leave,open};
+  /* ---------- reading a recipe: the finished dish, then every part of it, with what each costs and how to make it ---------- */
+  const amt=(l,o)=>l.u?l.q+" "+l.u:l.k==="x"?l.q+" "+(l.unit||""):l.k==="r"?l.q+" "+((o&&o.yieldUnit)||"portion")+(l.q>1&&o&&(o.yieldUnit||"portion")==="portion"?"s":""):l.q+(o&&o.base!=="each"?" "+o.base:slices(o||{})?(l.q===1?" slice":" slices"):"");
+  function goods(r,top){
+    const L=r.lines||[], c=recipeCalc(r), n=r.portions||1, u=r.yieldUnit||"portion", many=u==="portion"&&n!==1?"s":"", see=costs(), out=[];
+    if(!L.length) return [el("p",{class:"muted",text:"No ingredients written yet."})];
+    out.push(el("div",{class:"lines"},L.map(l=>{ const o=l.k==="r"?recById(l.id):l.k==="i"?ingById(l.id):null, cost=l.u||(l.k!=="x"&&!o)?null:l.k==="r"?recipeCalc(o).cost/(o.portions||1)*l.q:l.k==="x"?(l.c||0)*l.q:priced(o)?ingCost(o)*l.q:null;
+      return el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:l.n||(o?o.name:"Missing item")}),l.k==="r"&&o&&el("div",{class:"small muted",text:"How to make it is below"})),el("b",{text:amt(l,o)}),see&&el("span",{class:"num right cost",text:cost==null?"No price":pence(cost)})); })));
+    if(see){ const row=(t,v,big)=>[el("dt",{class:big?"big":"",text:t}),el("dd",{class:big?"big":"",text:v})], each=c.cost/n, g=top&&r.type==="dish"?gpOf(r):null;
+      out.push(el("dl",{class:"foot"},[...row(r.type==="prep"?"One batch costs":n===1?"Total to make":"Total for "+n+" portions",money(c.cost),true),...(r.type==="prep"?n===1?[]:row(u==="portion"?"Each portion":"Per "+u,pence(each)):[...(n===1?[]:row("Per portion",money(each))),...row("With "+Math.round(wasteOf(r)*1000)/10+"% wastage"+(n===1?"":", per portion"),money(costW(r))),...(r.price?row("Sells at",money(r.price)):[]),...(g==null?[]:row("Gross profit",pct(g)))]),
+        gapIn(c)&&el("dt",{class:"small wide",text:"Not the full cost yet, because something in it has no price."})].filter(Boolean))); }
+    return out;
+  }
+  const words=(t,v)=>v?[el("h4",{text:t}),el("p",{class:"pre",text:v})]:[];
+  const how=r=>[...(r.method?words("How to make it",r.method):[el("p",{class:"muted",text:"No method written yet."})]),...words("Plating and service",r.plating),...words("Storage",r.storage),...words("Shelf life",r.shelf)];
+  function read(rec){
+    if(page) return leave(()=>read(rec)); closeDlg();
+    const me={node:null,save:null,dirty:false,y:window.scrollY,read:true}, id=rec.id, out=()=>leave(()=>{ render(); window.scrollTo(0,me.y); });
+    me.make=()=>{
+      const r=recById(id); if(!r) return el("div",{class:"recpage"},crumb("Recipe","",out),el("div",{class:"sheet"},emptyRow("That recipe isn’t here any more.")));
+      const c=recipeCalc(r), parts=[], seen=new Set([id]), n=r.portions||1; (function walk(x,top){ (x.lines||[]).forEach(l=>{ const s=l.k==="r"&&recById(l.id); if(!s||seen.has(s.id)) return; seen.add(s.id); parts.push({s,l,by:top?null:x}); walk(s,false); }); })(r,true);
+      const makes=(x,q)=>{ const k=x.portions||1, u=x.yieldUnit||"portion"; return "One batch makes "+k+" "+u+(u==="portion"&&k!==1?"s":"")+"."+(q||""); };
+      return el("div",{class:"recpage read"},crumb(r.name,[r.section,r.type==="prep"?"Used in other dishes":onMenu(r)?"On the menu":"Not on the menu"].filter(Boolean).join(" · "),out),
+        el("div",{class:"rcols"},el("div",null,
+          card(r.type==="prep"?"What goes in one batch":"The finished dish",el("p",{class:"muted",text:r.type==="prep"?makes(r):n===1?"Makes one portion.":"Makes "+n+" portions."}),...goods(r,true),...how(r)),
+          parts.map(p=>card(p.s.name,el("p",{class:"muted",text:makes(p.s," "+(p.by?p.by.name:"This dish")+" uses "+amt(p.l,p.s)+".")}),...goods(p.s),...how(p.s)))),
+        el("div",null,card("Allergens",el("p",null,el("b",{text:"Contains: "}),[...c.contains].map(aName).join(", ")||(algReady(c)?"none of the 14 allergens":"not known yet")),
+          c.may.size?el("p",null,el("b",{text:"May contain: "}),[...c.may].map(aName).join(", ")):null,!algReady(c)&&el("p",{class:"banner",text:"Allergens not checked for "+uncheckedNames(c).join(", ")+". Read the labels before you serve anyone with an allergy."}),r.allergenNote&&el("p",null,el("b",{text:"Must know: "}),r.allergenNote)))),
+        el("div",{class:"bar noprint"},el("button",{class:"btn ghost",type:"button",text:"Print this recipe",onclick:()=>window.print()}),mayBuild()&&btnTo("Edit recipe",()=>recipeDlg(r)),r.type==="dish"&&onMenu(r)&&btnTo("See it on the Allergens page",()=>leave(()=>{ S.avoid.clear(); S.open.clear(); S.open.add("recipe"+r.id); S.q=""; go("allergens","allergens"); const b=document.querySelector('#main button[aria-expanded="true"]'); if(b) b.scrollIntoView({block:"center"}); })),lvl()>=1&&btnTo("Keep ready each day",()=>readyDlg(r))),
+        !mayBuild()&&lvl()>=1&&el("p",{class:"small muted noprint",text:(S.me.priceNames||"A director")+" writes and costs the recipes. If something needs putting right, ask them."}));
+    };
+    page=me; render(); window.scrollTo(0,0);
+  }
+  function readyDlg(r){ const v=el("input",{type:"text",inputmode:"decimal",value:r.prepPar?String(r.prepPar):""}); openDlg(r.name,[field("How many should be ready each day?",v),el("p",{class:"small muted",text:"This puts it on the prep list. Leave it blank to take it off."})],[el("button",{class:"btn",type:"button",text:"Save",onclick:async()=>{ const n=v.value.trim()?num(v.value):0; if(n===null||n<0){ toast("Type a number."); return; } if(await save([{op:"merge",col:"recipes",id:r.id,v:r.v||0,data:{prepPar:n}}])){ closeDlg(); toast(n?"On the prep list":"Off the prep list"); } }}),cancelBtn()]); v.focus(); }
+  const paper=()=>page&&page.read?page.node:null;
+  return {on,shown,busy,drop,view,leave,open,read,paper};
 })();
+/* Only directors write recipes. The server checks this again. */
+function mayBuild(){ return lvl()>=2; }
+function recipeCard(r){ RecipePage.read(r); }
 /* The way in from everywhere else in HQ */
-function recipeDlg(rec,asType,idea){ RecipePage.open(rec,asType,idea); }
+function recipeDlg(rec,asType){ RecipePage.open(rec,asType); }
