@@ -474,50 +474,25 @@ function importDlg(){
       closeDlg(); toast("Imported "+items.length+" items. "+matched+" matched a recipe.");
    }}),cancelBtn()]);
 }
-/* Years of past sales, already added up into one file. It holds no staff or customer names. */
-function readHistory(t){
-  let o; try{ o=JSON.parse(t); }catch(e){} const bad=m=>{ throw {message:m}; }, p=v=>Math.round(v*100), D=o&&o.days, seen=new Set();
-  if(!o||o.kind!=="tbn-sales-history"||!Array.isArray(D)||!D.length) bad("That isn’t the sales history file."); if(o.version!==1) bad("That sales history file is a newer kind. Refresh the hub and try again.");
-  D.forEach(d=>{ if(!/^\d{4}-\d\d-\d\d$/.test(d.day)||seen.has(d.day)||d.day>=today()||!Array.isArray(d.items)) bad("A day in that file can’t be read. Nothing was saved."); seen.add(d.day); });
-  if(D.length!==o.count||["gross","net","vat"].some(k=>D.reduce((s,d)=>s+p(d[k]),0)!==p(o[k]))) bad("That file is damaged or cut short: its days don’t add up to its own total. Nothing was saved.");
-  return D.slice().sort((a,b)=>a.day.localeCompare(b.day));
-}
-const sameSale=d=>{ const s=S.sales[d.day]; return !!s&&s.net===d.net&&s.gross===d.gross&&s.covers===d.covers&&(s.orders==null?null:s.orders)===(d.orders==null?null:d.orders)&&(s.trimmed!=null?s.trimmed:(s.items||[]).length)===d.items.length; };
-/* Sends days in small groups and says how far it has got. Each group is tried again if the wifi drops, and can’t save twice. */
-async function sendSales(L,say){
-  let n=0; for(let i=0;i<L.length;i+=15){ const part=L.slice(i,i+15), batch="h"+Date.now().toString(36)+i; let r=null; say(n);
-    for(let t=0;t<4&&!r;t++){ if(t) await new Promise(k=>setTimeout(k,t*2500)); lastTouch=Date.now(); r=await Hub.ask({do:"save",batch:batch,quiet:true,ops:[{op:"salesImport",days:part}]}); if(!S.me) break; }
-    if(!r||!r.results[0].ok){ await Hub.sync(); return {n:n,why:r?r.results[0].message:"The connection dropped."}; } n+=part.length; }
-  say(n); await Hub.sync(); return {n:n}; }
 /* Past sales from two Lightspeed exports. The files are read here on the device: staff and customer names in them never leave it. */
+const SALES_NOTE="Sales on the hub start from "+niceDate(SALES_FROM)+".";
 function pastSalesDlg(){
-  const rec=el("input",{type:"file",accept:".csv"}), lin=el("input",{type:"file",accept:".csv"}), his=el("input",{type:"file",accept:".json"}), out=el("div"), btn=el("button",{class:"btn",type:"button",text:"Save these days",disabled:true}); let days=null;
+  const rec=el("input",{type:"file",accept:".csv"}), lin=el("input",{type:"file",accept:".csv"}), out=el("div"), btn=el("button",{class:"btn",type:"button",text:"Save these days",disabled:true}); let days=null;
   const read=async()=>{ days=null; btn.disabled=true; if(!rec.files[0]||!lin.files[0]) return; out.replaceChildren(el("p",{class:"muted",text:"Reading the files…"}));
     try{ const r=LightspeedSales.read(await rec.files[0].text(),await lin.files[0].text(),today()); if(!r.days.length) throw {message:"There are no finished trading days in those files."};
-      days=r.days; const sum=k=>days.reduce((t,d)=>t+Math.round(d[k]*100),0)/100, again=days.filter(d=>S.sales[d.day]).length;
+      const early=r.days.filter(d=>d.day<SALES_FROM).length; days=r.days.filter(d=>d.day>=SALES_FROM); if(!days.length){ days=null; throw {message:SALES_NOTE+" Those files only have days before that."}; } const sum=k=>days.reduce((t,d)=>t+Math.round(d[k]*100),0)/100, again=days.filter(d=>S.sales[d.day]).length;
       out.replaceChildren(el("p",{class:"banner",text:days.length+" days, "+shortDate(days[0].day)+" to "+shortDate(days[days.length-1].day)+". "+money(sum("gross"))+" with VAT, "+money(sum("net"))+" before VAT. Check this against Lightspeed before you save."}),
-        ...r.warnings.map(t=>el("p",{class:"banner",text:t})),again?el("p",{class:"banner",text:again+" of these days are already in the hub and will be replaced."}):"",
+        early?el("p",{class:"banner",text:SALES_NOTE+" The "+early+" earlier day"+(early>1?"s":"")+" in these files will be left out."}):"",...r.warnings.map(t=>el("p",{class:"banner",text:t})),again?el("p",{class:"banner",text:again+" of these days are already in the hub and will be replaced."}):"",
         el("div",{class:"sheet"},days.map(d=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:shortDate(d.day)}),el("div",{class:"small muted",text:d.items.length+" items · "+d.bills+" bills · "+money(d.gross)+" with VAT"})),el("span",{class:"num",text:money(d.net)}))))); btn.disabled=false; }
     catch(e){ out.replaceChildren(el("p",{class:"banner",text:e&&e.message||"Those files can’t be read."})); } };
-  [rec,lin].forEach(i=>i.addEventListener("change",()=>{ his.value=""; read(); }));
-  his.addEventListener("change",async()=>{ days=null; btn.disabled=true; rec.value=lin.value=""; if(!his.files[0]) return; out.replaceChildren(el("p",{class:"muted",text:"Reading the file…"}));
-    try{ const D=readHistory(await his.files[0].text()), sum=L=>k=>pounds(L.reduce((t,d)=>t+Math.round(d[k]*100),0)/100), a=sum(D), left=D.filter(d=>!sameSale(d)), swap=left.filter(d=>S.sales[d.day]).length, yrs=[...new Set(D.map(d=>d.day.slice(0,4)))];
-      out.replaceChildren(el("p",{class:"banner",text:D.length+" days, "+niceDate(D[0].day)+" to "+niceDate(D[D.length-1].day)+". "+a("gross")+" with VAT, "+a("net")+" before VAT. Check this against Lightspeed before you save."}),
-        D.length>left.length?el("p",{text:(D.length-left.length)+" of these days are already in the hub and match, so they’ll be skipped."}):"",swap?el("p",{class:"banner",text:swap+" days are in the hub with different figures and will be replaced."}):"",
-        el("div",{class:"sheet"},yrs.map(y=>{ const L=D.filter(d=>d.day.startsWith(y)), s=sum(L); return el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:y}),el("div",{class:"small muted",text:L.length+" days · "+s("gross")+" with VAT"})),el("span",{class:"num",text:s("net")})); })));
-      days=left; btn.disabled=!left.length; if(!left.length) out.append(el("p",{text:"There’s nothing left to save."})); }
-    catch(e){ out.replaceChildren(el("p",{class:"banner",text:e&&e.message||"That file can’t be read."})); } });
-  btn.addEventListener("click",async()=>{ if(!days) return; const L=days; days=null; let n=0;
-    if(his.files[0]){ btn.disabled=true; [rec,lin,his].forEach(i=>{i.disabled=true;}); const bar=el("progress",{max:String(L.length)}), txt=el("p",{role:"status"}); out.replaceChildren(txt,bar,el("p",{class:"small muted",text:"This takes a few minutes. Keep this open. If it stops, choose the same file again and it carries on."})); bar.style.width="100%";
-      const r=await sendSales(L,k=>{ bar.value=k; txt.textContent=k+" of "+L.length+" days saved"; }); if(r.why){ out.replaceChildren(el("p",{class:"banner",text:r.n+" days saved, then it stopped. "+r.why+" Choose the same file again to carry on."})); his.value=""; } else { out.replaceChildren(el("p",{class:"banner",text:"All "+r.n+" days are saved."})); toast(r.n+" days of sales saved"); his.value=""; } [rec,lin,his].forEach(i=>{i.disabled=false;}); return; }
-    for(let i=0;i<L.length;i+=15){ if(!await save([{op:"salesImport",days:L.slice(i,i+15)}])){ if(n) toast(n+" days saved, then it stopped. Try the same files again."); btn.disabled=false; days=L; return; } n+=L.slice(i,i+15).length; } closeDlg(); toast(n+" days of sales saved"); });
-  openDlg("Bring in past sales",[el("p",{class:"muted",text:"Choose the two files from Lightspeed for the same dates. Stock isn’t changed."}),field("Receipts file",rec),field("Transactions file",lin),el("p",{class:"muted",text:"Or choose the one file with your whole sales history."}),field("Sales history file",his),el("p",{class:"dropbox",text:"If the button doesn’t open anything, drag the file here from your Downloads folder and let go."}),out],[btn,cancelBtn()]);
-  /* Dropping a file works even where the browser won’t open its file window. */
+  [rec,lin].forEach(i=>i.addEventListener("change",read));
+  btn.addEventListener("click",async()=>{ if(!days) return; const L=days; days=null; let n=0; for(let i=0;i<L.length;i+=15){ if(!await save([{op:"salesImport",days:L.slice(i,i+15)}])){ if(n) toast(n+" days saved, then it stopped. Try the same files again."); btn.disabled=false; days=L; return; } n+=L.slice(i,i+15).length; } closeDlg(); toast(n+" days of sales saved"); });
+  openDlg("Bring in past sales",[el("p",{class:"muted",text:"Choose the two files from Lightspeed for the same dates. Stock isn’t changed."}),field("Receipts file",rec),field("Transactions file",lin),el("p",{class:"dropbox",text:"If a button doesn’t open anything, drag both files here from your Downloads folder and let go."}),out],[btn,cancelBtn()]);
+  /* Dropping files works even where the browser won’t open its file window. */
   const box=$("dlg").querySelector(".dlg"), hot=on=>box.classList.toggle("dropping",on);
   box.addEventListener("dragover",e=>{ e.preventDefault(); hot(true); }); box.addEventListener("dragleave",e=>{ if(!box.contains(e.relatedTarget)) hot(false); });
-  box.addEventListener("drop",async e=>{ e.preventDefault(); hot(false); const put=(i,f)=>{ const d=new DataTransfer(); d.items.add(f); i.files=d.files; }, L=[...e.dataTransfer.files]; if(!L.length||his.disabled) return;
-    const js=L.find(f=>/\.json$/i.test(f.name)); if(js){ put(his,js); his.dispatchEvent(new Event("change")); return; }
-    for(const f of L){ const head=(await f.slice(0,2000).text()).split("\n")[0]; if(/FinalPrice/.test(head)) put(lin,f); else if(/Covers/.test(head)) put(rec,f); else { toast("“"+f.name+"” isn’t one of the sales files."); return; } } his.value=""; read(); });
+  box.addEventListener("drop",async e=>{ e.preventDefault(); hot(false); const put=(i,f)=>{ const d=new DataTransfer(); d.items.add(f); i.files=d.files; };
+    for(const f of [...e.dataTransfer.files]){ const head=(await f.slice(0,2000).text()).split("\n")[0]; if(/FinalPrice/.test(head)) put(lin,f); else if(/Covers/.test(head)) put(rec,f); else { toast("“"+f.name+"” isn’t one of the two sales files."); return; } } read(); });
 }
 async function salesDetailDlg(key,got){
   const s=S.sales[key]||{}, items=(got||s.items||[]).slice().sort((a,b)=>b.q-a.q);
@@ -1477,7 +1452,7 @@ function weekTable(pr,P,f,a,b){
 function salesCard(){
   const pr=salesPer(), wk=pr==="week"||pr==="last", P=periodOf(pr), a=salesIn(P.from,P.to), b=salesIn(P.pf,P.pt), like=a.n>0&&b.n>0&&(wk||Math.abs(a.n-b.n)<=b.n*0.1), vat=a.gd===a.n&&(b.n===0||b.gd===b.n), sell=()=>go("biz","sales");
   const chips=el("div",{class:"chips",role:"group","aria-label":"Which days"},PERIODS.map(([k,t])=>el("button",{class:"chip",type:"button","aria-pressed":String(k===pr),text:k==="yest"&&lastOpen()!==addDays(today(),-1)?keyDate(lastOpen()).toLocaleDateString("en-GB",{weekday:"long"}):t,onclick:()=>{S.per=k; render();}})));
-  if(!a.n) return el("section",{class:"card pad1"},el("div",{class:"cardh"},el("h3",{text:"Sales"})),el("div",{class:"in"},chips,el("p",{text:P.from>P.to?"This "+pr+" has only just started. Figures show from tomorrow.":"No sales added for "+(pr==="yest"?shortDate(P.from):"these days")+" yet."}),btnTo("Add sales",sell)));
+  if(!a.n) return el("section",{class:"card pad1"},el("div",{class:"cardh"},el("h3",{text:"Sales"})),el("div",{class:"in"},chips,el("p",{text:P.from>P.to?"This "+pr+" has only just started. Figures show from tomorrow.":P.to<SALES_FROM?SALES_NOTE+" Figures show here once the first day is in.":"No sales added for "+(pr==="yest"?shortDate(P.from):"these days")+" yet."}),btnTo("Add sales",sell)));
   const T=(label,v,p,fmt,ok,note)=>{ const has=v!=null&&isFinite(v)&&ok, cmp=has&&like&&p>0, d=cmp?v-p:0, up=d>=0; return el("div",{class:"stat"},el("span",{class:"small muted",text:label}),el("span",{class:"tv"+(has?"":" none"),text:has?fmt(v):"Not known"}),cmp&&Math.abs(d)<0.005?el("span",{class:"small muted",text:"Same"}):cmp?el("span",{class:"small delta "+(up?"up":"down"),text:(up?"▲ ":"▼ ")+fmt(Math.abs(d))+" ("+Math.round(Math.abs(d)/p*100)+"%)"}):has?null:el("span",{class:"small muted",text:note||""})); };
   const n0=v=>Math.round(v).toLocaleString("en-GB"), f=vat?"gross":"net", at=k=>S.sales[k]?S.sales[k][f]:null, cols=[];
   if(pr==="yest"){ const h=(S.sales[P.from]||{}).hours, q=(S.sales[P.pf]||{}).hours; if(h){ const ks=Object.keys(Object.assign({},h,q||{})).map(Number), hr=x=>(x%12||12)+(x<12?"am":"pm"); for(let i=Math.min(...ks);i<=Math.max(...ks);i++) cols.push({n:hr(i)+" to "+hr(i+1),s:hr(i),v:h[i]||0,p:q?q[i]||0:null}); } }
@@ -1486,7 +1461,7 @@ function salesCard(){
   const best=[...a.items].sort((x,y)=>y[1].t-x[1].t||y[1].q-x[1].q).slice(0,5);
   return el("section",{class:"card pad1"},el("div",{class:"cardh"},el("h3",{text:"Sales"}),el("span",{class:"small muted",text:pr==="yest"?shortDate(P.from):a.n+" day"+(a.n>1?"s":"")+" of sales"})),el("div",{class:"in"},chips,
     el("div",{class:"stats"},T("Sales with VAT",a.gross,b.gross,whole,vat,"some days were typed in without VAT"),T("Sales before VAT",a.net,b.net,whole,true),T("Orders",a.orders,b.orders,n0,a.od===a.n&&(!like||b.od===b.n),"comes with the Lightspeed files"),T("Average order",a.og/a.orders,b.og/b.orders,pounds,a.od===a.n&&a.orders>0&&(!like||b.od===b.n),"comes with the Lightspeed files"),T("Customers",a.covers,b.covers,n0,a.covers>0),T("Average per customer",a.cg/a.covers,b.cg/b.covers,pounds,vat&&a.covers>0)),
-    el("p",{class:"small muted",text:like?"Arrows compare with "+P.was+"."+(a.n!==b.n?" Careful: this has "+a.n+" day"+(a.n>1?"s":"")+" of sales added and that has "+b.n+".":""):b.n?"Not compared with "+P.was+", because that has "+b.n+" day"+(b.n>1?"s":"")+" of sales and this has "+a.n+".":"Nothing to compare with yet: no sales added for "+P.was+"."}),
+    el("p",{class:"small muted",text:like?"Arrows compare with "+P.was+"."+(a.n!==b.n?" Careful: this has "+a.n+" day"+(a.n>1?"s":"")+" of sales added and that has "+b.n+".":""):b.n?"Not compared with "+P.was+", because that has "+b.n+" day"+(b.n>1?"s":"")+" of sales and this has "+a.n+".":P.pf<SALES_FROM?"Nothing to compare with yet. "+SALES_NOTE:"Nothing to compare with yet: no sales added for "+P.was+"."}),
     wk&&weekTable(pr,P,f,a,b),
     cols.length?barChart("Sales "+(vat?"with":"before")+" VAT, "+(pr==="yest"?"hour by hour":pr==="year"?"month by month":"day by day"),cols,b.n?(wk?"the week before":P.was):"",wk):el("p",{class:"small muted",text:"Hour by hour shows here once the day has come from Lightspeed."}),
     best.length>0&&[el("h4",{text:"Best sellers"+(a.trim?" (last 5 weeks only)":"")}),el("ol",{class:"best"},best.map(([n,x])=>{const r=matchRec(n); return el("li",null,el("span",{class:"grow",text:n}),el("span",{class:"small muted",text:n0(x.q)+" sold"}),r&&gpOf(r)!=null&&!gapIn(recipeCalc(r))?gpTag(gpOf(r),r):null,el("span",{class:"num",text:pounds(x.t)}));}))],
@@ -1512,7 +1487,7 @@ function mondayCard(){
   return el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:"Monday admin"})),
     row(!!sent.length,"Weekly order",sent.length?sent.length+" sent, "+money(sent.reduce((n,o)=>n+(o.total||0),0)):"Not sent yet",()=>go("stock","sunday")),
     row(false,"Wages for last week",a.hours>0?r2(a.hours)+" clocked hours, "+money(a.labour)+(noRate?". "+noRate+" with no pay rate, so this is too low":""):"No clocked hours last week",()=>go("team","times")),
-    row(sl.n>0,"Last week’s sales",sl.n?money(sl.net)+" before VAT over "+sl.n+" days":"Not added yet",()=>{S.per="last"; sl.n?render():go("biz","sales");}),
+    t>=SALES_FROM&&row(sl.n>0,"Last week’s sales",sl.n?money(sl.net)+" before VAT over "+sl.n+" days":"Not added yet",()=>{S.per="last"; sl.n?render():go("biz","sales");}),
     row(!!so,"Food safety review",so?"Signed by "+so.by:"Last week isn’t signed yet",()=>ck({page:"review",kind:"week",start:f})),
     row(sh,"Next week’s rota",sh?"Started":"Not started",()=>go("team","rota")));
 }
@@ -1585,7 +1560,7 @@ function viewSales(){
   if(months.length) out.push(field("Month",el("select",{onchange:e=>{ S.salesMonth=e.target.value; e.target.blur(); render(); }},months.map(m=>el("option",{value:m,text:keyDate(m+"-01").toLocaleDateString("en-GB",{month:"long",year:"numeric"}),selected:m===mo})))),el("p",{class:"muted",text:keys.length+(keys.length===1?" day":" days")+", "+pounds(keys.reduce((t,k)=>t+(S.sales[k].net||0),0))+" before VAT."}));
   out.push(el("div",{class:"sheet"},keys.length?keys.map(k=>{const s=S.sales[k]; const un=(s.items||[]).filter(it=>!matchRec(it.n)).length;
     return el("button",{class:"row",type:"button",onclick:()=>salesDetailDlg(k)},el("span",{class:"grow"},el("span",{text:shortDate(k)}),el("div",{class:"small muted",text:(s.items||[]).length?s.items.length+" items"+(un?" · "+un+" with no recipe":""):s.trimmed?s.trimmed+" items":"Total only"})),el("span",{class:"num",text:money(s.net)})); })
-    :el("div",{class:"empty",text:"No sales yet. Import a Product Mix export from Lightspeed for each trading day, or just type the day’s total."})));
+    :el("div",{class:"empty",text:SALES_NOTE+" Import a Product Mix export from Lightspeed for each trading day, or just type the day’s total."})));
   return out;
 }
 function viewRecords(){
