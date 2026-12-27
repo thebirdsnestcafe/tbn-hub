@@ -474,9 +474,24 @@ function importDlg(){
       closeDlg(); toast("Imported "+items.length+" items. "+matched+" matched a recipe.");
    }}),cancelBtn()]);
 }
+/* Years of past sales, already added up into one file. It holds no staff or customer names. */
+function readHistory(t){
+  let o; try{ o=JSON.parse(t); }catch(e){} const bad=m=>{ throw {message:m}; }, p=v=>Math.round(v*100), D=o&&o.days, seen=new Set();
+  if(!o||o.kind!=="tbn-sales-history"||!Array.isArray(D)||!D.length) bad("That isn’t the sales history file."); if(o.version!==1) bad("That sales history file is a newer kind. Refresh the hub and try again.");
+  D.forEach(d=>{ if(!/^\d{4}-\d\d-\d\d$/.test(d.day)||seen.has(d.day)||d.day>=today()||!Array.isArray(d.items)) bad("A day in that file can’t be read. Nothing was saved."); seen.add(d.day); });
+  if(D.length!==o.count||["gross","net","vat"].some(k=>D.reduce((s,d)=>s+p(d[k]),0)!==p(o[k]))) bad("That file is damaged or cut short: its days don’t add up to its own total. Nothing was saved.");
+  return D.slice().sort((a,b)=>a.day.localeCompare(b.day));
+}
+const sameSale=d=>{ const s=S.sales[d.day]; return !!s&&s.net===d.net&&s.gross===d.gross&&s.covers===d.covers&&(s.orders==null?null:s.orders)===(d.orders==null?null:d.orders)&&(s.trimmed!=null?s.trimmed:(s.items||[]).length)===d.items.length; };
+/* Sends days in small groups and says how far it has got. Each group is tried again if the wifi drops, and can’t save twice. */
+async function sendSales(L,say){
+  let n=0; for(let i=0;i<L.length;i+=15){ const part=L.slice(i,i+15), batch="h"+Date.now().toString(36)+i; let r=null; say(n);
+    for(let t=0;t<4&&!r;t++){ if(t) await new Promise(k=>setTimeout(k,t*2500)); lastTouch=Date.now(); r=await Hub.ask({do:"save",batch:batch,quiet:true,ops:[{op:"salesImport",days:part}]}); if(!S.me) break; }
+    if(!r||!r.results[0].ok){ await Hub.sync(); return {n:n,why:r?r.results[0].message:"The connection dropped."}; } n+=part.length; }
+  say(n); await Hub.sync(); return {n:n}; }
 /* Past sales from two Lightspeed exports. The files are read here on the device: staff and customer names in them never leave it. */
 function pastSalesDlg(){
-  const rec=el("input",{type:"file",accept:".csv"}), lin=el("input",{type:"file",accept:".csv"}), out=el("div"), btn=el("button",{class:"btn",type:"button",text:"Save these days",disabled:true}); let days=null;
+  const rec=el("input",{type:"file",accept:".csv"}), lin=el("input",{type:"file",accept:".csv"}), his=el("input",{type:"file",accept:".json"}), out=el("div"), btn=el("button",{class:"btn",type:"button",text:"Save these days",disabled:true}); let days=null;
   const read=async()=>{ days=null; btn.disabled=true; if(!rec.files[0]||!lin.files[0]) return; out.replaceChildren(el("p",{class:"muted",text:"Reading the files…"}));
     try{ const r=LightspeedSales.read(await rec.files[0].text(),await lin.files[0].text(),today()); if(!r.days.length) throw {message:"There are no finished trading days in those files."};
       days=r.days; const sum=k=>days.reduce((t,d)=>t+Math.round(d[k]*100),0)/100, again=days.filter(d=>S.sales[d.day]).length;
@@ -484,15 +499,26 @@ function pastSalesDlg(){
         ...r.warnings.map(t=>el("p",{class:"banner",text:t})),again?el("p",{class:"banner",text:again+" of these days are already in the hub and will be replaced."}):"",
         el("div",{class:"sheet"},days.map(d=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:shortDate(d.day)}),el("div",{class:"small muted",text:d.items.length+" items · "+d.bills+" bills · "+money(d.gross)+" with VAT"})),el("span",{class:"num",text:money(d.net)}))))); btn.disabled=false; }
     catch(e){ out.replaceChildren(el("p",{class:"banner",text:e&&e.message||"Those files can’t be read."})); } };
-  [rec,lin].forEach(i=>i.addEventListener("change",read));
-  btn.addEventListener("click",async()=>{ if(!days) return; const L=days; days=null; let n=0; for(let i=0;i<L.length;i+=15){ if(!await save([{op:"salesImport",days:L.slice(i,i+15)}])){ if(n) toast(n+" days saved, then it stopped. Try the same files again."); btn.disabled=false; days=L; return; } n+=L.slice(i,i+15).length; } closeDlg(); toast(n+" days of sales saved"); });
-  openDlg("Bring in past sales",[el("p",{class:"muted",text:"Choose the two files from Lightspeed for the same dates. Stock isn’t changed."}),field("Receipts file",rec),field("Transactions file",lin),out],[btn,cancelBtn()]);
+  [rec,lin].forEach(i=>i.addEventListener("change",()=>{ his.value=""; read(); }));
+  his.addEventListener("change",async()=>{ days=null; btn.disabled=true; rec.value=lin.value=""; if(!his.files[0]) return; out.replaceChildren(el("p",{class:"muted",text:"Reading the file…"}));
+    try{ const D=readHistory(await his.files[0].text()), sum=L=>k=>pounds(L.reduce((t,d)=>t+Math.round(d[k]*100),0)/100), a=sum(D), left=D.filter(d=>!sameSale(d)), swap=left.filter(d=>S.sales[d.day]).length, yrs=[...new Set(D.map(d=>d.day.slice(0,4)))];
+      out.replaceChildren(el("p",{class:"banner",text:D.length+" days, "+niceDate(D[0].day)+" to "+niceDate(D[D.length-1].day)+". "+a("gross")+" with VAT, "+a("net")+" before VAT. Check this against Lightspeed before you save."}),
+        D.length>left.length?el("p",{text:(D.length-left.length)+" of these days are already in the hub and match, so they’ll be skipped."}):"",swap?el("p",{class:"banner",text:swap+" days are in the hub with different figures and will be replaced."}):"",
+        el("div",{class:"sheet"},yrs.map(y=>{ const L=D.filter(d=>d.day.startsWith(y)), s=sum(L); return el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:y}),el("div",{class:"small muted",text:L.length+" days · "+s("gross")+" with VAT"})),el("span",{class:"num",text:s("net")})); })));
+      days=left; btn.disabled=!left.length; if(!left.length) out.append(el("p",{text:"There’s nothing left to save."})); }
+    catch(e){ out.replaceChildren(el("p",{class:"banner",text:e&&e.message||"That file can’t be read."})); } });
+  btn.addEventListener("click",async()=>{ if(!days) return; const L=days; days=null; let n=0;
+    if(his.files[0]){ btn.disabled=true; const bar=el("progress",{max:String(L.length)}), txt=el("p",{role:"status"}); out.replaceChildren(txt,bar,el("p",{class:"small muted",text:"This takes a few minutes. Keep this open. If it stops, choose the same file again and it carries on."})); bar.style.width="100%";
+      const r=await sendSales(L,k=>{ bar.value=k; txt.textContent=k+" of "+L.length+" days saved"; }); if(r.why){ out.replaceChildren(el("p",{class:"banner",text:r.n+" days saved, then it stopped. "+r.why+" Choose the same file again to carry on."})); his.value=""; } else { out.replaceChildren(el("p",{class:"banner",text:"All "+r.n+" days are saved."})); toast(r.n+" days of sales saved"); his.value=""; } return; }
+    for(let i=0;i<L.length;i+=15){ if(!await save([{op:"salesImport",days:L.slice(i,i+15)}])){ if(n) toast(n+" days saved, then it stopped. Try the same files again."); btn.disabled=false; days=L; return; } n+=L.slice(i,i+15).length; } closeDlg(); toast(n+" days of sales saved"); });
+  openDlg("Bring in past sales",[el("p",{class:"muted",text:"Choose the two files from Lightspeed for the same dates. Stock isn’t changed."}),field("Receipts file",rec),field("Transactions file",lin),el("p",{class:"muted",text:"Or choose the one file with your whole sales history."}),field("Sales history file",his),out],[btn,cancelBtn()]);
 }
-function salesDetailDlg(key){
-  const s=S.sales[key]||{}, items=(s.items||[]).slice().sort((a,b)=>b.q-a.q);
-  openDlg(longDate(key),[el("p",{text:"Sales before VAT: "+money(s.net)}),
+async function salesDetailDlg(key,got){
+  const s=S.sales[key]||{}, items=(got||s.items||[]).slice().sort((a,b)=>b.q-a.q);
+  if(!got&&s.trimmed){ openDlg(niceDate(key),el("p",{class:"muted",text:"Getting what sold that day…"}),[cancelBtn()]); const r=await Hub.ask({do:"sold",day:key}); if(!$("dlg").open||$("dlg").querySelector("h2").textContent!==niceDate(key)) return; if(r) return salesDetailDlg(key,r.items); }
+  openDlg(longDate(key)+" "+key.slice(0,4),[el("p",{text:"Sales before VAT: "+money(s.net)+(s.gross!=null?". With VAT: "+money(s.gross)+".":"")}),
     items.length?el("div",{class:"sheet"},items.map(it=>{const r=matchRec(it.n); return el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:it.n}),el("div",{class:"small muted",text:it.q+" sold"})),!r&&el("span",{class:"tag warn",text:"No recipe"}),el("span",{class:"num",text:money(it.t)}));}))
-      :el("p",{class:"muted",text:s.trimmed?"The "+s.trimmed+" items sold that day are safe in the Google Sheet. The hub only shows items for the last 5 weeks.":"Only the day’s total was entered. Import the Lightspeed file to see each item."})],
+      :el("p",{class:"muted",text:s.trimmed?"The "+s.trimmed+" items sold that day couldn’t be loaded. Close this and try again.":"Only the day’s total was entered. Import the Lightspeed file to see each item."})],
    [el("button",{class:"btn",type:"button",text:"Close",onclick:closeDlg}),el("button",{class:"btn quiet",type:"button",text:"Delete this day",onclick:()=>confirmDlg("Delete sales for "+shortDate(key)+"?","Any stock these sales took off goes back on.","Delete",()=>delDoc("sales",key))})]);
 }
 
@@ -1549,7 +1575,8 @@ function viewOverview(){
 }
 function viewSales(){
   const out=[el("h2",{text:"Sales"}),el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Import from Lightspeed",onclick:importDlg}),el("button",{class:"btn ghost",type:"button",text:"Bring in past sales",onclick:pastSalesDlg}),el("button",{class:"btn ghost",type:"button",text:"Add a day’s total",onclick:salesDayDlg}))];
-  const keys=Object.keys(S.sales).sort().reverse();
+  const all=Object.keys(S.sales).sort().reverse(), months=[...new Set(all.map(k=>k.slice(0,7)))], mo=months.includes(S.salesMonth)?S.salesMonth:months[0], keys=all.filter(k=>k.slice(0,7)===mo);
+  if(months.length) out.push(field("Month",el("select",{onchange:e=>{ S.salesMonth=e.target.value; e.target.blur(); render(); }},months.map(m=>el("option",{value:m,text:keyDate(m+"-01").toLocaleDateString("en-GB",{month:"long",year:"numeric"}),selected:m===mo})))),el("p",{class:"muted",text:keys.length+(keys.length===1?" day":" days")+", "+pounds(keys.reduce((t,k)=>t+(S.sales[k].net||0),0))+" before VAT."}));
   out.push(el("div",{class:"sheet"},keys.length?keys.map(k=>{const s=S.sales[k]; const un=(s.items||[]).filter(it=>!matchRec(it.n)).length;
     return el("button",{class:"row",type:"button",onclick:()=>salesDetailDlg(k)},el("span",{class:"grow"},el("span",{text:shortDate(k)}),el("div",{class:"small muted",text:(s.items||[]).length?s.items.length+" items"+(un?" · "+un+" with no recipe":""):s.trimmed?s.trimmed+" items":"Total only"})),el("span",{class:"num",text:money(s.net)})); })
     :el("div",{class:"empty",text:"No sales yet. Import a Product Mix export from Lightspeed for each trading day, or just type the day’s total."})));

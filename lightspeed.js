@@ -55,7 +55,7 @@ var LightspeedSales=(function(){
     all.forEach(function(day,n){
       var d=D[day], open=Object.keys(bills[day]||{}).filter(function(b){ return bills[day][b]; }).length, say=day+" ("+money(d.r)+" and "+money(d.t)+")";
       if(open>2) bad.push(say); else if(open){ moved.push([say,day]); left+=d.t-d.r; if(d.t!==d.r&&(n===0||n===all.length-1)) edge=true; }
-      d.net=Math.round(d.net+(d.net<0?-1e-6:1e-6)); if(today&&day>=today) return; if(!d.t&&!d.r&&!Object.keys(d.items).length) return; /* closed days get no row, so they never look like a £0 day */
+      d.net=Math.round(d.net+(d.net<0?-1e-6:1e-6)); if(today&&day>=today) return; if(!d.t&&!d.r) return; /* closed days get no row, so they never look like a £0 day, even if something was rung in and taken off again */
       days.push({day:day,gross:d.t/100,net:d.net/100,vat:(d.t-d.net)/100,discounts:d.disc/100,refunds:d.ref/100,covers:Math.round(d.cov),bills:d.bills,orders:d.orders,hours:hoursOf(d.hours),
         items:Object.keys(d.items).map(function(k){ var i=d.items[k]; return {n:i.n.slice(0,120),q:Math.round(i.q*100)/100,t:i.t/100}; }).filter(function(i){ return i.q||i.t; }).sort(function(a,b){ return b.t-a.t||b.q-a.q||(a.n<b.n?-1:1); })});
     });
