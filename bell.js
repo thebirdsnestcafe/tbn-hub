@@ -36,8 +36,8 @@ const Bell=(()=>{
 
       /* ---------- certificates and documents ---------- */
       const ends=(name,date,every)=>{ const c=certState(date); if(c!=="fail"&&c!=="warn") return null; return {at:c==="fail"?start(date):start(addDays(date,-60)),bad:c==="fail",t:name+(every?(c==="fail"?" was due":" is due"):(c==="fail"?" has run out":" runs out soon")),s:niceDate(date)}; };
-      const D=fileList().filter(f=>!f.missing).map(f=>{ const x=ends(cut(f.name,70),f.expires,f.every); if(x) x.at=Math.max(x.at,f.at||0); return x; }); /* one added late is new when it was saved */ 
-      if(has("files")){ each(1,D.filter(x=>x&&x.bad),x=>[x.t,x.s],n=>n+" documents have run out or are overdue",page("biz","files"),true); each(1,D.filter(x=>x&&!x.bad),x=>[x.t,x.s],n=>n+" documents run out in the next 60 days",page("biz","files"),true); }
+      const D=fileList().filter(f=>!f.missing).map(f=>{ const x=ends(cut(f.name,70),f.expires,f.every); if(x){ x.at=Math.max(x.at,f.at||0); x.go=page(...Docs.at(f)); } return x; }); /* one added late is new when it was saved */ 
+      if(has("files")){ each(1,D.filter(x=>x&&x.bad),x=>[x.t,x.s,x.go],n=>n+" documents have run out or are overdue",page("biz","files"),true); each(1,D.filter(x=>x&&!x.bad),x=>[x.t,x.s,x.go],n=>n+" documents run out in the next 60 days",page("biz","files"),true); }
       if(boss2){ const C=S.team.flatMap(m=>[["foodHygiene","food hygiene certificate"],["allergen","allergen training"]].map(([f,t])=>ends(first(m.name)+"’s "+t,(S.staff[m.id]||{})[f],false))).filter(Boolean); each(1,C,x=>[x.t,x.s],n=>n+" staff certificates have run out or will soon",page("hr","people"),true);
         each(1,Away.due().map(d=>({at:start(d.from),d:d})),x=>[x.d.k==="right to work"?"Someone’s right to work "+(x.d.bad?"has run out":"runs out soon"):x.d.k==="school"?"Someone’s two weeks off in the school holidays need setting":x.d.k==="probation"?"A probation period "+(x.d.day<today()?"has ended":"ends soon"):"A staff review is due",niceDate(x.d.day)],n=>n+" staff dates are coming up or overdue",page("hr","people"),true); }
     }

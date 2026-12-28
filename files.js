@@ -2,7 +2,7 @@
 /* ---- Documents: what the café must keep on top of, when each one is due, and the files themselves ----
    Files are stored in the café's own Google Drive. One is only fetched when somebody opens it, and it's forgotten when the pop-up closes. */
 const Docs=(()=>{
-  const GROUPS=["Policies and insurance","Servicing and tests","Risk assessments","Training","Licences and registrations","Inspections and certificates","Staff and other paperwork","Other"];
+  const GROUPS=["Policies and insurance","Servicing and tests","Risk assessments","Training","Licences and registrations","Inspections and certificates","Staff and other paperwork","Other"], OWN="Directors only"; /* OWN: the server sends these to directors and nobody else. They show on the Insurance page, not here. */
   const LAW={law:["plain","The law"],advice:["plain","Official advice"],ours:["plain","Our own rule"],ask:["plain","Check if we need it"]}, EVERY=[[0,"No set time"],[1,"Every month"],[3,"Every 3 months"],[6,"Every 6 months"],[12,"Every year"],[24,"Every 2 years"],[36,"Every 3 years"],[60,"Every 5 years"]];
   const every=m=>(EVERY.find(e=>e[0]===(m||0))||[0,"Every "+m+" months"])[1], size=b=>b>1048576?(b/1048576).toFixed(1)+" MB":Math.max(1,Math.round(b/1024))+" KB", big=8*1048576;
   const months=(k,n)=>{ const [y,m,d]=k.split("-").map(Number), t=new Date(y,m-1+n,1); t.setDate(Math.min(d,new Date(t.getFullYear(),t.getMonth()+1,0).getDate())); return dayKey(t); };
@@ -32,8 +32,9 @@ const Docs=(()=>{
     const s=Math.min(1,2400/Math.max(i.naturalWidth,i.naturalHeight)), c=document.createElement("canvas"); c.width=Math.round(i.naturalWidth*s); c.height=Math.round(i.naturalHeight*s); const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(i,0,0,c.width,c.height); return {type:"image/jpeg",data:c.toDataURL("image/jpeg",.85).split(",")[1]};
   }
   function addDlg(f){
-    const day=el("input",{type:"date",value:today()}), pick=el("input",{type:"file",accept:"application/pdf,image/*"}), until=el("input",{type:"date"}), msg=el("p",{class:"small",role:"status"}), next=()=>f.every&&day.value?months(day.value,f.every):"";
-    until.value=certState(f.expires)==="ok"?f.expires:next(); let mine=certState(f.expires)==="ok"; until.oninput=()=>{ mine=true; }; day.onchange=()=>{ if(!mine) until.value=next(); };
+    const day=el("input",{type:"date",value:today()}), pick=el("input",{type:"file",accept:"application/pdf,image/*"}), until=el("input",{type:"date"}), msg=el("p",{class:"small",role:"status"}), next=()=>{ const n=f.every&&day.value?months(day.value,f.every):""; return n&&(f.group===GROUPS[0]||f.group===OWN)?addDays(n,-1):n; }; /* a year of cover ends the day before the next one starts */
+    until.value=certState(f.expires)==="ok"?f.expires:next(); let mine=certState(f.expires)==="ok"; const last=(f.kept||[])[0]; if(last&&!last.name&&last.until&&last.until===f.expires&&last.until>=today()){ day.value=last.day; until.value=last.until; mine=true; } /* the dates are in already and only the file is missing */
+    until.oninput=()=>{ mine=true; }; day.onchange=()=>{ if(!mine) until.value=next(); };
     const go=el("button",{class:"btn",type:"button",text:"Save",onclick:async()=>{
       const F=pick.files[0]; if(!day.value){ toast("Put in the date it was done or starts."); return; } if(until.value&&until.value<=day.value){ toast("The next date needs to be after the first one."); return; }
       go.disabled=true; let up={}; try{ if(F){ msg.textContent="Getting the file ready…"; up=await ready(F); msg.textContent="Sending it to Google Drive. Keep this open…"; } }catch(e){ msg.textContent=""; go.disabled=false; toast(typeof e==="string"?e:"That file couldn’t be read."); return; }
@@ -42,13 +43,13 @@ const Docs=(()=>{
   }
 
   /* ----- one document: its details and everything kept before ----- */
-  function editDlg(f){
-    const d=f||{name:"",group:"Other"}, name=el("input",{type:"text",maxlength:"120",value:d.name}), grp=el("select",null,GROUPS.map(g=>el("option",{value:g,text:g,selected:g===d.group}))), exp=el("input",{type:"date",value:d.expires||""}), link=el("input",{type:"url",maxlength:"600",value:d.link||"",placeholder:"https://"}), notes=el("textarea",{maxlength:"600"}), have=el("input",{type:"checkbox",checked:!d.missing}), who=el("input",{type:"text",maxlength:"60",value:d.who||"",placeholder:"Such as Market Hall"}), ev=[...EVERY]; if(!ev.some(e=>e[0]===(d.every||0))) ev.push([d.every,every(d.every)]);
+  function editDlg(f,kind){
+    const d=f||{name:"",group:kind||"Other"}, name=el("input",{type:"text",maxlength:"120",value:d.name}), grp=el("select",null,(lvl()>=2?[...GROUPS,OWN]:GROUPS).map(g=>el("option",{value:g,text:g,selected:g===d.group}))), exp=el("input",{type:"date",value:d.expires||""}), link=el("input",{type:"url",maxlength:"600",value:d.link||"",placeholder:"https://"}), notes=el("textarea",{maxlength:"600"}), have=el("input",{type:"checkbox",checked:!d.missing}), who=el("input",{type:"text",maxlength:"60",value:d.who||"",placeholder:"Such as Market Hall"}), ev=[...EVERY]; if(!ev.some(e=>e[0]===(d.every||0))) ev.push([d.every,every(d.every)]);
     const often=el("select",null,ev.map(e=>el("option",{value:String(e[0]),text:e[1],selected:e[0]===(d.every||0)}))); notes.value=d.notes||"";
-    openDlg(f?"Edit document":"Add document",[field("Name",name),field("Kind",grp),field("How often",often),field("Runs out, or next due (leave blank if it doesn’t)",exp),el("label",{class:"c"},have,"We have this one"),field("Someone else does this (their name)",who),field("Notes",notes),field("Link, if it’s kept somewhere else",link),
+    openDlg(f?"Edit document":"Add document",[field("Name",name),field("Kind",grp),lvl()>=2&&el("p",{class:"small muted",text:"Chefs and managers can open every kind except “"+OWN+"”."}),field("How often",often),field("Runs out, or next due (leave blank if it doesn’t)",exp),el("label",{class:"c"},have,"We have this one"),field("Someone else does this (their name)",who),field("Notes",notes),field("Link, if it’s kept somewhere else",link),
       (f&&(f.kept||[]).length)?el("div",null,el("h3",{text:"Kept so far"}),el("div",{class:"sheet"},f.kept.map(k=>el("div",{class:"row wrap"},el("div",{class:"grow"},el("div",{text:niceDate(k.day)+(k.until?" to "+niceDate(k.until):"")}),el("div",{class:"small muted",text:(k.name?size(k.size)+", added":"Date only, added")+" by "+k.by})),k.name&&btnTo("Open",()=>open(f,k)),k.name&&lvl()>=2&&el("button",{class:"btn quiet",type:"button",text:"Take off",onclick:()=>confirmDlg("Take this file off?","It moves to the bin in the café’s Google Drive, where it stays for 30 days.","Take it off",()=>Hub.docs({do:"fileDrop",id:f.id,at:k.at}))}))))):null],
      [el("button",{class:"btn",type:"button",text:"Save document",onclick:async()=>{ if(!name.value.trim()){toast("Type a name."); return;} if(link.value.trim()&&!secure(link.value.trim())){toast("The link needs to start with https://"); return;}
-        const id=await saveDoc("files",f?f.id:null,{name:name.value.trim(),group:grp.value,every:Number(often.value),expires:exp.value,who:who.value.trim(),link:link.value.trim(),notes:notes.value.trim(),missing:!have.checked}); if(!id) return; closeDlg(); toast("Document saved"); if(!f&&S.files[id]) addDlg(Object.assign({id:id},S.files[id])); }}),
+        const id=await saveDoc("files",f?f.id:null,{name:name.value.trim(),group:grp.value,open:grp.value!==OWN,every:Number(often.value),expires:exp.value,who:who.value.trim(),link:link.value.trim(),notes:notes.value.trim(),missing:!have.checked}); if(!id) return; closeDlg(); toast("Document saved"); if(!f&&S.files[id]) addDlg(Object.assign({id:id},S.files[id])); }}),
       f&&(lvl()>=2||!(f.kept||[]).length)&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+f.name+"?","It comes off this list, and you won’t be reminded about it. Any files stay in the café’s Google Drive.","Remove",()=>delDoc("files",f.id))}),cancelBtn()]);
   }
 
@@ -57,7 +58,7 @@ const Docs=(()=>{
       (f.why||secure(f.ref))&&el("details",{class:"why"},el("summary",{text:"Why it’s here"}),f.why&&el("p",{class:"small",text:f.why}),secure(f.ref)&&el("a",{class:"small",href:f.ref,target:"_blank",rel:"noopener noreferrer",text:"Read the official page"})),f.notes&&el("div",{class:"small muted",text:f.notes})),
     el("div",{class:"acts"},k?btnTo("Open",()=>open(f,k)):secure(f.link)&&el("a",{class:"btn ghost",href:f.link,target:"_blank",rel:"noopener noreferrer",text:"Open"}),can&&el("button",{class:"btn"+(rank(f)<2&&!f.missing?"":" ghost"),type:"button","aria-label":(k?"Add the new one for ":"Add file or date for ")+f.name,text:k?"Add the new one":"Add file or date",onclick:()=>addDlg(f)}),can&&el("button",{class:"btn quiet",type:"button","aria-label":"Edit "+f.name,text:"Edit",onclick:()=>editDlg(f)}))); };
   function view(){
-    const L=fileList().sort(byDate), bad=L.filter(f=>rank(f)===0).length, soon=L.filter(f=>!f.missing&&rank(f)<2), miss=L.filter(f=>f.missing&&!f.who), order={law:0,advice:1}, rest=L.filter(f=>!soon.includes(f)&&!miss.includes(f));
+    const L=fileList().filter(f=>f.group!==OWN).sort(byDate), bad=L.filter(f=>rank(f)===0).length, soon=L.filter(f=>!f.missing&&rank(f)<2), miss=L.filter(f=>f.missing&&!f.who), order={law:0,advice:1}, rest=L.filter(f=>!soon.includes(f)&&!miss.includes(f));
     miss.sort((a,b)=>(order[a.law]??2)-(order[b.law]??2)||a.name.localeCompare(b.name));
     return [el("h2",{text:"Documents"}),bad?el("p",{class:"banner",text:bad+(bad===1?" is":" are")+" out of date. An inspector may ask to see "+(bad===1?"it.":"them.")}):null,
       el("p",{class:"muted",text:"HQ warns you here and on the home page from 60 days before each date. Emails go to the café’s alert address 60, 30 and 7 days before, and on the day."}),
@@ -66,5 +67,5 @@ const Docs=(()=>{
       ...GROUPS.map(g=>{ const F=rest.filter(f=>(GROUPS.includes(f.group)?f.group:"Other")===g); return F.length?section(g,F.length,F.map(row),""):null; }),
       !L.length&&el("div",{class:"sheet"},emptyRow("No documents yet."))];
   }
-  return {tag,view,open,ready};
+  return {tag,view,open,ready,row,editDlg,byDate,rank,OWN,at:f=>["biz",f.group===OWN?"insure":"files"]};
 })();

@@ -2,6 +2,7 @@
 /* ---- The prep sheet: one for each day, marked on screen or printed and written on. What is on it comes from the Google Sheet, never from this file. ---- */
 const Prep=(()=>{
   let day=null, part="dishes", changing=false; /* the day being looked at, or null for today */
+  let opened=new Set(), whose=""; /* the sections open now. Everyone starts with them all closed */
   const AHEAD=7, KEY="pr_s-", ROWS=36, isMark=k=>String(k).startsWith(KEY), sheet=()=>S.prepSheet, at=()=>day&&day!==today()?day:today(), past=()=>at()<today();
   const markOf=(k,id)=>{ const d=S.days[k], e=d&&d.entries&&d.entries[KEY+id]; return e&&!e.removed?e:null; }, stateOf=(k,id)=>{ const e=markOf(k,id); return e&&["todo","done"].includes(e.list)?e.list:""; };
   const items=which=>sheet()?sheet()[which].flatMap(g=>g.items):[];
@@ -34,10 +35,17 @@ const Prep=(()=>{
   function move(k){ redraw(); day=k===today()?null:k; render(); }
   function group(k,which,g){
     const marked=g.items.filter(i=>stateOf(k,i.id)).length, done=g.items.filter(i=>stateOf(k,i.id)==="done").length;
-    return el("section",{class:"card pcard"},el("div",{class:"cardh"},el("h3",{text:g.name}),changing?el("button",{class:"btn ghost",type:"button",text:"Change","aria-label":"Change "+g.name,onclick:()=>edit(which,g)}):marked?el("span",{class:"small muted",text:done+" of "+marked+" done"}):null),
-      g.items.length?el("div",{class:"plist"},changing?g.items.map(i=>el("p",{class:"pword",text:i.t})):g.items.map(i=>line(k,which,i))):el("p",{class:"muted pword",text:which==="shops"?"Nothing listed yet":"Nothing to prep"}));
+    if(!changing&&g.items.length){ /* press the name to drop its list down. The count stays in sight when it's closed */
+      const n=g.items.length, body=el("div",{class:"plist",id:"pg-"+g.id},g.items.map(i=>line(k,which,i))), b=el("button",{class:"pfold",type:"button","aria-controls":"pg-"+g.id},el("span",{class:"grow",text:g.name}),el("span",{class:marked?"tag "+(done<marked?"warn":"ok"):"small muted",text:marked?done+" of "+marked+" "+(which==="shops"?"ordered":"done"):n+" "+(which==="shops"?"item":"job")+(n===1?"":"s")}),el("span",{class:"parrow","aria-hidden":"true"}));
+      const show=()=>{ const on=opened.has(g.id); body.hidden=!on; b.setAttribute("aria-expanded",String(on)); }; b.addEventListener("click",()=>{ if(!opened.delete(g.id)) opened.add(g.id); show(); allBtn(); }); show();
+      return el("section",{class:"card pcard fold"},el("h3",null,b),body); }
+    return el("section",{class:"card pcard"},el("div",{class:"cardh"},el("h3",{text:g.name}),changing?el("button",{class:"btn ghost",type:"button",text:"Change","aria-label":"Change "+g.name,onclick:()=>edit(which,g)}):null),
+      g.items.length?el("div",{class:"plist"},g.items.map(i=>el("p",{class:"pword",text:i.t}))):el("p",{class:"muted pword",text:which==="shops"?"Nothing listed yet":"Nothing to prep"}));
   }
+  const folds=()=>sheet()?sheet()[part].filter(g=>g.items.length):[], allOpen=()=>folds().every(g=>opened.has(g.id));
+  function allBtn(){ const b=$("prepAll"); if(b) b.textContent=allOpen()?"Close all":"Open all"; }
   function view(){
+    const me=S.me?S.me.id:""; if(me!==whose){ whose=me; opened=new Set(); }
     const k=at(), sh=sheet(), out=[el("div",{class:"head"},el("h2",{text:"Prep"}),sh&&!changing?el("div",{class:"bar"},btnTo("Print",()=>paper(k)),mayChange()&&btnTo("Change the sheet",()=>{ redraw(); changing=true; render(); })):null)];
     if(!who()) return [...out,el("p",{class:"muted",text:"Sign in to see the prep sheet."}),el("div",{class:"bar"},btnTo("Sign in",()=>pickWho(),true)),...viewPrep()];
     if(!sh) return [...out,el("div",{class:"sheet"},el("div",{class:"empty",text:"The prep sheet isn’t set up yet."})),...viewPrep()];
@@ -46,7 +54,7 @@ const Prep=(()=>{
     if(changing) out.push(el("p",{class:"muted",text:"What you change here stays on every day’s sheet from now on."}),el("div",{class:"bar"},btnTo("Finished",()=>{ changing=false; render(); },true),btnTo(part==="shops"?"Add a shop":"Add a dish",()=>edit(part,null))));
     else out.push(dayBar(k));
     out.push(el("div",{class:"chips"},tab("dishes","Prep jobs"),tab("shops","To order")));
-    if(!changing) out.push(el("p",{class:"muted phow",text:past()?"This day has gone, so it can’t be changed.":part==="shops"?"Tap once if it needs ordering, again when it’s ordered, and again to clear it.":"Tap once if it needs doing, again when it’s done, and again to clear it."}));
+    if(!changing) out.push(el("div",{class:"pall"},el("p",{class:"muted phow",text:past()?"This day has gone, so it can’t be changed.":"Press a name to open it. "+(part==="shops"?"Tap once if it needs ordering, again when it’s ordered, and again to clear it.":"Tap once if it needs doing, again when it’s done, and again to clear it.")}),folds().length?el("button",{class:"btn ghost",id:"prepAll",type:"button",text:allOpen()?"Close all":"Open all",onclick:()=>{ const on=!allOpen(); folds().forEach(g=>on?opened.add(g.id):opened.delete(g.id)); redraw(); render(); }}):null));
     let grid=el("div",{class:"pgrid2"}); const push=()=>{ if(grid.childNodes.length) out.push(grid); grid=el("div",{class:"pgrid2"}); };
     sh[part].forEach(g=>{ if(!g.head){ grid.append(group(k,part,g)); return; } push(); if(g.items.length||changing) grid.append(group(k,part,g)); else out.push(el("h3",{class:"phead3",text:g.name})); }); push();
     if(!changing&&part==="dishes"){ const n=markOf(k,"note"), t=el("textarea",{rows:"3",maxlength:"500",disabled:past()}); t.value=n?n.action||"":"";
