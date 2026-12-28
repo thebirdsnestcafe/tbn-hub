@@ -27,7 +27,7 @@ const ViewAs=(()=>{
     if(S.gate||!S.team.length){ toast("HQ is still opening. Give it a moment."); return; }
     const from=S.view?S.view.from:null, me=from?from.id:S.me.id, L=S.team.filter(m=>m.id!==me);
     openDlg("View as",[el("p",{class:"muted",text:"See HQ the way they see it. Nothing you press is saved, except notes."}),
-      L.length?Who.names(L,"names",m=>el("button",{class:"btn ghost",type:"button","aria-pressed":S.view?String(m.id===S.view.id):null,onclick:()=>as(m)},el("span",{text:m.name}),el("span",{class:"small like",text:m.look||(from&&from.looks.includes(m.id))?"Everything, view-only":sees[m.role]||sees.Team}))):emptyRow("Nobody else is on the team yet.")],
+      L.length?Who.names(L,"names",m=>el("button",{class:"btn ghost",type:"button","aria-pressed":S.view?String(m.id===S.view.id):null,onclick:()=>as(m)},el("span",{text:m.name}),el("span",{class:"small like",text:m.asks?"Everything, but changes need approval":m.look||(from&&from.looks.includes(m.id))?"Everything, view-only":sees[m.role]||sees.Team}))):emptyRow("Nobody else is on the team yet.")],
       [S.view&&el("button",{class:"btn",type:"button",text:"Back to me",onclick:back}),S.view&&el("button",{class:"btn quiet",type:"button",text:"Lock HQ",onclick:()=>{ closeDlg(); Hub.lock(); go("kitchen","today"); }}),cancelBtn()]);
   }
   /* The way in, at the top of the pop-up behind your name */

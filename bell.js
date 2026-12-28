@@ -18,6 +18,8 @@ const Bell=(()=>{
 
     /* ---------- waiting for an answer ---------- */
     if(boss2){
+      if(Waits.mayAnswer()) each(1,Waits.waiting(),x=>[first(x.by)+" has sent a change to approve",cut(Waits.kind(x)+": "+x.name,90),()=>Waits.open(x)],n=>n+" changes need your approval",()=>Waits.list());
+      each(0,Waits.news().map(x=>Object.assign({},x,{at:x.decidedAt})),x=>["Your change was "+(x.status==="yes"?"approved":"turned down"),cut(x.name,90),()=>Waits.open(x)],n=>n+" of your changes have an answer",page("home","home"));
       each(1,openReqs().map(r=>{ const at=newest((r.replies||[]).concat({at:r.at})); return Object.assign(r,{again:at>r.at,at:at}); }),r=>[first(r.by)+(r.again?" has replied about a request":" has asked for something"),(r.urgent?"Urgent. ":"")+cut(r.text,90)],n=>n+" requests need an answer",page("home","requests"));
       if(typeof Ideas!=="undefined"&&(S.me.hols||looks())) each(1,Object.values(S.ideas||{}).filter(i=>i.status==="new"),i=>[first(i.by)+" has suggested an idea",cut(i.text,90)],n=>n+" ideas need an answer",page("home","ideas"));
       if(typeof Tweak!=="undefined"&&(Tweak.mayAnswer()||looks())) each(1,Tweak.waiting(),x=>{ const r=x.item&&recById(x.item); return [first(x.by)+(x.kind==="new"?" has sent a new dish":" has suggested a dish change"),cut(x.name,90),r?()=>{ go("menu","recipes"); RecipePage.read(r); }:null]; },n=>n+" dish changes need an answer",page("menu","recipes"));

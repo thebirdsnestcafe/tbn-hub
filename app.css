@@ -581,3 +581,6 @@ body[data-figs="off"] .costs{visibility:hidden} /* also when the page can’t re
 label.row:has(.cntq){flex-wrap:nowrap}  .cntl{flex-wrap:wrap} .cntgo{background:none;border:0;padding:0;text-align:left;color:inherit;font:inherit;min-height:2.75rem;cursor:pointer} .cntgo:disabled{opacity:1;cursor:default} .cntgo span{display:block} .cntl .label{font-weight:700} .row input.cntq{flex:none;width:6rem;min-width:0;text-align:center;font-weight:700}
 .cntadd{margin:1rem 0;padding:1.1rem} .cntadd h3{margin:0} .cnt2{display:grid;grid-template-columns:1fr 7rem auto;gap:.7rem;align-items:end} .cnt2 .f{margin:0} .cntx{margin-top:.8rem} .cnt3{display:grid;grid-template-columns:1fr 8rem auto;gap:.5rem;margin:.5rem 0}
 @media (max-width:30rem){.cnt2{grid-template-columns:1fr 5.5rem} .cnt2 .btn{grid-column:1/-1} .cnt3{grid-template-columns:1fr 5.5rem auto} .cntl .grow{flex:1 1 100%}}
+
+/* changes that wait for approval */
+.wlist{display:grid;gap:.7rem} .wline{padding:.6rem .8rem;border-radius:12px;background:var(--sunk)} .wline .pre{overflow-wrap:anywhere} .wwas{opacity:.75}

@@ -39,7 +39,7 @@ const NAV=[
 /* ---------- state ---------- */
 const S={db:null,user:null,canEdit:false,confirmed:false,slow:false,dead:false,
   team:[],units:[],checks:[],dishes:[],ingredients:[],recipes:[],days:{},stock:{},staff:{},sales:{},rota:{},settings:{},
-  whoId:null,group:"kitchen",tab:"today",avoid:new Set(),open:new Set(),week:0,q:"",cat:"",sup:"",sort:"gap",inv:null,invTried:false,orders:{},sun:null,todos:{},requests:{},ideas:{},counts:{},leave:{},cashups:{},signoffs:{},deliveries:{},files:{},ncass:{},algchanges:{},tweaks:{},people:{},hr:{},hrlog:{},menutests:{},menudone:{},training:{},posts:{},gear:{},tips:{},hols:{},mails:{},family:{},plan:{},backup:null,rev:null,ck:{page:"week"},ckView:"0",ckAdd:{},ckOpen:new Set(),draft:null,sig:null,suppliers:{},banking:null,costs:{},costImport:null,imap:new Map(),rmap:new Map()};
+  whoId:null,group:"kitchen",tab:"today",avoid:new Set(),open:new Set(),week:0,q:"",cat:"",sup:"",sort:"gap",inv:null,invTried:false,orders:{},sun:null,todos:{},requests:{},ideas:{},counts:{},leave:{},cashups:{},signoffs:{},deliveries:{},files:{},ncass:{},algchanges:{},tweaks:{},people:{},hr:{},hrlog:{},menutests:{},menudone:{},training:{},posts:{},gear:{},tips:{},hols:{},mails:{},family:{},plan:{},waits:{},backup:null,rev:null,ck:{page:"week"},ckView:"0",ckAdd:{},ckOpen:new Set(),draft:null,sig:null,suppliers:{},banking:null,costs:{},costImport:null,imap:new Map(),rmap:new Map()};
 const $=id=>document.getElementById(id);
 function el(tag,props,...kids){
   const n=document.createElement(tag);
@@ -373,13 +373,14 @@ function personDlg(m,back){
   const fh=el("input",{type:"date",value:st.foodHygiene||""}), al=el("input",{type:"date",value:st.allergen||""});
   const title=el("input",{type:"text",maxlength:"60",value:d.title||"",placeholder:"Such as Head chef"});
   /* Only for a director, and never for your own sign-in */
-  const look=el("input",{type:"checkbox",checked:!!d.look}), lookBox=el("div",null,el("label",{class:"c"},look,"View-only sign-in"),el("p",{class:"small muted",text:"They see everything a director sees but can’t change any of it. They can still use the home rota if it’s shared with them."})), lookShow=()=>{ lookBox.hidden=role.value!=="Director"||!!(m&&S.me&&m.id===S.me.id); }; role.addEventListener("change",lookShow); lookShow();
+  const LOOKS={"":"They can change anything a director can.",asks:"They see everything a director sees and can fill things in, but nothing changes until another director approves it. Pay, PINs, money and daily records stay with you. The home rota and ticking off jobs save straight away.",look:"They see everything a director sees but can’t change any of it. They can still use the home rota if it’s shared with them."};
+  const look=el("select",null,[["","Everything"],["asks","Changes wait for approval"],["look","Nothing, view-only"]].map(([v,t])=>el("option",{value:v,text:t,selected:v===(d.look?d.asks?"asks":"look":"")}))), lookSay=el("p",{class:"small muted"}), lookBox=el("div",null,field("What they can change",look),lookSay), lookTell=()=>{ lookSay.textContent=LOOKS[look.value]; }; look.addEventListener("change",lookTell); lookTell(); const lookShow=()=>{ lookBox.hidden=role.value!=="Director"||!!(m&&S.me&&m.id===S.me.id); }; role.addEventListener("change",lookShow); lookShow();
   openDlg(m?"Edit "+m.name:"Add a person",[field("Name",name),field("Role",role),lookBox,field("Where they show on the login page",under),field("Job title (optional)",title),Who.box("PIN",pin),pinSay,el("p",{class:"small muted",text:"Without a PIN, anyone on a café device can open that person’s page and to-do list."}),
     el("p",{class:"small muted",text:"Team see the checks, allergens and stock count. Kitchen assistants have all that plus Prep and Waste. Chefs read the recipes, add orders and records, and choose what’s on the menu. Managers have all that plus the rota, time off and hours. Only directors see sales, costs, wages and profit, unless you allow more under Business, then Set-up."}),
     field("Hourly pay in £",rate),el("div",{class:"two"},field("Food hygiene certificate runs out",fh),field("Allergen training runs out",al))],
    [el("button",{class:"btn",type:"button",text:"Save person",onclick:async()=>{
       if(!name.value.trim()){toast("Type a name."); return;}
-      if(!await save([{op:"person",id:m&&m.id||undefined,data:{name:name.value.trim(),role:role.value,look:!lookBox.hidden&&look.checked,title:title.value.trim(),under:under.value,newPin:pin.value.trim(),staff:{rate:num(rate.value)||0,foodHygiene:fh.value||"",allergen:al.value||"",notes:st.notes||""}}}])) return;
+      if(!await save([{op:"person",id:m&&m.id||undefined,data:{name:name.value.trim(),role:role.value,look:!lookBox.hidden&&look.value!=="",asks:!lookBox.hidden&&look.value==="asks",title:title.value.trim(),under:under.value,newPin:pin.value.trim(),staff:{rate:num(rate.value)||0,foodHygiene:fh.value||"",allergen:al.value||"",notes:st.notes||""}}}])) return;
       closeDlg(); toast("Saved"); if(back) back();
    }}),m&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+m.name+"?","They can’t sign in any more, and past records keep the name. Their staff file moves to “People who’ve left” until you delete it.","Remove",()=>delDoc("team",m.id))}),cancelBtn()]);
 }
@@ -1239,7 +1240,7 @@ function todoRow(t,done){ const fin=done===true||t.done, late=!fin&&t.due&&t.due
   return el("div",{class:"row"+(fin?" done":"")},el("button",{class:"tick",type:"button","aria-pressed":String(!!fin),"aria-label":(fin?"Not done yet: ":"Done: ")+t.text,text:fin?"✓":"",onclick:()=>todoTick(t,!!fin)}),
     S.tab==="home"&&!fin&&el("span",{class:"at"+(now?" now":""),text:t.due===today()&&t.time||""}),
     el(can&&!fin?"button":"div",{class:"grow plain",type:can&&!fin?"button":null,onclick:can&&!fin?()=>todoDlg(t):null},el("span",{class:"label",text:t.text}),sub&&el("div",{class:"small muted",text:sub}),t.notes&&!fin&&!Social.isPost(t)&&el("div",{class:"small",text:t.notes})),
-    !fin&&priTag(t),
+    !fin&&priTag(t),!fin&&Waits.tag("todos",t.id),
     late?el("span",{class:"tag fail",text:"Late"}):now?el("span",{class:"tag warn",text:"Due now"}):t.due===today()&&!fin&&S.tab!=="home"?el("span",{class:"tag warn",text:"Today"}):null,
     !fin&&!Social.isPost(t)&&(t.steps||[]).length>0&&el("div",{class:"steps"},t.steps.map(x=>el("label",null,el("input",{type:"checkbox",checked:x.d,onchange:e=>stepTick(t,x.t,e.target.checked)}),el("span",{class:x.d?"off":"",text:x.t}))))); }
 async function stepTick(t,s,on){ const c=S.todos[t.id], x=c&&(c.steps||[]).find(y=>y.t===s); if(!x) return; x.d=on; render(true); if(!await save([{op:"todoStep",id:t.id,t:s,done:on}])){ x.d=!on; render(true); } }
@@ -1476,7 +1477,7 @@ function costCard(){
 }
 function homeDirector(){
   const o=(n,x)=>{ if(x) x.style.order=n; return x; };
-  return [el("div",{class:"cols"},el("div",null,o(1,mondayCard()),!Fam.first()&&o(2,Fam.card()),o(2,planCard()),o(3,requestCard()),o(3,Urgent.card()),o(3,Mails.card()),o(6,weekAhead())),el("div",null,o(4,salesCard()),o(4,Day.sellers()),o(4,Week.card()),o(5,costCard()),el("h2",{text:"In the café today"}),homeChecks(),el("h3",{text:"Who’s on",style:"margin:1.2rem 0 .4rem"}),homeOn(),el("h2",{text:"Needs your attention"}),alertRows(alerts()),Changes.card()))];
+  return [el("div",{class:"cols"},el("div",null,o(1,mondayCard()),o(1,Waits.card()),!Fam.first()&&o(2,Fam.card()),o(2,planCard()),o(3,requestCard()),o(3,Urgent.card()),o(3,Mails.card()),o(6,weekAhead())),el("div",null,o(4,salesCard()),o(4,Day.sellers()),o(4,Week.card()),o(5,costCard()),el("h2",{text:"In the café today"}),homeChecks(),el("h3",{text:"Who’s on",style:"margin:1.2rem 0 .4rem"}),homeOn(),el("h2",{text:"Needs your attention"}),alertRows(alerts()),Changes.card()))];
 }
 function homeManager(){
   const so=dayClosed(today());
@@ -1628,7 +1629,7 @@ $("dlg").addEventListener("click",e=>{ if(e.target===$("dlg")) closeDlg(); });
 window.addEventListener("beforeprint",()=>{ const d=$("dlg").querySelector(".dlg"), r=RecipePage.paper(); $("print").replaceChildren(...($("dlg").open&&d?[d.cloneNode(true)]:r?[el("div",{class:"dlg"},r.cloneNode(true))]:[])); });
 window.addEventListener("afterprint",()=>$("print").replaceChildren());
 /* ---------- talking to the Google Sheet ---------- */
-const SMAP={days:"days",stock:"stock",rota:"rota",staff:"staff",orders:"orders",leave:"leave",todos:"todos",requests:"requests",ideas:"ideas",counts:"counts",suppliers:"suppliers",cashups:"cashups",banking:"banking",costs:"costs",sales:"sales",signoffs:"signoffs",deliveries:"deliveries",files:"files",ncass:"ncass",algchanges:"algchanges",tweaks:"tweaks",feedback:"feedback",hr:"hr",hrlog:"hrlog",menutests:"menutests",menudone:"menudone",training:"training",people:"people",posts:"posts",gear:"gear",tips:"tips",hols:"hols",mails:"mails",family:"family",plan:"plan"};
+const SMAP={days:"days",stock:"stock",rota:"rota",staff:"staff",orders:"orders",leave:"leave",todos:"todos",requests:"requests",ideas:"ideas",counts:"counts",suppliers:"suppliers",cashups:"cashups",banking:"banking",costs:"costs",sales:"sales",signoffs:"signoffs",deliveries:"deliveries",files:"files",ncass:"ncass",algchanges:"algchanges",tweaks:"tweaks",feedback:"feedback",hr:"hr",hrlog:"hrlog",menutests:"menutests",menudone:"menudone",training:"training",people:"people",posts:"posts",gear:"gear",tips:"tips",hols:"hols",mails:"mails",family:"family",plan:"plan",waits:"waits"};
 const SLIST=["team","units","checks","dishes","ingredients","recipes"];
 const Hub=(()=>{
   const store={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch(e){}}};
@@ -1656,7 +1657,7 @@ const Hub=(()=>{
     /* put back anything still waiting to save, so a tick never flickers off */
     queue.forEach(q=>{ if(q.op.op!=="entry"||!sameP(q.p,now())) return; const k=q.op.day||dayKey(new Date(q.op.at)), d=S.days[k]=S.days[k]||{day:k,entries:{}}; if(q.op.data===null) delete d.entries[q.op.key]; else d.entries[q.op.key]=Object.assign({},q.op.data,{by:q.by.name,byId:q.by.id,at:q.op.at}); });
   }
-  function forget(){ revs=null; older=null; S.inv=null; S.invTried=false; ["files","todos","requests","tweaks","ideas","counts","deliveries","orders","suppliers","cashups","staff","sales","costs","feedback","hr","hrlog","menutests","menudone","training","people","posts","gear","tips","hols","mails","family","plan"].forEach(c=>{S[c]={};}); S.banking=null; S.bankWk=null; if(typeof Costs!=="undefined") Costs.forget(); S.costImport=null; S.prepSheet=null; if(typeof Fam!=="undefined") Fam.reset(); S.backup=null; S.hrDown=""; S.hrUrl=""; if(typeof Hr!=="undefined") Hr.leave(); if(typeof Away!=="undefined") Away.forget(); if(typeof Learn!=="undefined") Learn.forget(); }
+  function forget(){ revs=null; older=null; S.inv=null; S.invTried=false; ["files","todos","requests","tweaks","ideas","counts","deliveries","orders","suppliers","cashups","staff","sales","costs","feedback","hr","hrlog","menutests","menudone","training","people","posts","gear","tips","hols","mails","family","plan","waits"].forEach(c=>{S[c]={};}); S.banking=null; S.bankWk=null; if(typeof Costs!=="undefined") Costs.forget(); S.costImport=null; S.prepSheet=null; if(typeof Fam!=="undefined") Fam.reset(); S.backup=null; S.hrDown=""; S.hrUrl=""; if(typeof Hr!=="undefined") Hr.leave(); if(typeof Away!=="undefined") Away.forget(); if(typeof Learn!=="undefined") Learn.forget(); }
   function online(ok){ if(S.offline===!ok) return; S.offline=!ok; render("bg"); }
   function problem(r){ /* true if it was dealt with */
     if(r.ok) return false;
@@ -1686,7 +1687,7 @@ const Hub=(()=>{
   async function swap(on,as,view){ if(running){ toast("Still saving. Try again in a moment."); return false; } wipe(); if(on&&!S.practice) S.likes=S.team.filter(m=>m.role!=="Director").map(m=>({role:m.role,name:m.name.split(" ")[0]})); S.practice=!!on; S.as=as||null; S.team=[]; if(S.view||view) ViewAs.set(view); else S.draft=null; S.sig=null; S.sun=null; S.costImport=null; S.days={}; S.rota={}; S.leave={}; S.signoffs={}; S.stock={}; render(); await sync(); return true; }
   function save(ops){
     if(S.view&&!ops.every(o=>o.op==="note")){ Hub.busyBtn=null; return Promise.resolve(ops.map(()=>({ok:false,message:ViewAs.WHY()}))); } /* and these */
-    if(!S.view&&Look.on()&&!ops.every(Look.may)) return Promise.resolve(ops.map(()=>({ok:false,message:Look.WHY}))); /* the server refuses these too */
+    if(!S.view&&Look.on()&&!ops.every(Look.may)) return Promise.resolve(ops.map(()=>({ok:false,message:Look.why()}))); /* the server refuses these too */
     const by=S.me, s=session, btn=Hub.busyBtn; Hub.busyBtn=null; if(btn&&btn.isConnected) btn.disabled=true;
     const ps=ops.map(op=>new Promise(res=>queue.push({op:op,res:res,session:s,p:now(),by:{id:by.id,name:by.name,lvl:by.lvl}}))); keepQ(); run();
     return Promise.all(ps).finally(()=>{ if(btn) btn.disabled=false; });
@@ -1703,7 +1704,8 @@ const Hub=(()=>{
         batch.forEach(q=>{ if(q.op.op==="entry"&&(r.code==="session"||r.code==="device")){ q.session=null; q.res({ok:true,held:true}); } else { queue.splice(queue.indexOf(q),1); q.res({ok:false,message:r.message}); } });
         keepQ(); if(r.code==="device"||mineNow()) problem(r); render("bg"); continue; }
       batch.forEach(q=>queue.splice(queue.indexOf(q),1)); keepQ();
-      if(mineNow()) take(r); batch.forEach((q,i)=>q.res(r.results[i]||{ok:false}));
+      const held=r.results.some(x=>x&&x.waits); if(held&&r.revs) delete r.revs.todos; /* a job drawn in its new place before it was approved is put back by the next look at the server */
+      if(mineNow()) take(r); if(held){ Waits.sent(); setTimeout(sync,0); } batch.forEach((q,i)=>q.res(r.results[i]||{ok:false}));
     }
     running=false; status(); if(S.gate==="loading") sync(); render("bg"); /* a load that came back while something was saving was thrown away, so ask again */
   }
