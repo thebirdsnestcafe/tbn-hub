@@ -9,7 +9,7 @@ const Menu=(()=>{
     ["safety","Food safety",["allergens",["today"],"calendar","log","plan","gear","records","files"]],
     ["kitchen","Kitchen",["prep",["recipes","onmenu","subs","ingredients","tocheck"],"calc","waste"]],
     ["stock","Ordering",["sunday",["count","orders"],"suppliers",["bills","prices"]]],
-    ["team","Team",[["rota","roles"],"holiday","leave","times","people",["hrhome","training","starters","sheets","hrdocs"],"board","requests"]],
+    ["team","Team",[["rota","roles"],"holiday","leave","times","people",["hrhome","training","starters","absence","sheets","hrdocs"],"board","requests"]],
     ["biz","Business",[["overview","weekrep"],"sales","costs","menugp","cash","tips","social"]],
     ["end","",["ideas","setup"]]];
   const HOLDS={home:"team",kitchen:"safety",stock:"stock",menu:"kitchen",team:"team",hr:"team",biz:"biz"};

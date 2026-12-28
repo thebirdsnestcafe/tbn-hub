@@ -12,10 +12,11 @@ const Docs=(()=>{
 
   /* ----- opening a file ----- */
   let url=null; const drop=()=>{ if(url) URL.revokeObjectURL(url); url=null; };
-  async function open(f,k){
+  /* ask and back are for a file that lives somewhere else, such as a staff profile */
+  async function open(f,k,ask,back){
     drop(); const box=el("div",{role:"status"},el("p",{class:"muted",text:"Fetching it from Google Drive…"}));
-    openDlg(f.name,box,[el("button",{class:"btn quiet",type:"button",text:"Close",onclick:()=>{ closeDlg(); drop(); }})],true); $("dlg").addEventListener("close",drop,{once:true});
-    const r=await Hub.ask({do:"fileGet",id:f.id,at:k.at}); if(!box.isConnected) return; if(!r){ box.replaceChildren(el("p",{text:"It couldn’t be opened. Close this and try again."})); return; }
+    openDlg(f.name,box,[back?btnTo("Back",()=>{ drop(); back(); }):null,el("button",{class:"btn quiet",type:"button",text:"Close",onclick:()=>{ closeDlg(); drop(); }})],true); $("dlg").addEventListener("close",drop,{once:true});
+    const r=await Hub.ask(ask||{do:"fileGet",id:f.id,at:k.at}); if(!box.isConnected) return; if(!r){ box.replaceChildren(el("p",{text:"It couldn’t be opened. Close this and try again."})); return; }
     const raw=atob(r.data), b=new Uint8Array(raw.length); for(let i=0;i<raw.length;i++) b[i]=raw.charCodeAt(i);
     const blob=new Blob([b],{type:r.type}), F=new File([blob],r.name,{type:r.type}); url=URL.createObjectURL(blob);
     const share=matchMedia("(pointer:coarse)").matches&&navigator.canShare&&navigator.canShare({files:[F]});
@@ -65,5 +66,5 @@ const Docs=(()=>{
       ...GROUPS.map(g=>{ const F=rest.filter(f=>(GROUPS.includes(f.group)?f.group:"Other")===g); return F.length?section(g,F.length,F.map(row),""):null; }),
       !L.length&&el("div",{class:"sheet"},emptyRow("No documents yet."))];
   }
-  return {tag,view};
+  return {tag,view,open,ready};
 })();

@@ -21,7 +21,7 @@ const Simple=(()=>{
     if((c.page==="day"&&!c.close&&(c.day===today()||at!=="week"))||(c.page==="week"&&at!=="week")){ if(c.page==="day") day=c.day<today()?c.day:null; if(at!=="checks") at=""; S.group="home"; S.tab="home"; } /* finishing with another day's list goes back to that day, and a list opened from Checks and temps goes back there */
   }
   /* Pages opened from another page: Costing from the Menu page, and the rest from the HR page. The menu itself is in menu.js. */
-  const EHO="EHO inspection", COSTING=["onmenu","subs","ingredients","calc","tocheck","menugp","prices","bills"], HRTABS=["training","starters","sheets","hrdocs"];
+  const EHO="EHO inspection", COSTING=["onmenu","subs","ingredients","calc","tocheck","menugp","prices","bills"], HRTABS=["training","starters","absence","sheets","hrdocs"];
   const under=t=>HRTABS.includes(t)&&find("hrhome")?"hrhome":COSTING.includes(t)&&find("recipes")?"recipes":t;
   /* Which of the first pages is showing, or "" for any other page */
   const where=()=>!S.me?S.tab==="allergens"?"":"home":S.tab==="home"?at==="checks"?"checks":at==="more"?"more":"home":S.tab==="today"?at!=="week"||weekFrom?"checks":"more":"";
@@ -37,7 +37,7 @@ const Simple=(()=>{
   function door(){
     if(!S.team.length) return null;
     return [el("div",{class:"hello"},el("div",{class:"hi",text:"Who’s here?"}),el("div",{class:"muted",text:"Tap your name to start."})),
-      el("div",{class:"door"},S.team.map(m=>el("button",{class:"btn ghost",type:"button",onclick:()=>{ m.pinHash&&!S.practice?pinDlg(m):setWho(m,""); }},el("span",{class:"av","aria-hidden":"true",text:m.name.split(/\s+/).map(p=>p[0]).slice(0,2).join("")}),m.name)))];
+      ...Who.names(S.team,"door",m=>el("button",{class:"btn ghost",type:"button",onclick:()=>Who.tap(m)},el("span",{class:"av","aria-hidden":"true",text:m.name.split(/\s+/).map(p=>p[0]).slice(0,2).join("")}),el("span",{class:"nm",text:m.name})))];
   }
 
   /* ---------- whose job is it ----------
@@ -149,7 +149,7 @@ const Simple=(()=>{
   /* ---------- everything else ---------- */
   const WHAT={today:["This week’s checks","Look back, finish a missed day, and weekly reviews"],prep:["Prep","Today’s prep sheet, on screen or printed"],allergens:["Allergens","What’s in each dish"],log:["Problems","What went wrong and how it was fixed"],calendar:["Checks calendar","Which days’ checks were done"],gear:["Equipment log","Repairs and services"],plan:["Food safety plan","How we keep food safe"],count:["Count stock","How much we have left"],waste:["Waste","Write down what was thrown away"],sunday:["Weekly order","Make the order for each supplier"],orders:["Low stock","What’s running out"],suppliers:["Suppliers","Phone numbers and order days"],
     onmenu:["On the menu","Which dishes we’re selling"],recipes:["Recipes","How to make each dish"],subs:["Sub-recipes","Sauces, mixes and bases"],ingredients:["Ingredients","Packs and allergen labels"],tocheck:["To check","Gaps in the recipes"],menugp:["Menu profit","What each dish makes"],calc:["Cost calculator","What something would cost, and what to charge"],prices:["Prices","What ingredients cost"],rota:["Rota","Who’s working when"],roles:["Roles and tasks","Who does what"],leave:["Time off","Ask for a holiday"],times:["Timesheets","Hours worked"],
-    todos:["To-do list","Jobs for you"],requests:["Requests","Ask for something and see the answer"],ideas:["Suggest an idea","What would make HQ better"],board:["Noticeboard","Messages for the team"],cash:["Cash up","Count the till"],records:[EHO,"Everything an inspector asks for"],files:["Documents","Certificates and policies"],hrdocs:["HR documents","Forms and policies"],training:["Training","Who’s done what"],sheets:["Check sheets","Sheets to print"],starters:["New starters","A checklist for each new person"],hrhome:["HR","Training, new starters and cleaning"]};
+    todos:["To-do list","Jobs for you"],requests:["Requests","Ask for something and see the answer"],ideas:["Suggest an idea","What would make HQ better"],board:["Noticeboard","Messages for the team"],cash:["Cash up","Count the till"],records:[EHO,"Everything an inspector asks for"],files:["Documents","Certificates and policies"],hrdocs:["HR documents","Forms and policies"],training:["Training","Who’s done what"],sheets:["Check sheets","Sheets to print"],starters:["New starters","A checklist for each new person"],absence:["Lateness and absence","Notes and return to work forms"],hrhome:["HR","Training, new starters, lateness and cleaning"]};
   const PARTS=[["Food safety",["today","calendar","allergens","log","plan","gear","records","files"]],["Kitchen",["prep","count","waste"]],["Ordering",["sunday","orders","suppliers"]],["Team",["rota","leave","times","roles","board","todos","requests","ideas"]],["Money",["cash"]]];
   const KEEP=["today","calendar","log","plan","prep","count","waste"]; /* what stays in plain sight under More. The rest is folded away underneath. */
   const about=p=>p.tab==="today"&&role()==="C"?[WHAT.today[0],"Look back, check a delivery in, or report a problem"]:WHAT[p.tab]||[p.name,""];

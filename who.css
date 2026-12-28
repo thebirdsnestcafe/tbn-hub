@@ -1,0 +1,11 @@
+/* The names on the login page, in groups */
+.whog{margin:0 0 1.3rem} .whog h3{display:inline-block;margin:0 0 .6rem;padding:.2rem .8rem;border-radius:999px;font-size:1rem;color:var(--ink);background:var(--c-kitchen)}
+.whog[data-g="chefs"] h3{background:var(--c-stock)} .whog[data-g="floor"] h3{background:var(--c-team)}
+#dlg .whog{margin-bottom:1rem} #dlg .whog h3{font-size:.95rem}
+/* On a phone the names go two to a row, so a full team isn't a long scroll */
+@media (max-width:43.74rem){.whog .door{grid-template-columns:1fr 1fr;gap:.6rem} .whog .door .btn{min-height:3.7rem;padding:.4rem .6rem;gap:.6rem;font-size:1.02rem;line-height:1.2;border-radius:16px;min-width:0} .whog .door .btn .nm{min-width:0;overflow-wrap:anywhere} .whog .door .av{width:2.1rem;height:2.1rem;font-size:.82rem}}
+button.row.pinrow{width:100%;margin:0 0 .6rem;padding:0 2.6rem 0 1rem;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+/* Seeing what has been typed */
+.pinbox{position:relative} .pinbox input{padding-right:6.6rem}
+.pinshow{position:absolute;right:.35rem;bottom:.3rem;min-height:2.75rem;padding:0 .7rem;border:0;border-radius:10px;background:none;color:var(--soft-ink);font-weight:700;font-size:.92rem;text-decoration:underline}
+@media (max-width:22rem){.whog .door .av{display:none} .whog .door .btn{justify-content:center;text-align:center}}

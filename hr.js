@@ -5,9 +5,11 @@
 const Hr=(()=>{
   const KIND={doc:"Document",form:"Form",train:"Training",start:"New starter checklist",sheet:"Check sheet"}, EASY=["train","start","sheet"] /* a manager has these unless a director switches one off */, TYPES=[["long","Long answer"],["text","Short answer"],["yesno","Yes or no"],["date","Date"],["tick","Tick box"],["days","A box for each day"],["head","Heading"],["sign","Signature"]];
   const FROM={open:"Opening checks",close:"Closing checks",clean:"Cleaning checks",week:"Weekly jobs",month:"Monthly jobs",temps:"Fridge and freezer temperatures"}, DAY1=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"], MON1=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const RTW="hr3", easy=d=>EASY.includes(d.kind)||d.id===RTW; /* the return to work form starts switched on for managers, and has its place on their Lateness and absence page */
   const dir=()=>lvl()>=2, docs=k=>Object.keys(S.hr||{}).map(id=>Object.assign({id:id},S.hr[id])).filter(d=>!k||d.kind===k).sort((a,b)=>a.name.localeCompare(b.name)), logs=k=>Object.keys(S.hrlog||{}).map(id=>Object.assign({id:id},S.hrlog[id])).filter(d=>!k||d.kind===k).sort((a,b)=>b.day.localeCompare(a.day)||b.at-a.at);
-  const PAGE={hrdocs:["doc","form"],training:["train"],starters:["start"],sheets:["sheet"]}, may=id=>id==="hrhome"?role()==="M":dir()||(role()==="M"&&(id!=="hrdocs"||PAGE[id].some(k=>docs(k).length||logs(k).length))), canEdit=d=>dir()||(role()==="M"&&EASY.includes(d.kind)&&d.can>1);
-  const managers=()=>S.team.filter(m=>m.role==="Manager"), nameOf=id=>(S.team.find(m=>m.id===id)||{}).name;
+  const notRtw=d=>dir()||(d.form||d.id)!==RTW;
+  const PAGE={hrdocs:["doc","form"],training:["train"],starters:["start"],sheets:["sheet"]}, may=id=>id==="hrhome"||id==="absence"?role()==="M":dir()||(role()==="M"&&(id!=="hrdocs"||PAGE[id].some(k=>docs(k).some(notRtw)||logs(k).some(notRtw)))), canEdit=d=>dir()||(role()==="M"&&EASY.includes(d.kind)&&d.can>1);
+  const managers=()=>S.team.filter(m=>m.role==="Manager"), nameOf=id=>(S.team.find(m=>m.id===id)||(dir()&&id&&S.people[id]||{})).name; /* a director still sees who a leaver was */
 
   /* What is open now. If HQ locks itself part-way through a form, it is kept in this tab's memory for the same person, and nobody else. */
   let cur=null, kept=null;
@@ -26,8 +28,8 @@ const Hr=(()=>{
   function words(t){ const out=[]; let ul=null; String(t||"").split("\n").forEach(l=>{ if(/^- /.test(l)){ if(!ul) out.push(ul=el("ul")); ul.append(el("li",{text:l.slice(2)})); return; } if(!l.trim()) return; ul=null; out.push(/^#+ /.test(l)?el("h3",{text:l.replace(/^#+ /,"")}):el("p",{text:l})); }); return el("div",{class:"words"},out); }
 
   /* ----- who can open it ----- */
-  const levelOf=(d,id)=>{ const v=(d.access||{})[id]; return v==="none"?"":v||(EASY.includes(d.kind)&&d.person!==id?"fill":""); }; /* the same rule as hrLevel on the server */
-  const whoTag=d=>{ const easy=EASY.includes(d.kind), a=easy?managers().filter(m=>levelOf(d,m.id)).map(m=>m.name):Object.keys(d.access||{}).map(nameOf).filter(Boolean); return el("span",{class:"tag "+(a.length?"ok":"plain"),text:a.length?a.map(n=>n.split(" ")[0]).join(", ")+" can open it":"Directors only"}); };
+  const levelOf=(d,id)=>{ const v=(d.access||{})[id]; return v==="none"?"":v||(easy(d)&&d.person!==id?"fill":""); }; /* the same rule as hrLevel on the server */
+  const whoTag=d=>{ const a=easy(d)?managers().filter(m=>levelOf(d,m.id)).map(m=>m.name):Object.keys(d.access||{}).map(nameOf).filter(Boolean); return el("span",{class:"tag "+(a.length?"ok":"plain"),text:a.length?a.map(n=>n.split(" ")[0]).join(", ")+" can open it":"Directors only"}); };
   function accessDlg(col,d,back){
     const M=managers(), fill=(col==="hr"&&d.kind!=="doc"&&!d.from)||(col==="hrlog"&&!d.done), box=el("div");
     const draw=()=>{ const now=S[col][d.id]||{}; box.replaceChildren(...M.map(m=>el("div",{class:"seg"},el("span",{text:m.name}),el("div",null,[["","Can’t open it"],["read","Can read it"],fill&&["fill","Can fill it in"]].filter(Boolean).map(([v,t])=>el("button",{type:"button","aria-pressed":String(levelOf(now,m.id)===v||(!fill&&v==="read"&&levelOf(now,m.id)==="fill")),text:t,onclick:async()=>{ if(await save([{op:"hrAccess",col:col,id:d.id,who:m.id,level:v}])) draw(); }})))))); };
@@ -45,10 +47,10 @@ const Hr=(()=>{
 
   /* ----- pages ----- */
   const top=(t,p,...b)=>{ const ok=dir()||(role()==="M"&&t!=="HR documents"); return [el("div",{class:"head"},el("h2",{text:t}),ok&&el("div",{class:"bar"},b)),el("p",{class:"muted",text:ok?p:"These are the ones a director has switched on for you."})]; };
-  function records(kind,title,empty){ const L=logs(kind), P=[...new Set(L.map(d=>d.personName).filter(Boolean))].sort(), pick=P.includes(S.cat)?S.cat:"", R=L.filter(d=>!pick||d.personName===pick); if(!L.length&&!dir()) return [];
+  function records(kind,title,empty){ const L=logs(kind).filter(notRtw), P=[...new Set(L.map(d=>d.personName).filter(Boolean))].sort(), pick=P.includes(S.cat)?S.cat:"", R=L.filter(d=>!pick||d.personName===pick); if(!L.length&&!dir()) return [];
     return [el("h2",{text:title}),P.length>1&&pickChips([["","Everyone"],...P.map(n=>[n,n])]),el("div",{class:"sheet"},R.length?R.map(logRow):emptyRow(empty))]; }
-  function viewDocs(){ const D=docs("doc"), F=docs("form");
-    return [...top("HR documents","Everything here is hidden from everyone but you and the other director, until you switch it on for a manager.",btnTo("Add a document",()=>edit(null,"doc"),true),btnTo("Add a form",()=>edit(null,"form"))),
+  function viewDocs(){ const D=docs("doc"), F=docs("form").filter(notRtw);
+    return [...top("HR documents","Everything here is hidden from everyone but you and the other director, until you switch it on for a manager. The return to work form is the one that starts switched on.",btnTo("Add a document",()=>edit(null,"doc"),true),btnTo("Add a form",()=>edit(null,"form"))),
       (dir()||D.length>0)&&section("Documents",D.length,D.map(row),"Nothing here yet."),(dir()||F.length>0)&&section("Forms to fill in",F.length,F.map(row),"Nothing here yet."),...records("form","Filled in","Nothing filled in yet. Records are kept here by person.")]; }
   /* Going over training again each year is our own choice, so an old sign-off is a reminder and not a fault. */
   const YEAR=365, oldSign=r=>r.day<dayKey(daysAgo(YEAR));
@@ -88,10 +90,11 @@ const Hr=(()=>{
     P.forEach(({m,w})=>w.fail.forEach(t=>due.push(["fail",m.name+": "+t,"Training",T("training")]))); N.filter(late).forEach(d=>due.push(["fail",d.personName+"’s first weeks",soFar(d)+". "+nextUp(d),()=>record(d.id)]));
     if(C.length===1) due.push(["fail","Cleaning not finished, "+longDate(C[0].k),C[0].st.filter(owed).map(s=>CK[s.list]+": "+(s.any?s.done+" of "+s.total:"not started")).join(" · "),()=>openList(C[0].k,C[0].st.find(owed).list)]); else if(C.length) due.push(["fail","Cleaning not finished on "+C.length+" days in the last week",C.map(d=>keyDate(d.k).toLocaleDateString("en-GB",{weekday:"long"})).reverse().join(", "),T("sheets")]); if(X&&X.over) due.push(["fail","Kitchen deep clean",X.say,()=>openList(today(),"deep")]); B.forEach(b=>due.push(["fail",b.name,"Not signed",()=>ck({page:"review",kind:b.kind,start:b.start})]));
     const gaps=P.filter(x=>!x.w.self&&(x.w.warn.length||x.w.fail.length)).length, dot=(bad,some)=>dotOf(!bad&&!some,!bad&&some);
-    return [el("h2",{text:"HR"}),el("p",{class:"muted",text:"Training, new starters and cleaning, all in one place."}),
+    return [el("h2",{text:"HR"}),el("p",{class:"muted",text:"Training, new starters, lateness and cleaning, all in one place."}),
       due.length?el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:"Overdue"}),el("span",{class:"count",text:String(due.length)})),due.slice(0,8).map(([c,t,s,fn])=>ckRow(el("span",{class:"cdot "+c,role:"img","aria-label":"Overdue"}),t,s,fn)),due.length>8&&el("div",{class:"empty",text:"And "+(due.length-8)+" more, under each part below."})):el("p",{class:"banner good",text:"Nothing is overdue."}),
       el("section",{class:"card"},ckRow(dot(P.some(x=>x.w.fail.length),gaps),"Training",gaps?n(gaps,"person has","people have")+" something to do":"Everyone is up to date",T("training")),
         ckRow(dot(N.some(late),N.length),"New starters",N.length?n(N.length,"person","people")+" settling in":"Nobody new at the moment",T("starters")),
+        ckRow(null,"Lateness and absence","Write down lateness, or fill in a return to work form",T("absence")),
         ckRow(dot(C.length+B.length+(X&&X.over?1:0),cleanDays().some(d=>!d.missed&&d.k===today()&&d.st.some(owed))),"Cleaning and check sheets",C.length?n(C.length,"day","days")+" not finished in the last week":"See what’s done, and print sheets",T("sheets")),
         may("hrdocs")&&ckRow(null,"HR documents","The ones a director has switched on for you",T("hrdocs")))]; }
   function viewSheets(){ const D=docs("sheet"), own1=D.filter(d=>!d.from), hub=D.filter(d=>d.from);
@@ -114,7 +117,7 @@ const Hr=(()=>{
   /* ----- fill in ----- */
   async function fill(id,person){ const d=await get("hr",id); if(!d) return; form({title:d.name,form:id,kind:d.kind,fields:d.fields,person:person||"",personName:"",other:false,day:today(),answers:{},sigs:{}}); }
   function form(st){ const f=[], staffQ=/team member|employee|staff|trainee|worker/i;
-    const sel=el("select",{onchange:e=>{ st.other=e.target.value==="?"; st.person=st.other?"":e.target.value; other.hidden=!st.other; Object.values(names).forEach(fn=>fn()); }},el("option",{value:"",text:st.kind==="sheet"?"Nobody in particular":"Choose…"}),S.team.filter(m=>dir()||m.id!==S.me.id).map(m=>el("option",{value:m.id,text:m.name,selected:m.id===st.person})),el("option",{value:"?",text:"Someone else",selected:st.other})), otherIn=el("input",{type:"text",maxlength:"80",value:st.personName||"",oninput:e=>{ st.personName=e.target.value; }}), other=field("Their name",otherIn), names={}; other.hidden=!st.other;
+    const sel=el("select",{onchange:e=>{ st.other=e.target.value==="?"; st.person=st.other?"":e.target.value; other.hidden=!st.other; Object.values(names).forEach(fn=>fn()); }},el("option",{value:"",text:st.kind==="sheet"?"Nobody in particular":"Choose…"}),S.team.filter(m=>dir()||m.id!==S.me.id&&(st.form!==RTW||m.role!=="Director")).map(m=>el("option",{value:m.id,text:m.name,selected:m.id===st.person})),st.person&&!S.team.some(m=>m.id===st.person)&&nameOf(st.person)&&el("option",{value:st.person,text:nameOf(st.person),selected:true}),el("option",{value:"?",text:"Someone else",selected:st.other})), otherIn=el("input",{type:"text",maxlength:"80",value:st.personName||"",oninput:e=>{ st.personName=e.target.value; }}), other=field("Their name",otherIn), names={}; other.hidden=!st.other;
     const day=el("input",{type:"date",value:st.day,onchange:e=>{ st.day=e.target.value; }}), who=()=>nameOf(st.person)||st.personName||"";
     st.fields.forEach((q,i)=>{ const A=st.answers;
       if(q.t==="head") f.push(el("h3",{text:q.q}));
@@ -139,7 +142,7 @@ const Hr=(()=>{
 
   /* ----- a filled-in record ----- */
   async function record(id){ const d=await get("hrlog",id); if(!d) return; const brief=Object.assign({id:id},S.hrlog[id]);
-    if(!d.done&&d.can>1) return form({title:d.formName,id:id,kind:d.kind,fields:d.fields,person:nameOf(d.person)?d.person:"",personName:d.personName||"",other:!nameOf(d.person)&&!!d.personName,day:d.day,savedAt:d.savedAt,answers:Object.assign({},d.answers),sigs:{}});
+    if(!d.done&&d.can>1) return form({title:d.formName,id:id,form:d.form,kind:d.kind,fields:d.fields,person:nameOf(d.person)?d.person:"",personName:d.personName||"",other:!nameOf(d.person)&&!!d.personName,day:d.day,savedAt:d.savedAt,answers:Object.assign({},d.answers),sigs:{}});
     const say=(q,v)=>v==null||v===""?"Left blank":q.t==="yesno"?{yes:"Yes",no:"No",na:"Not applicable"}[v]:q.t==="tick"?"Ticked":q.t==="date"?niceDate(v):q.t==="days"?[...v].map(n=>DAY1[n-1]).join(", "):v;
     show({},d.formName,[el("p",{},el("b",{text:d.personName||""}),(d.personName?", ":"")+longDate(d.day)+" "+d.day.slice(0,4)),!d.done&&el("p",{class:"banner",text:"Not finished yet."}),...d.fields.map((q,i)=>q.t==="head"?el("h3",{text:q.q}):q.t==="sign"?(d.done?el("div",{class:"hq"},el("div",{class:"small muted",text:q.q}),d.sigs[i]?[sigArt(d.sigs[i].d,d.sigs[i].n),el("div",{class:"small muted",text:d.sigs[i].n+", "+niceDate(dayKey(new Date(d.sigs[i].at)))+" "+time(d.sigs[i].at)})]:el("p",{text:"Not signed"})):null):el("div",{class:"hq"},el("div",{class:"small muted",text:q.q}),el("p",{class:"pre",text:say(q,d.answers[i])}))),el("p",{class:"small muted",text:"Filled in by "+d.by+", "+niceDate(dayKey(new Date(d.at)))+"."})],
       [btnTo("Print",()=>window.print(),true),dir()&&btnTo("Who can open it",()=>accessDlg("hrlog",brief)),dir()&&d.done&&btnTo("Open it again",()=>confirmDlg("Open it again?","The signatures come off so it can be changed, and it needs signing again.","Open again",async()=>{ if(await save([{op:"hrAgain",id:id}])) record(id); })),
@@ -187,5 +190,5 @@ const Hr=(()=>{
       let para=""; const flush=()=>{ if(para) out.push(para); para=""; }; L.forEach((r,i)=>{ const big=r.h>mid*1.18&&r.s.length<90, bul=/^[•●▪◦‣\uf0b7\uf0a7\uf0d8–-]\s*/.test(r.s), nw=bul||/^(\d+(\.\d+)*[.)]?|\(?[a-z]\))\s/.test(r.s); if(!i||big||nw||L[i-1].y-r.y>gap*1.35) flush(); if(big){ out.push("# "+r.s); return; } para+=(para?" ":"")+(bul?"- "+r.s.replace(/^[•●▪◦‣\uf0b7\uf0a7\uf0d8–-]\s*/,""):r.s); }); flush(); }
     return out.join("\n"); }
 
-  return {may,unzip,home:viewHome,docs:viewDocs,training:viewTraining,starters:viewStarters,sheets:viewSheets,open,leave,kept:keptBar,read:Read,list:()=>docs(),guess,show,start,record};
+  return {may,fill,logRow,returns:()=>({can:docs("form").some(d=>d.id===RTW&&d.can>1&&!d.empty),logs:logs("form").filter(d=>d.form===RTW)}),unzip,home:viewHome,docs:viewDocs,training:viewTraining,starters:viewStarters,sheets:viewSheets,open,leave,kept:keptBar,read:Read,list:()=>docs(),guess,show,start,record};
 })();

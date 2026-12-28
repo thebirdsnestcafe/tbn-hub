@@ -33,7 +33,7 @@ const NAV=[
  ["stock","Stock",[["count","Count",ALL],["waste","Waste",ALL],["sunday","Weekly order","CMD"],["orders","Low stock","CMD"],["suppliers","Suppliers","CMD"]]],
  ["menu","Menu",[["onmenu","On the menu","CMD"],["menugp","Menu profit","$"],["calc","Cost calculator","$"],["recipes","Recipes","CMD"],["subs","Sub-recipes","CMD"],["ingredients","Ingredients","CMD"],["prices","Prices","$"],["bills","Invoices","D"],["tocheck","To check","CMD"]]],
  ["team","Team",[["rota","Rota","D"],["roles","Roles and tasks","D"],["holiday","Holiday","o"],["leave","Time off",TIMEOFF?ALL:"x"],["times","Timesheets",CLOCK?"MD":"x"]]],
- ["hr","HR",[["people","Staff profiles","D"],["hrhome","HR","h"],["training","Training","h"],["starters","New starters","h"],["sheets","Check sheets","h"],["hrdocs","HR documents","h"]]],
+ ["hr","HR",[["people","Staff profiles","D"],["hrhome","HR","h"],["training","Training","h"],["starters","New starters","h"],["absence","Lateness and absence","h"],["sheets","Check sheets","h"],["hrdocs","HR documents","h"]]],
  ["biz","Business",[["overview","Overview","D"],["sales","Sales","D"],["costs","Costs and profit","D"],["cash","Cash up","c"],["weekrep","Week report","D"],["tips","Tips","D"],["records","EHO inspection","CMD"],["files","Documents","CMD"],["setup","Set-up","D"]]]];
 
 /* ---------- state ---------- */
@@ -168,7 +168,7 @@ function pickWho(then){
       [lvl()>=2&&el("button",{class:"btn",type:"button",text:"Add people",onclick:()=>{closeDlg();go("hr","people");}}),cancelBtn()]);
     return;
   }
-  openDlg(S.practice?"See it as":"Who’s logging?",[!then&&ViewAs.row(),!then&&Colours.row(),el("div",{class:"names"},S.team.map(m=>el("button",{class:"btn ghost",type:"button",onclick:()=>{ m.pinHash&&!S.practice?pinDlg(m,then):setWho(m,"",then); }},el("span",{text:m.name}),S.practice&&el("span",{class:"small like",text:likeWho(m)}))))],
+  openDlg(S.practice?"See it as":"Who’s logging?",[!then&&ViewAs.row(),!then&&Who.row(),!then&&Colours.row(),...Who.names(S.team,"names",m=>el("button",{class:"btn ghost",type:"button",onclick:()=>Who.tap(m,then)},el("span",{text:m.name}),S.practice&&el("span",{class:"small like",text:likeWho(m)})))],
     [who()&&el("button",{class:"btn quiet",type:"button",text:"Lock HQ",onclick:()=>{closeDlg(); Hub.lock(); go("kitchen","today");}}),cancelBtn()]);
 }
 function pinDlg(m,then){
@@ -176,7 +176,7 @@ function pinDlg(m,then){
   const ok=async()=>{ if(btn.disabled||!pin.value.trim()) return; btn.disabled=true; btn.textContent="Checking…"; if(!await setWho(m,pin.value.trim(),then)){ pin.value=""; btn.disabled=false; btn.textContent="Unlock"; pin.focus(); } };
   btn.addEventListener("click",ok);
   pin.addEventListener("keydown",e=>{ if(e.key==="Enter") ok(); });
-  openDlg("PIN for "+m.name,field("Enter your PIN",pin),[btn,cancelBtn()]); pin.focus();
+  openDlg("PIN for "+m.name,Who.box("Enter your PIN",pin),[btn,cancelBtn()]); pin.focus();
 }
 function confirmDlg(title,text,word,fn){openDlg(title,el("p",{text:text}),[el("button",{class:"btn danger",type:"button",text:word,onclick:async()=>{closeDlg(); await fn();}}),cancelBtn()]);}
 function allergenSeg(st,onChange){
@@ -365,17 +365,18 @@ function personDlg(m,back){
   const role=el("select",null,Object.keys(ROLES).map(r=>el("option",{value:r,text:r,selected:d.role===r})));
   const pin=el("input",{type:"password",inputmode:"numeric",maxlength:"12",autocomplete:"new-password",placeholder:m&&m.pinHash?"Leave blank to keep the current PIN":""}), pinSay=el("p",{class:"small"}), pinRule=()=>{ pinSay.textContent=(role.value==="Team"?"Team members can leave this blank, or use 4 numbers or more.":"A "+role.value.toLowerCase()+" needs a PIN of 6 numbers or more.")+" Nothing easy to guess, like 123456."; };
   role.addEventListener("change",pinRule); pinRule();
+  const under=Who.under(d.under);
   const rate=el("input",{type:"text",inputmode:"decimal",value:st.rate?String(st.rate):""});
   const fh=el("input",{type:"date",value:st.foodHygiene||""}), al=el("input",{type:"date",value:st.allergen||""});
   const title=el("input",{type:"text",maxlength:"60",value:d.title||"",placeholder:"Such as Head chef"});
   /* Only for a director, and never for your own sign-in */
   const look=el("input",{type:"checkbox",checked:!!d.look}), lookBox=el("div",null,el("label",{class:"c"},look,"View-only sign-in"),el("p",{class:"small muted",text:"They see everything a director sees but can’t change any of it. They can still use the home rota if it’s shared with them."})), lookShow=()=>{ lookBox.hidden=role.value!=="Director"||!!(m&&S.me&&m.id===S.me.id); }; role.addEventListener("change",lookShow); lookShow();
-  openDlg(m?"Edit "+m.name:"Add a person",[field("Name",name),field("Role",role),lookBox,field("Job title (optional)",title),field("PIN",pin),pinSay,el("p",{class:"small muted",text:"Without a PIN, anyone on a café device can open that person’s page and to-do list."}),
+  openDlg(m?"Edit "+m.name:"Add a person",[field("Name",name),field("Role",role),lookBox,field("Where they show on the login page",under),field("Job title (optional)",title),Who.box("PIN",pin),pinSay,el("p",{class:"small muted",text:"Without a PIN, anyone on a café device can open that person’s page and to-do list."}),
     el("p",{class:"small muted",text:"Team see the kitchen, stock and rota. Chefs read the recipes, add orders and records, and choose what’s on the menu. Managers have all that plus the rota, time off and hours. Only directors see sales, costs, wages and profit, unless you allow more under Business, then Set-up."}),
     field("Hourly pay in £",rate),el("div",{class:"two"},field("Food hygiene certificate runs out",fh),field("Allergen training runs out",al))],
    [el("button",{class:"btn",type:"button",text:"Save person",onclick:async()=>{
       if(!name.value.trim()){toast("Type a name."); return;}
-      if(!await save([{op:"person",id:m&&m.id||undefined,data:{name:name.value.trim(),role:role.value,look:!lookBox.hidden&&look.checked,title:title.value.trim(),newPin:pin.value.trim(),staff:{rate:num(rate.value)||0,foodHygiene:fh.value||"",allergen:al.value||"",notes:st.notes||""}}}])) return;
+      if(!await save([{op:"person",id:m&&m.id||undefined,data:{name:name.value.trim(),role:role.value,look:!lookBox.hidden&&look.checked,title:title.value.trim(),under:under.value,newPin:pin.value.trim(),staff:{rate:num(rate.value)||0,foodHygiene:fh.value||"",allergen:al.value||"",notes:st.notes||""}}}])) return;
       closeDlg(); toast("Saved"); if(back) back();
    }}),m&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+m.name+"?","They can’t sign in any more, and past records keep the name. Their staff file moves to “People who’ve left” until you delete it.","Remove",()=>delDoc("team",m.id))}),cancelBtn()]);
 }
@@ -1199,6 +1200,7 @@ function alerts(){
     const nf=fileList().filter(f=>f.missing&&!f.who).length; if(nf) add("warn",n(nf,"document or check has","documents and checks have")+" nothing on file yet.","biz","files");
     S.team.forEach(m=>{const st=S.staff[m.id]||{}; [["foodHygiene","food hygiene certificate"],["allergen","allergen training"]].forEach(([f,t])=>{const c=certState(st[f]), pg=lvl()>=2?["hr","people"]:[]; if(c==="fail") add("fail",m.name+"’s "+t+" has run out.",...pg); else if(c==="warn") add("warn",m.name+"’s "+t+" runs out on "+keyDate(st[f]).toLocaleDateString("en-GB")+".",...pg);});
       if(lvl()>=2&&m.role!=="Team"&&!m.pinHash) add("warn",m.name+" is a "+m.role+" with no PIN, so they can’t sign in yet.","hr","people"); });
+    if(lvl()>=2) Away.due().forEach(d=>add(d.bad?"fail":"warn",d.name+"’s "+d.say+niceDate(d.day)+".","hr","people"));
   }
   if(S.me&&S.me.prices){ const np=S.ingredients.filter(i=>i.review&&!(i.packCost>0)).length; if(np) add("warn",n(np,"ingredient needs","ingredients need")+" a price from you.","menu","ingredients","noprice"); }
   More.alerts(add,n);
@@ -1584,7 +1586,7 @@ function viewSetup(){
 }
 
 /* ---------- shell ---------- */
-const VIEWS={hrhome:()=>Hr.home(),starters:()=>Hr.starters(),home:viewHome,family:()=>Fam.view(),todos:viewTodos,requests:viewRequests,ideas:()=>Ideas.view(),social:()=>Social.view(),weekrep:()=>Week.report(),today:viewToday,prep:()=>Prep.view(),bills:()=>Bills.view(),onmenu:viewOnMenu,roles:viewRoles,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:()=>Cal.problems(),calendar:()=>Cal.view(),leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,calc:()=>Calc.view(),recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,hrdocs:()=>Hr.docs(),training:()=>Hr.training(),sheets:()=>Hr.sheets(),board:()=>More.board(),gear:()=>More.gear(),plan:()=>More.plan(),tips:()=>More.tips(),holiday:()=>Holiday.view(),overview:viewOverview,sales:viewSales,costs:()=>Costs.view(),records:viewRecords,files:()=>Docs.view(),setup:viewSetup};
+const VIEWS={hrhome:()=>Hr.home(),starters:()=>Hr.starters(),absence:()=>Away.view(),home:viewHome,family:()=>Fam.view(),todos:viewTodos,requests:viewRequests,ideas:()=>Ideas.view(),social:()=>Social.view(),weekrep:()=>Week.report(),today:viewToday,prep:()=>Prep.view(),bills:()=>Bills.view(),onmenu:viewOnMenu,roles:viewRoles,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:()=>Cal.problems(),calendar:()=>Cal.view(),leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,calc:()=>Calc.view(),recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,hrdocs:()=>Hr.docs(),training:()=>Hr.training(),sheets:()=>Hr.sheets(),board:()=>More.board(),gear:()=>More.gear(),plan:()=>More.plan(),tips:()=>More.tips(),holiday:()=>Holiday.view(),overview:viewOverview,sales:viewSales,costs:()=>Costs.view(),records:viewRecords,files:()=>Docs.view(),setup:viewSetup};
 function go(group,tab,cat){ guard(()=>{ if(tab==="today") S.ck=cat==="temps"?{page:"list",day:today(),list:"temps"}:{page:"week"}; go2(group,tab,tab==="today"?"":cat); }); }
 function go2(group,tab,cat){S.group=group; S.tab=tab; S.q=""; S.cat=cat||""; S.sup=""; render(); window.scrollTo(0,0);}
 function render(soft){
@@ -1616,7 +1618,7 @@ const goHome=()=>{ Day.reset(); if(Simple.on()&&S.me) Simple.home(); else go(S.m
 $("homeBtn").addEventListener("click",goHome);
 $("figBtn").addEventListener("click",()=>showFigs(!S.figs));
 let lastTouch=Date.now(); ["pointerdown","keydown"].forEach(ev=>document.addEventListener(ev,()=>{lastTouch=Date.now();},true));
-setInterval(()=>{ const w=who(); if(w&&Date.now()-lastTouch>(w.lvl>0||S.view?5:10)*60*1000&&(Hr.leave()||Bell.shut()||Colours.shut()||Costs.leave()||!$("dlg").open)&&!RecipePage.busy()){ if(S.draft&&!S.view) saveDraft(true); S.sig=null; Hub.lock(); render(); } },30000);
+setInterval(()=>{ const w=who(); if(w&&Date.now()-lastTouch>(w.lvl>0||S.view?5:10)*60*1000&&(Hr.leave()||Bell.shut()||Colours.shut()||Who.shut()||Costs.leave()||!$("dlg").open)&&!RecipePage.busy()){ if(S.draft&&!S.view) saveDraft(true); S.sig=null; Hub.lock(); render(); } },30000);
 $("dlg").addEventListener("click",e=>{ if(e.target===$("dlg")) closeDlg(); });
 window.addEventListener("beforeprint",()=>{ const d=$("dlg").querySelector(".dlg"), r=RecipePage.paper(); $("print").replaceChildren(...($("dlg").open&&d?[d.cloneNode(true)]:r?[el("div",{class:"dlg"},r.cloneNode(true))]:[])); });
 window.addEventListener("afterprint",()=>$("print").replaceChildren());
@@ -1649,7 +1651,7 @@ const Hub=(()=>{
     /* put back anything still waiting to save, so a tick never flickers off */
     queue.forEach(q=>{ if(q.op.op!=="entry"||!sameP(q.p,now())) return; const k=q.op.day||dayKey(new Date(q.op.at)), d=S.days[k]=S.days[k]||{day:k,entries:{}}; if(q.op.data===null) delete d.entries[q.op.key]; else d.entries[q.op.key]=Object.assign({},q.op.data,{by:q.by.name,byId:q.by.id,at:q.op.at}); });
   }
-  function forget(){ revs=null; older=null; S.inv=null; S.invTried=false; ["files","todos","requests","tweaks","ideas","deliveries","orders","suppliers","cashups","staff","sales","costs","feedback","hr","hrlog","people","posts","gear","tips","hols","mails","family","plan"].forEach(c=>{S[c]={};}); S.banking=null; S.bankWk=null; if(typeof Costs!=="undefined") Costs.forget(); S.costImport=null; S.prepSheet=null; if(typeof Fam!=="undefined") Fam.reset(); S.backup=null; S.hrDown=""; S.hrUrl=""; if(typeof Hr!=="undefined") Hr.leave(); }
+  function forget(){ revs=null; older=null; S.inv=null; S.invTried=false; ["files","todos","requests","tweaks","ideas","deliveries","orders","suppliers","cashups","staff","sales","costs","feedback","hr","hrlog","people","posts","gear","tips","hols","mails","family","plan"].forEach(c=>{S[c]={};}); S.banking=null; S.bankWk=null; if(typeof Costs!=="undefined") Costs.forget(); S.costImport=null; S.prepSheet=null; if(typeof Fam!=="undefined") Fam.reset(); S.backup=null; S.hrDown=""; S.hrUrl=""; if(typeof Hr!=="undefined") Hr.leave(); if(typeof Away!=="undefined") Away.forget(); }
   function online(ok){ if(S.offline===!ok) return; S.offline=!ok; render("bg"); }
   function problem(r){ /* true if it was dealt with */
     if(r.ok) return false;
@@ -1710,16 +1712,21 @@ const Hub=(()=>{
   async function enter(body){ let r; try{ r=await post(body); }catch(e){ toast("No connection. Try again in a moment."); return false; } if(!r.ok){ toast(r.message); return false; } device=r.device; store.set("tbn-device",device); S.gate="loading"; render(); await sync(); if(r.code) codeDlg(r.code); if(live().length) run(); return true; }
   /* documents: a file goes up or comes off, and the new list comes straight back */
   async function docs(body){ const r=await ask(Object.assign({known:revs},body)); if(!r) return false; take(r); render(true); return true; }
+  /* Your own PIN. It ends every sign-in made with the old one, so this device takes the new sign-in it is sent. Anything asked with the old one meanwhile is ignored. */
+  async function newPin(old,pin){
+    if(running){ toast("Still saving. Try again in a moment."); return false; } const mine=++epoch, was=session; let r; try{ r=await post({do:"pinSet",session:was,old:old,pin:pin}); }catch(e){ toast("No connection. Try again in a moment."); return false; }
+    if(mine!==epoch) return false; epoch++; online(true); if(problem(r)) return false; session=r.session; queue.forEach(q=>{ if(q.session===was) q.session=session; }); sync(); return true;
+  }
   async function newCode(){ const r=await ask({do:"newCafeCode"}); if(!r) return null; device=r.device; store.set("tbn-device",device); return r.code; }
-  return {save,login,lock,swap,sync,ask,docs,history,hello,enter,newCode,busyBtn:null,covers:k=>!!(older&&older.since<=k),waiting:()=>live().length,held:()=>queue.filter(q=>!q.session),discard:()=>{ if(S.view){ toast(ViewAs.WHY()); return; } queue=queue.filter(q=>q.session); keepQ(); sync(); render(); }};
+  return {save,login,newPin,lock,swap,sync,ask,docs,history,hello,enter,newCode,busyBtn:null,covers:k=>!!(older&&older.since<=k),waiting:()=>live().length,held:()=>queue.filter(q=>!q.session),discard:()=>{ if(S.view){ toast(ViewAs.WHY()); return; } queue=queue.filter(q=>q.session); keepQ(); sync(); render(); }};
 })();
 function codeDlg(code){ const t=el("input",{type:"text",readonly:true,value:code,"aria-label":"Café code"}); openDlg("Your café code",[el("p",{text:"Every phone or tablet needs this once. Write it down now, because it won’t be shown again. If you lose it, make a new one in Set-up."}),t],[el("button",{class:"btn",type:"button",text:"Copy it",onclick:async()=>{ try{await navigator.clipboard.writeText(code); toast("Copied");}catch(e){t.select();} }}),el("button",{class:"btn ghost",type:"button",text:"I’ve got it",onclick:closeDlg})]); }
 function gateBtn(label,fn){ const b=el("button",{class:"btn",type:"button",text:label}); b.addEventListener("click",async()=>{ b.disabled=true; try{await fn();}finally{b.disabled=false;} }); return b; }
 function viewGate(){
   const wrap=(...k)=>[el("div",{class:"gate"},el("img",{src:"bird.png",alt:""}),el("span",{class:"logo stack",role:"img","aria-label":"The Bird’s Nest Café"}),...k)];
-  if(S.gate==="pair"){ const c=el("input",{type:"password",autocomplete:"off",maxlength:"60"}); return wrap(el("h2",{text:"Welcome to TBN HQ",style:"margin:0"}),el("p",{class:"muted",text:"This phone or tablet is new here. Type the café code once and it will remember. Ask a manager if you don’t have it."}),field("Café code",c),gateBtn("Open HQ",()=>Hub.enter({do:"pair",code:c.value}))); }
+  if(S.gate==="pair"){ const c=el("input",{type:"password",autocomplete:"off",maxlength:"60"}); return wrap(el("h2",{text:"Welcome to TBN HQ",style:"margin:0"}),el("p",{class:"muted",text:"This phone or tablet is new here. Type the café code once and it will remember. Ask a manager if you don’t have it."}),Who.box("Café code",c,"code"),gateBtn("Open HQ",()=>Hub.enter({do:"pair",code:c.value}))); }
   if(S.gate==="setup"){ const k=el("input",{type:"text",autocomplete:"off"}), n=el("input",{type:"text",autocomplete:"off"}), p=el("input",{type:"password",inputmode:"numeric",autocomplete:"new-password",maxlength:"12"});
-    return wrap(el("h2",{text:"First-time set-up",style:"margin:0"}),field("Set-up key",k),field("Your full name",n),field("Choose your PIN, at least 6 numbers",p),gateBtn("Finish set-up",()=>Hub.enter({do:"setup",key:k.value,name:n.value,pin:p.value}))); }
+    return wrap(el("h2",{text:"First-time set-up",style:"margin:0"}),field("Set-up key",k),field("Your full name",n),Who.box("Choose your PIN, at least 6 numbers",p),gateBtn("Finish set-up",()=>Hub.enter({do:"setup",key:k.value,name:n.value,pin:p.value}))); }
   if(S.gate==="setup0"||S.gate==="noapi") return wrap(el("p",{text:"HQ isn’t connected to its Google Sheet yet."}));
   return wrap(Quote.line(),el("p",{class:"muted",style:"text-align:center",text:"Opening HQ…"}));
 }

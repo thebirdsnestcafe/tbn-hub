@@ -31,6 +31,7 @@ const Holiday=(()=>{
     return [el("div",{class:"head"},el("h2",{text:"Holiday"}),el("div",{class:"bar"},btnTo("Add a month",()=>month(y),true),btnTo("Add someone",()=>add(y)),btnTo("Bring in a spreadsheet",()=>bring(y)),R.length>0&&btnTo("Print",()=>paper(y)))),
       el("p",{class:"muted",text:"Only you can see this page. 1 January to 31 December."}),yearChips(),
       el("div",{class:"sheet"},R.length?R.map(row):emptyRow("Nothing for "+y+" yet. Add a month, or bring in your spreadsheet.")),
+      ...Away.schoolAge(),
       el("details",{class:"more"},el("summary",{text:"How it’s worked out"}),el("ul",null,["Hours worked in a month × 12.07% is the holiday built up. 8 hours is one day.","Left is what’s built up, plus anything carried over, minus the days taken.","Someone on fixed hours or a salary gets 5.6 weeks a year instead, up to 28 days, or more if their contract says so. That includes bank holidays. If they start or finish part-way through the year, they get their share.","Time off sick, or on maternity or other family leave, still builds up holiday. These sums don’t add it, so put it in Carried over and say why in the notes.","The law rounds each month to the nearest whole hour. Here nothing is rounded, the same as your spreadsheet. Each person’s page shows both."].map(t=>el("li",{text:t}))))];
   }
 
@@ -100,5 +101,5 @@ const Holiday=(()=>{
     yr.addEventListener("change",()=>{ if(L.length) state(); }); go.disabled=true;
     openDlg("Bring in a spreadsheet",[el("p",{class:"muted",text:"Pick your holiday spreadsheet as an Excel file, with one sheet for each person. It’s read on this device, and nothing is saved until you press the button."}),field("The file",file),field("Which year",yr),out],[go,cancelBtn()],true);
   }
-  return {view,sums,person,readSheet,sheets};
+  return {view,sums,left:h=>dayWord(sums(h).left),person,readSheet,sheets};
 })();
