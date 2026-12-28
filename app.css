@@ -540,6 +540,8 @@ a.btn{text-decoration:none}
 /* The café asked for the quote under the greeting to be bigger and in a script (28 Dec 2026). Nothing else uses this font. Its licence is in courgette-licence.txt. */
 @font-face{font-family:"Courgette";src:url(courgette.woff2) format("woff2");font-display:swap}
 .homeq{margin:.4rem 0 0;color:var(--soft-ink);font:400 clamp(1.25rem,3.2vw,1.55rem)/1.3 "Courgette",var(--display);text-wrap:balance}
+/* the joke: beside the How to button on a phone, so the day’s checks stay high up */
+.hello:has(+.joke),.hello:has(+.howto+.joke){margin-bottom:.5rem} .hello+.howto:has(+.joke){float:right;margin:0 0 .5rem .8rem} .joke{margin:0 0 1.1rem;color:var(--muted);font-size:.95rem;line-height:1.45} .joke b{font-weight:600;color:var(--ink)} .joke+*{clear:both}
 .saidby{display:block;margin-top:.15rem;color:var(--muted);font:400 .95rem/1.4 var(--body)}
 @media (max-width:23rem){[data-simple="on"] .navg>button{font-size:.68rem}}
 /* signing off a day */ .signgap .in{padding:.2rem 1.1rem 1.1rem} .addone{margin-top:.9rem}

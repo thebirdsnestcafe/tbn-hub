@@ -37,12 +37,16 @@ const Quote=(()=>{
     "I’m free to be what I want.", /* New York Times, 27 February 1964 */
     "Champions are made from something they have deep inside them: a desire, a dream, a vision.", /* The Greatest, page 365 */
     "We are only brave when we have something to lose and we still try."]; /* his book The Soul of a Butterfly, 2004, "Confronting Fear", page 28 */
-  /* One of Ali's after every few of ours, so they come round through the month and not all in one week */
-  const gap=Math.floor(OURS.length/ALI.length), LINES=OURS.flatMap((q,i)=>(i+1)%gap===0&&ALI[(i+1)/gap-1]?[q,ALI[(i+1)/gap-1]]:[q]);
-  const said=q=>ALI.includes(q)?[q,el("span",{class:"saidby",text:"Muhammad Ali"})]:q;
+  /* The famous ones are in lines.js. All of them are mixed so each kind comes round evenly: this order never changes from one day to the next, and never puts two neighbours in a list side by side. */
+  const WHO=new Map([...ALI.map(q=>[q,"Muhammad Ali"]),...LINES_FAMOUS.map(x=>[x[0],x[1]])]);
+  const LINES=[...OURS,...ALI,...LINES_FAMOUS.map(x=>x[0])].map((q,i)=>[(i*0.6180339887)%1,q]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+  const said=q=>WHO.has(q)?[q,el("span",{class:"saidby",text:WHO.get(q)})]:q;
   let n=Math.floor(Math.random()*LINES.length);
   try{ const last=+localStorage.getItem("tbn-quote"); if(localStorage.getItem("tbn-quote")!==null&&last===n) n=(n+1)%LINES.length; localStorage.setItem("tbn-quote",String(n)); }catch(e){} /* never the same one twice running */
   /* Home keeps one line all day, so it doesn't change while people work. The next day brings the next one. */
-  const home=()=>el("p",{class:"homeq"},said(LINES[Math.round(keyDate(today()).getTime()/864e5)%LINES.length]));
-  return {LINES,ALI,said,home,line:()=>el("p",{class:"quote"},said(LINES[n]))};
+  const day=()=>Math.round(keyDate(today()).getTime()/864e5);
+  const home=()=>el("p",{class:"homeq"},said(LINES[day()%LINES.length]));
+  /* The day's dad joke, small and plain under the quote. The opening screen doesn't have one. */
+  const joke=()=>{ const [q,a]=LINES_JOKES[day()%LINES_JOKES.length]; return el("p",{class:"joke"},el("span",{text:q+" "}),el("b",{text:a})); };
+  return {LINES,ALI,said,home,joke,line:()=>el("p",{class:"quote"},said(LINES[n]))};
 })();

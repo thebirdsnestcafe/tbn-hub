@@ -1,0 +1,9 @@
+/* The café's own drawings: black on a light screen, white on Dark */
+.drawing{flex:none;width:auto;height:5.5rem;max-width:8.5rem;object-fit:contain;filter:var(--art,none)}
+.drawing.thumb{height:auto;width:7.5rem}
+.empty.drawn{display:flex;align-items:center;gap:1.2rem;padding:1.1rem 1.2rem;color:var(--ink)}
+.hero img.drawing{width:auto;height:6.6rem;max-width:8rem}
+.nextup .drawing{height:6rem;margin-left:auto}
+.nextup .drawing.thumb{height:auto;width:7rem}
+.gate img.drawing{width:11rem;height:auto;max-width:none;padding:1.2rem;filter:none}
+@media (max-width:30rem){.drawing,.nextup .drawing{height:4.6rem;max-width:7rem} .hero img.drawing{height:5.2rem;max-width:6.2rem} .drawing.thumb,.nextup .drawing.thumb{height:auto;width:5.6rem} .empty.drawn{gap:1rem}}

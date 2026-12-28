@@ -32,20 +32,20 @@ const Ideas=(()=>{
         me&&i.status!=="new"&&!i.told&&btn(i,"Got it",()=>save([{op:"ideaTold",id:i.id}])),
         me&&i.status==="new"&&btn(i,"Remove",()=>confirmDlg("Remove this idea?",i.text,"Remove",()=>save([{op:"ideaDel",id:i.id}])),"quiet")));
   }
-  const sheet=(L,none)=>el("div",{class:"sheet"},L.length?L.map(row):emptyRow(none));
+  const sheet=(L,none,art)=>el("div",{class:"sheet"},L.length?L.map(row):art?Art.row(art,none):emptyRow(none));
   const older=(t,k,L)=>L.length>0&&el("details",{class:"donebox","data-k":k},el("summary",{text:t+" ("+L.length+")"}),sheet(L,""));
   const copy=L=>copyText("Approved ideas for HQ, to build:\n"+L.map((i,n)=>(n+1)+". "+i.text+(i.why?"\n   Why: "+i.why:"")+(i.reply?"\n   Note: "+i.reply:"")).join("\n"),"List copied");
 
   function team(){
     const L=all().filter(isMine), now=L.filter(i=>i.status==="new"||i.status==="yes"||!i.told), done=L.filter(i=>!now.includes(i)), reqs=NAV[0][2].find(t=>t[0]==="requests");
     return [el("h2",{text:"Suggest an idea"}),el("p",{class:"muted",text:"Something in HQ annoying, missing or slow? Say what would make it better."}),el("div",{class:"bar"},btnTo("Suggest an idea",ask,true)),
-      el("h3",{class:"ideah",text:"Your ideas"}),sheet(now,L.length?"Nothing waiting.":"You haven’t suggested anything yet."),older("Finished","ideaDone",done),
+      el("h3",{class:"ideah",text:"Your ideas"}),sheet(now,L.length?"Nothing waiting.":"You haven’t suggested anything yet.",L.length?"":"art-two"),older("Finished","ideaDone",done),
       reqs&&mayOpen(reqs)&&el("p",{class:"small muted"},"Need something bought, fixed or decided? ",el("button",{class:"btn quiet",type:"button",text:"Use Requests",onclick:()=>go("home","requests")})),
       el("p",{class:"small muted",text:"Only you"+(S.team.filter(m=>m.role==="Director").length===1?" and ":", ")+bosses()+" can see your ideas."})];
   }
   function boss(){
     const L=all(), by=s=>L.filter(i=>i.status===s), yes=by("yes"), j=judge();
-    return [el("h2",{text:"Ideas from the team"}),!j&&!S.me.look&&el("div",{class:"bar"},btnTo("Suggest an idea",ask,true)),el("h3",{class:"ideah",text:"Waiting for an answer"}),sheet(by("new").reverse(),"No ideas waiting."),
+    return [el("h2",{text:"Ideas from the team"}),!j&&!S.me.look&&el("div",{class:"bar"},btnTo("Suggest an idea",ask,true)),el("h3",{class:"ideah",text:"Waiting for an answer"}),sheet(by("new").reverse(),"No ideas waiting.","art-two"),
       el("h3",{class:"ideah",text:"Approved, to build"}),sheet(yes,"Nothing approved yet."),j&&yes.length>0&&el("div",{class:"bar"},btnTo("Copy this list",()=>copy(yes))),
       older("In HQ now","ideaBuilt",by("built")),older("Not this time","ideaNo",by("no")),el("p",{class:"small muted",text:"The team only ever see their own ideas."})];
   }

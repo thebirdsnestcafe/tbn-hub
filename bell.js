@@ -67,7 +67,7 @@ const Bell=(()=>{
   function open(){
     const L=items(), was=seen(), row=x=>el("button",{class:"row",type:"button",onclick:()=>{ closeDlg(); x.open(); }},el("span",{class:"belldot"+(x.at>was?" on":""),"aria-hidden":"true"}),el("span",{class:"grow"},el("span",{class:"label",text:x.text}),el("div",{class:"small muted",text:[x.sub,!x.dated&&when(x.at)].filter(Boolean).join(" · ")}),x.at>was&&el("span",{class:"bellnew",text:"New"})),el("span",{class:"chev","aria-hidden":"true",text:"›"}));
     const need=L.filter(x=>x.need), rest=L.filter(x=>!x.need), part=(t,P)=>P.length>0&&el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:t})),P.map(row));
-    openDlg("Notifications",[el("div",{class:"belllist"},part(looks()?"Needs sorting":"Needs you",need),part("For you",rest),!L.length&&el("div",{class:"sheet"},emptyRow("You’re up to date.")))],[el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})]);
+    openDlg("Notifications",[el("div",{class:"belllist"},part(looks()?"Needs sorting":"Needs you",need),part("For you",rest),!L.length&&el("div",{class:"sheet"},Art.row("art-sip","You’re up to date.")))],[el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})]);
     if(!L.length) return; const top=newest(L); if(top<=was) return; local={id:key(),at:top}; draw();
     if(!S.practice&&!S.view&&!S.offline) Hub.save([{op:"bellSeen",at:top}]);
   }

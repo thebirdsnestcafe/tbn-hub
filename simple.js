@@ -66,7 +66,7 @@ const Simple=(()=>{
   const LATER=14; /* from 2pm the end-of-day jobs come up */
   function next(k,L){
     const has=l=>L.includes(l)&&part(l,k,true).total>0, full=l=>!has(l)||part(l,k,true).full, units=items("temps",k).filter(x=>mine("temps",x)), none=units.filter(x=>!did("temps",x,k,1)).length, box=(l,sub)=>({title:DO[l][0],sub:sub||DO[l][1],go:()=>openList(k,l)});
-    if(dayClosed(k)) return {done:true,title:"Today is closed",sub:"Closed by "+dayClosed(k).by+". Thank you."};
+    if(dayClosed(k)) return {done:true,art:"art-bowl",title:"Today is closed",sub:"Closed by "+dayClosed(k).by+". Thank you."};
     if(!full("open")) return box("open");
     if(has("temps")&&none) return box("temps",none===units.length?"First time today":none+" still to do");
     const end=["temps","clean","deep","close"].find(l=>!full(l));
@@ -74,8 +74,8 @@ const Simple=(()=>{
     if(end) return box(end,end==="temps"?"Second time today":"");
     if(ckItems("cool").length&&mineFood("cool")){ const c=ckState("cool",k); if(c.any&&!c.full) return {title:"Add the finish temperature",sub:foods(c.total-c.done)+" still cooling",go:()=>openList(k,"cool")}; }
     const left=L.filter(l=>!EXTRA.includes(l)&&!part(l,k,false).full);
-    if(left.length) return {done:true,title:"Your jobs are done",sub:left.map(l=>part(l,k,false).who).filter((n,i,a)=>n&&a.indexOf(n)===i).join(", ")+" still to finish: "+left.map(l=>CK[l].toLowerCase()).join(", ")+"."};
-    return lvl()>=1&&mine("day")?{title:"Close the day",sub:"Every check is done. Sign to finish.",go:()=>ck({page:"day",day:k,close:true})}:{done:true,title:"All checks done",sub:(names(here(owners("day")))||"A manager or chef")+" closes the day."};
+    if(left.length) return {done:true,art:"art-ok",title:"Your jobs are done",sub:left.map(l=>part(l,k,false).who).filter((n,i,a)=>n&&a.indexOf(n)===i).join(", ")+" still to finish: "+left.map(l=>CK[l].toLowerCase()).join(", ")+"."};
+    return lvl()>=1&&mine("day")?{title:"Close the day",sub:"Every check is done. Sign to finish.",go:()=>ck({page:"day",day:k,close:true})}:{done:true,art:"thumb",title:"All checks done",sub:(names(here(owners("day")))||"A manager or chef")+" closes the day."};
   }
   /* Each fridge needs two readings, so say which time round it is */
   function rounds(k){ const U=items("temps",k).filter(x=>mine("temps",x)), n=t=>U.filter(x=>did("temps",x,k,t)).length; return n(1)<U.length?"First time: "+n(1)+" of "+U.length+" done":n(2)?"Second time: "+n(2)+" of "+U.length+" done":"First time done, second time later"; }
@@ -107,11 +107,11 @@ const Simple=(()=>{
   function checksPage(){ const k=today(); return [el("h2",{text:"Checks and temps"}),el("p",{class:"muted",text:longDate(k)}),...checkCards(k),
     find("today")&&el("div",{class:"sheet"},ckRow(null,WHAT.today[0],about(find("today"))[1],()=>week("checks")))].filter(Boolean); }
   function nowPage(){
-    const k=today(), L=dayLists(k), off0=!openOn(k)&&!dayClosed(k)&&!L.concat(EXTRA).some(l=>ckState(l,k).any), n=off0?{done:true,title:"We’re not open today",sub:"If you’re in, you can still do any check below."}:next(k,L), h=new Date().getHours(), shift=rotaFor(new Date()).find(x=>x.m.id===S.me.id), acts=openActions(), chef=role()==="C";
-    const inside=[el("span",{class:"grow"},el("span",{class:"small",text:n.done?"":"Do this next"}),el("span",{class:"big",text:n.title}),el("span",{text:n.sub})),!n.done&&el("span",{class:"chev","aria-hidden":"true",text:"›"})];
+    const k=today(), L=dayLists(k), off0=!openOn(k)&&!dayClosed(k)&&!L.concat(EXTRA).some(l=>ckState(l,k).any), n=off0?{done:true,art:"art-bench",title:"We’re not open today",sub:"If you’re in, you can still do any check below."}:next(k,L), h=new Date().getHours(), shift=rotaFor(new Date()).find(x=>x.m.id===S.me.id), acts=openActions(), chef=role()==="C";
+    const inside=[el("span",{class:"grow"},el("span",{class:"small",text:n.done?"":"Do this next"}),el("span",{class:"big",text:n.title}),el("span",{text:n.sub})),n.art&&Art.img(n.art),!n.done&&el("span",{class:"chev","aria-hidden":"true",text:"›"})];
     const past=lvl()>=1?daysBetween(dayKey(daysAgo(7)),dayKey(daysAgo(1))).filter(d=>!dayClosed(d)).length:0, off=TIMEOFF&&lvl()>=1&&boss()?askedLeave().length:0, told=find("requests")?reqs().filter(r=>["yes","no","done","back"].includes(r.status)).length:0, heard=Ideas.news().length, jobs=todos().filter(t=>mineToo(t)&&!t.done&&t.due&&t.due<=k).length;
     const also=[...Learn.todo(),past&&["warn",past===1?"One day in the last week isn’t closed":past+" days in the last week aren’t closed",week],Tweak.news().length>0&&["warn",(S.me.priceNames||"A director")+" has answered your dish change",Tweak.openNews],told&&["warn",told===1?"You have an answer to a request":"You have answers to "+told+" requests",()=>go("home","requests")],heard&&["warn",heard===1?"You have an answer to an idea":"You have answers to "+heard+" ideas",()=>go("home","ideas")],off&&["warn",off===1?"Someone has asked for time off":off+" people have asked for time off",()=>go("team","leave")],...Counts.asked().map(l=>["warn",l.ask.by.split(" ")[0]+" has asked for the "+l.name,()=>Counts.open(l.id)]),jobs&&["warn",jobs===1?"You have 1 job today":"You have "+jobs+" jobs today",()=>go("home","todos")]].filter(Boolean);
-    return [el("div",{class:"hello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),shift&&el("div",{class:"muted",text:"You’re on "+shift.s.s+" to "+shift.s.e+"."}),Quote.home()),
+    return [el("div",{class:"hello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),shift&&el("div",{class:"muted",text:"You’re on "+shift.s.s+" to "+shift.s.e+"."}),Quote.home()),Quote.joke(),
       dayBar(k),Cal.late(),pointer("now"),...More.unread(),
       n.done?el("div",{class:"nextup done"},inside):el("button",{class:"nextup",type:"button",onclick:n.go},inside),
       ...checkCards(k),Urgent.card(),
