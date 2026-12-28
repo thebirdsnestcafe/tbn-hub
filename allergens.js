@@ -51,7 +51,7 @@ const Alg=(()=>{
     return el("button",{class:"row wrap",type:"button","data-dish":d.src+d.id,onclick:()=>open(d)},el("span",{class:"grow"},el("span",{class:"label",text:d.name}),
       el("span",{class:"small muted",style:"display:block",text:d.contains.length?"Contains "+names(d.contains)+(d.checked?"":", and maybe others"):!d.checked?d.may.length?"Not all its allergens are known yet":"Allergens not known yet":d.may.length?"Contains none of the 14 allergens":"None of the 14 allergens"}),
       d.may.length?el("span",{class:"small muted",style:"display:block",text:"May contain "+names(d.may)}):null),
-      avoid.length?tag(r===2?"fail":r===1||!d.checked?"warn":"ok",r===2?"Contains "+hits.join(", "):r===1?"May contain "+hits.join(", "):d.checked?"Safe to offer":"Not checked. Read the labels"):null,
+      avoid.length?tag(r===2?"fail":r===1||!d.checked?"warn":"plain",r===2?"Contains "+hits.join(", "):r===1?"May contain "+hits.join(", "):d.checked?"Not in this dish":"Not checked. Read the labels"):null,
       !d.checked&&!(avoid.length&&r===0)&&tag("warn","Not checked"),d.waits.length?tag("plain","Waiting for sign-off"):null);
   }
   const fresh=d=>allergenItems().find(x=>x.src===d.src&&x.id===d.id);

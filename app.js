@@ -28,7 +28,7 @@ const ALL="-TCMD";
 const CLOCK=window.TBN_CLOCK===true;
 const TIMEOFF=window.TBN_TIMEOFF===true;
 const NAV=[
- ["home","Home",[["home","Home","TCMD"],["family","Home rota","f"],["todos","To-do list","TCMD"],["requests","Requests","CMD"],["ideas","Suggest","TCMD"],["social","Social media","D"],["board","Noticeboard","TCMD"]]],
+ ["home","Dashboard",[["home","Dashboard","TCMD"],["family","Home rota","f"],["todos","To-do list","TCMD"],["requests","Requests","CMD"],["ideas","Suggest","TCMD"],["social","Social media","D"],["board","Noticeboard","TCMD"]]],
  ["kitchen","Kitchen",[["today","Daily checks",ALL],["prep","Prep",ALL],["allergens","Allergens",ALL],["log","Problems",ALL],["calendar","Checks calendar","CMD"],["gear","Equipment log","CMD"],["plan","Food safety plan","p"]]],
  ["stock","Stock",[["count","Count",ALL],["waste","Waste",ALL],["sunday","Weekly order","CMD"],["orders","Low stock","CMD"],["suppliers","Suppliers","CMD"]]],
  ["menu","Menu",[["onmenu","On the menu","CMD"],["menugp","Menu profit","$"],["calc","Cost calculator","$"],["recipes","Recipes","CMD"],["subs","Sub-recipes","CMD"],["ingredients","Ingredients","CMD"],["prices","Prices","$"],["bills","Invoices","D"],["tocheck","To check","CMD"]]],
@@ -1594,9 +1594,7 @@ function render(soft){
   if(soft&&S.signing) return;
   calcCache=new Map(); if(soft&&!S.gate&&RecipePage.shown()) return; /* never redraw a recipe someone is typing in */
   document.body.dataset.group=S.group;
-  const pageBtns=x=>x[2].map(t=>el("button",{type:"button","aria-current":x[0]===S.group&&t[0]===S.tab?"page":null,text:t[1],onclick:()=>go(x[0],t[0])}));
-  $("tabs").replaceChildren(...groups.map(x=>el("div",{class:"navg"+(x[0]===S.group?" on":"")},el("button",{type:"button","data-g":x[0],"aria-current":x[0]===S.group?"true":null,onclick:()=>go(x[0],x[2][0][0])},el("span",{class:"ic","aria-hidden":"true"}),x[1]),x[0]===S.group&&el("div",{class:"navsub"},pageBtns(x)))));
-  $("sub").replaceChildren(...pageBtns(g)); Simple.nav(); $("tabs").prepend(el("button",{class:"bird",type:"button",tabindex:"-1","aria-hidden":"true",onclick:goHome}));
+  Menu.draw(); $("tabs").prepend(el("button",{class:"bird",type:"button",tabindex:"-1","aria-hidden":"true",onclick:goHome}));
   const w=who(); $("whoBtn").replaceChildren(...(w?[el("span",{class:"av","aria-hidden":"true",text:w.name.split(/\s+/).map(p=>p[0]).slice(0,2).join("")}),el("b",null,w.name.split(" ")[0],el("span",{class:"rest",text:w.name.slice(w.name.split(" ")[0].length)})),Look.tag()].filter(Boolean):["Who’s logging?"]));
   const out=[];
   if(S.offline) out.push(el("p",{class:"banner",text:Hub.waiting()?"No connection. "+Hub.waiting()+" change"+(Hub.waiting()>1?"s are":" is")+" waiting to save. Keep HQ open.":"No connection. What you see may be out of date."}));

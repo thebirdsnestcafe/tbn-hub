@@ -20,25 +20,11 @@ const Simple=(()=>{
     if(!id||S.tab!=="today") return; const c=S.ck;
     if((c.page==="day"&&!c.close&&(c.day===today()||at!=="week"))||(c.page==="week"&&at!=="week")){ if(c.page==="day") day=c.day<today()?c.day:null; if(at!=="checks") at=""; S.group="home"; S.tab="home"; } /* finishing with another day's list goes back to that day, and a list opened from Checks and temps goes back there */
   }
-  /* The menu for each role. WIDE ones drop into More on a phone. COSTING pages are opened from the Costing side of the Menu page. */
-  const BAR={T:["allergens","board","todos","ideas"],C:["prep","allergens","recipes","records","board","todos","requests","ideas"],M:["allergens","recipes","hrhome","records","board","todos","requests","ideas"],"-":["allergens"]}, WIDE=["records","board","todos","requests","ideas"], COSTING=["onmenu","subs","ingredients","tocheck","menugp","calc","prices","bills"], ICON={allergens:"allergens",records:"eho",prep:"prep",recipes:"menu",board:"board",todos:"todos",requests:"requests",ideas:"ideas",hrhome:"hr"}, HRTABS=["training","starters","sheets","hrdocs"]; /* opened from the HR page */
-  function nav(){
-    document.body.dataset.simple=on()?S.me?"on":"door":""; if(!on()) return bossNav();
-    const mid=BAR[role()].map(find).filter(Boolean), cur=mid.some(p=>p.tab===S.tab)?S.tab:HRTABS.includes(S.tab)&&mid.some(p=>p.tab==="hrhome")?"hrhome":COSTING.includes(S.tab)&&mid.some(p=>p.tab==="recipes")?"recipes":!S.me||(S.tab==="home"&&!at)?"now":(S.tab==="home"&&at==="checks")||(S.tab==="today"&&(at!=="week"||weekFrom))?"checks":"more";
-    const b=(key,icon,name,fn)=>el("div",{class:"navg"+(cur===key?" on":"")+(WIDE.includes(key)?" wide":key==="more"&&WIDE.includes(cur)?" also":"")},el("button",{type:"button","data-g":icon,"aria-current":cur===key?"page":null,"aria-label":key==="checks"?"Checks and temps":null,onclick:fn},el("span",{class:"ic","aria-hidden":"true"}),key==="checks"?ckName():name));
-    $("tabs").replaceChildren(b("now","home","Home",S.me?home:()=>go("kitchen","today")),...(S.me?[b("checks","checks","",checks)]:[]),...mid.map(p=>b(p.tab,ICON[p.tab],p.tab==="recipes"?"Menu":p.tab==="records"?EHO:p.name,()=>open(p))),...(S.me?[b("more","more","More",more)]:[]));
-    $("sub").replaceChildren();
-  }
-
-  /* A phone's bar only has room for "Checks" */
-  const EHO="EHO inspection", ckName=()=>el("span",null,"Checks",el("span",{class:"rest",text:" and temps"}));
-  /* Directors keep their own menu, with Checks and temps straight under Home and EHO inspection at the end. A phone's bar is already full, so there they go next to Home at the top. */
-  function bossNav(){
-    if(lvl()<2||S.gate) return; const c=S.ck, cur=S.tab==="today"&&c.page!=="week"&&c.day===today()?"page":null, go1=()=>openDay(today());
-    $("tabs").firstElementChild.after(el("div",{class:"navg ckboss"},el("button",{type:"button","data-g":"checks","aria-current":cur,onclick:go1},el("span",{class:"ic","aria-hidden":"true"}),"Checks and temps")));
-    const eho=()=>go("biz","records"); $("tabs").append(el("div",{class:"navg ckboss"},el("button",{type:"button","data-g":"eho","aria-current":S.tab==="records"?"page":null,onclick:eho},el("span",{class:"ic","aria-hidden":"true"}),EHO)));
-    if(S.group==="home"&&$("sub").firstElementChild) $("sub").firstElementChild.after(el("button",{type:"button",class:"ckboss1",text:"Checks and temps",onclick:go1}),el("button",{type:"button",class:"ckboss1",text:EHO,onclick:eho}));
-  }
+  /* Pages opened from another page: Costing from the Menu page, and the rest from the HR page. The menu itself is in menu.js. */
+  const EHO="EHO inspection", COSTING=["onmenu","subs","ingredients","calc","tocheck","menugp","prices","bills"], HRTABS=["training","starters","sheets","hrdocs"];
+  const under=t=>HRTABS.includes(t)&&find("hrhome")?"hrhome":COSTING.includes(t)&&find("recipes")?"recipes":t;
+  /* Which of the first pages is showing, or "" for any other page */
+  const where=()=>!S.me?S.tab==="allergens"?"":"home":S.tab==="home"?at==="checks"?"checks":at==="more"?"more":"home":S.tab==="today"?at!=="week"||weekFrom?"checks":"more":"";
 
   /* ---------- short pointers ---------- */
   const HOW={
@@ -179,11 +165,11 @@ const Simple=(()=>{
   const KEEP=["today","calendar","log","plan","prep","count","waste"]; /* what stays in plain sight under More. The rest is folded away underneath. */
   const about=p=>p.tab==="today"&&role()==="C"?[WHAT.today[0],"Look back, check a delivery in, or report a problem"]:WHAT[p.tab]||[p.name,""];
   function morePage(){
-    const bar=BAR[role()], left=pages().filter(p=>p.tab!=="home"&&!bar.includes(p.tab)&&!COSTING.includes(p.tab)&&!(HRTABS.includes(p.tab)&&bar.includes("hrhome"))), small=bar.filter(t=>WIDE.includes(t)).map(find).filter(Boolean), known=PARTS.flatMap(x=>x[1]), al=lvl()>=1?alerts():[];
+    const inMenu=Menu.listed(), left=pages().filter(p=>p.tab!=="home"&&!inMenu.includes(p.tab)&&under(p.tab)===p.tab), small=Menu.offBar(), known=PARTS.flatMap(x=>x[1]), al=lvl()>=1?alerts():[];
     const row=p=>{ const w=about(p); return el("button",{class:"row",type:"button",onclick:()=>open(p)},el("span",{class:"grow"},el("span",{class:"label",text:w[0]}),w[1]&&el("div",{class:"small muted",text:w[1]})),el("span",{class:"chev","aria-hidden":"true",text:"›"})); };
     const cards=L=>PARTS.map(([n,t])=>[n,t.map(x=>L.find(p=>p.tab===x)).filter(Boolean)]).concat([["Other",L.filter(p=>!known.includes(p.tab))]]).filter(x=>x[1].length).map(([n,ps])=>el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:n})),ps.map(row))), rest=left.filter(p=>!KEEP.includes(p.tab));
-    return [el("h2",{text:"More"}),el("p",{class:"muted",text:"Tap one to open it. “Home” always takes you back to the start."}),
-      small.length>0&&el("section",{class:"card onsmall"},el("div",{class:"cardh"},el("h3",{text:"Team"})),small.map(row)),
+    return [el("h2",{text:"More"}),el("p",{class:"muted",text:"Tap one to open it. “Dashboard” always takes you back to the start."}),
+      ...small.map(([n,ids])=>el("section",{class:"card onsmall"},el("div",{class:"cardh"},el("h3",{text:n})),ids.map(find).filter(Boolean).map(row))),
       ...cards(left.filter(p=>KEEP.includes(p.tab))),rest.length>0&&el("details",{class:"donebox","data-k":"rest"},el("summary",{text:"Other pages ("+rest.length+")"}),cards(rest)),
       al.length>0&&el("details",{class:"donebox","data-k":"later"},el("summary",{text:"Reminders ("+al.length+")"}),alertRows(al))].filter(Boolean);
   }
@@ -236,7 +222,7 @@ const Simple=(()=>{
       return out;
     }
     if(S.tab==="recipes"&&find("recipes")) return menuPage();
-    if(BAR[role()].includes(S.tab)) return v();
+    if(Menu.listed().includes(S.tab)) return v();
     const p=find(S.tab), w=p&&about(p), side=COSTING.includes(S.tab); if(HRTABS.includes(S.tab)&&find("hrhome")) return [el("button",{class:"btn quiet backbtn",type:"button",text:"‹ HR",onclick:()=>go("hr","hrhome")}),...v()]; if(side&&!mayBuild()) return [el("h2",{text:"Menu"}),menuTabs(S.tab),...v()]; return [el("button",{class:"btn quiet backbtn",type:"button",text:side?"‹ Costing":"‹ More",onclick:side?()=>guard(()=>{ costing=true; go2("menu","recipes"); }):more}),...v()].filter(()=>w);
   }
   /* Your own questions stay on top. Other people's are folded away underneath, still there if you need to help. */
@@ -251,5 +237,5 @@ const Simple=(()=>{
   function progress(c){ const s=ckItems(c.list).filter(x=>c.day!==today()||mine(c.list,x)||!ckItems(c.list).some(y=>mine(c.list,y))), en=enOf(c.day), draft=draftFor(c.day+"/"+c.list), n=s.filter(q=>draft[q.id]||en["c_"+q.id]).length; return el("span",{class:"tag "+(n===s.length?"ok":"plain"),"aria-live":"polite",text:n+" of "+s.length+" answered"}); }
   /* One list, split by whose it is, for the bar everyone sees */
   const shares=(l,k)=>{ const m=new Map(); items(l,k).forEach(x=>{ const w=names(here(owners(l,x)))||"Anyone", o=m.get(w)||{who:w,n:0,total:0}; o.total++; if(did(l,x,k)) o.n++; m.set(w,o); }); return [...m.values()]; };
-  return {on,trying,shares,nameOf:plain,route,nav,view,home,more,week,jobsPage,dayBar,checksOn:k=>pastPage(k).slice(1)};
+  return {on,trying,shares,nameOf:plain,route,where,under,view,home,checks,more,week,open:id=>{ const p=find(id); if(p) open(p); },jobsPage,dayBar,checksOn:k=>pastPage(k).slice(1)};
 })();
