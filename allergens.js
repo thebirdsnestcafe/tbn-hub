@@ -145,11 +145,11 @@ const Alg=(()=>{
     return el("div",{class:"signcard"},section("Waiting to be signed off",W.length,W.slice(0,5).map(waitRow).concat(more.length?[el("details",{class:"more ahead","data-k":"signmore"},el("summary",{text:"Show "+more.length+" more"}),more.map(waitRow))]:[]),""));
   }
   /* Directors: what has been signed off by someone else since they last pressed Seen, up to a fortnight back */
-  const SEEN=()=>"tbn-alg-seen-"+(S.me?S.me.id:""), seenAt=()=>{ try{ return +localStorage.getItem(SEEN())||0; }catch(e){ return 0; } };
+  const SEEN=()=>"tbn-alg-seen-"+(S.me?S.me.id:""), seenAt=()=>{ try{ return +Dev.getItem(SEEN())||0; }catch(e){ return 0; } };
   const news=()=>lvl()<2?[]:all().filter(x=>x.status==="approved"&&x.decidedById!==S.me.id&&x.decidedAt>Math.max(seenAt(),Date.now()-14*864e5)).sort((a,b)=>b.decidedAt-a.decidedAt);
   function newsCard(){
     const L=news(); if(!L.length) return null;
-    return el("div",{class:"newscard"},section("Signed off since you last looked",L.length,L.slice(0,8).map(doneRow).concat(L.length>8?[el("div",{class:"row small muted",text:"And "+(L.length-8)+" more, in the list below."})]:[]),"",btnTo("Seen",()=>{ try{ localStorage.setItem(SEEN(),String(L[0].decidedAt)); }catch(e){} render(); })));
+    return el("div",{class:"newscard"},section("Signed off since you last looked",L.length,L.slice(0,8).map(doneRow).concat(L.length>8?[el("div",{class:"row small muted",text:"And "+(L.length-8)+" more, in the list below."})]:[]),"",btnTo("Seen",()=>{ try{ Dev.setItem(SEEN(),String(L[0].decidedAt)); }catch(e){} render(); })));
   }
   function decide(w,yes,next){
     const mine=(w.who||[]).some(p=>p.id===S.me.id), done=()=>next?next():closeDlg(), read=el("input",{type:"checkbox"}), why=el("textarea",{maxlength:"300"}), back=w.col==="recipes"?"The old warnings stay on.":"The answers go back to how they were"+(w.before.ok?".":", and it still reads as not checked.");

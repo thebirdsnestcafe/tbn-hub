@@ -10,7 +10,7 @@ const Bank=(()=>{
   const diffWords=(d,f)=>d===0?"Exact":f(Math.abs(d))+(d>0?" over":" under"), diffTag=(d,n,f)=>el("span",{class:"tag "+(!n?"plain":d===0?"ok":"warn"),text:n?diffWords(d,f):"No cash ups to compare"});
   const gapWords=g=>g.length?"No cash up for "+g.map(shortDate).join(", ")+", so the expected amount may be too low.":"";
   let draft=null; /* a count that was closed by accident. Kept in memory only, for the same person and week */
-  const whose=w=>[S.me&&S.me.id,!!S.practice,w].join("|");
+  const whose=w=>[S.me&&S.me.id,Dev.mode(),w].join("|");
 
   function count(w){
     if(lvl()<2) return; const old=(S.banking||{})[w], ver=old?old.v||0:0, D=due(w), had=draft&&draft.key===whose(w)&&draft.ver===ver?draft:null, start=had?had.counts:old&&old.counts||{}, I={n:{},c:{}}, out={}, bad=el("p",{class:"banner bankbad",hidden:true});

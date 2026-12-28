@@ -3,7 +3,7 @@
 const SignOff=(()=>{
   /* What has been filled in so far, so going off to finish a check doesn't lose it. Only kept while HQ is open, for one person and one day. */
   let D=null; const last={}; /* the notes on a day that has just been opened again */
-  const draft=day=>{ const id=(S.practice?"p|":"")+day+"|"+S.me.id; if(!D||D.id!==id){ const was=last[(S.practice?"p|":"")+day]||{}; D={id:id,dl:"",dlD:"",safe:"",safeD:"",why:was.why||"",notes:was.notes||"",sig:null}; } return D; };
+  const draft=day=>{ const id=Dev.mode()+day+"|"+S.me.id; if(!D||D.id!==id){ const was=last[Dev.mode()+day]||{}; D={id:id,dl:"",dlD:"",safe:"",safeD:"",why:was.why||"",notes:was.notes||"",sig:null}; } return D; };
   const came=day=>Object.keys(S.deliveries).map(id=>Object.assign({id:id},S.deliveries[id])).filter(d=>dayKey(new Date(d.at))===day).sort((a,b)=>a.at-b.at);
   const ids=l=>ckItems(l).map(x=>x.id);
   /* Records still held on this device, because whoever made them has to sign in again, aren't in HQ yet. Google can't see them, so they don't count here either. */
@@ -26,7 +26,7 @@ const SignOff=(()=>{
       :g.ask?el("section",{class:"card signgap"},el("div",{class:"cardh"},el("h3",{text:"If HQ says something isn’t finished"})),el("div",{class:"in"},el("p",{class:"muted",text:"Finish it if you can. If you can’t, say why here and sign again."}),box("Why can’t it be finished?","why",g)))
       :el("p",{class:"banner good",text:"Every check is done, nothing is still cooling, and every problem has a fix written down."});
     const f=signForm(q,"day",day,L.length,{check:()=>L.length&&!g.why.trim()?"Say why the checks can’t be finished.":!g.dl?"Answer the deliveries question.":g.dl==="no"&&!g.dlD.trim()?"Say which delivery wasn’t signed in, and why.":!g.safe?"Answer the question about ovens, fridges and doors.":g.safe==="no"&&!g.safeD.trim()?"Say what isn’t off, shut or locked.":"",
-      answers:()=>[{id:"why",d:g.why.trim()},{id:"dl",a:g.dl,d:g.dlD.trim()},{id:"safe",a:g.safe,d:g.safeD.trim()},{id:"notes",d:g.notes.trim()}],done:()=>{D=null; delete last[(S.practice?"p|":"")+day];},failed:()=>{g.ask=true; render();}});
+      answers:()=>[{id:"why",d:g.why.trim()},{id:"dl",a:g.dl,d:g.dlD.trim()},{id:"safe",a:g.safe,d:g.safeD.trim()},{id:"notes",d:g.notes.trim()}],done:()=>{D=null; delete last[Dev.mode()+day];},failed:()=>{g.ask=true; render();}});
     g.sig=S.sig&&S.sig.id===id?S.sig:null;
     return [todo,
       acts.length>0&&section("Problems from the day, still to sort",acts.length,acts.map(a=>el("div",{class:"row",style:"flex-wrap:wrap"},el("div",{class:"grow"},el("div",{text:a.e.label}),el("div",{class:"small",text:"Needs doing: "+(a.e.action||"not said")})),el("button",{class:"btn ghost",type:"button",text:"Mark as sorted",onclick:()=>markSorted(a)}))),""),
@@ -40,7 +40,7 @@ const SignOff=(()=>{
   const said=(so,id)=>(so&&Array.isArray(so.answers)?so.answers:[]).find(a=>a&&a.id===id), note=so=>(said(so,"notes")||{}).d||"";
   /* for the report in words. The notes stay out, as they do in the PDF. */
   const words=so=>(so&&Array.isArray(so.answers)?so.answers:[]).filter(a=>a.id!=="notes").map(a=>"\n"+a.t+" "+[a.a&&ANS[a.a]+".",a.d].filter(Boolean).join(" ")).join("");
-  function card(q,so){ last[(S.practice?"p|":"")+so.day]={notes:note(so),why:(said(so,"why")||{}).d||""}; return signedCard(q,"day",said(so,"gaps")?Object.assign({},so,{missed:0}):so); }
+  function card(q,so){ last[Dev.mode()+so.day]={notes:note(so),why:(said(so,"why")||{}).d||""}; return signedCard(q,"day",said(so,"gaps")?Object.assign({},so,{missed:0}):so); }
 
   /* ---------- the bar at the top ----------
      Chefs, managers and directors all see the same one, on every page: the whole team's checks for today. When nothing is left it becomes the way in to signing off. */

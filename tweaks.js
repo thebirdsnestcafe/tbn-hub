@@ -9,7 +9,7 @@ const Tweak=(()=>{
   const all=()=>Object.keys(S.tweaks||{}).map(id=>Object.assign({id:id},S.tweaks[id])).filter(x=>x.kind==="new"||recById(x.item)), waiting=()=>all().filter(x=>x.status==="waiting").sort((a,b)=>a.at-b.at);
   const stamp=ms=>shortDate(dayKey(new Date(ms)))+", "+time(ms), names=L=>(L||[]).map(aName).join(", ");
   /* which answers this person has already looked at, on this device */
-  const seen=()=>{ try{ return JSON.parse(localStorage.getItem("tbn-tweaks")||"[]"); }catch(e){ return []; } }, markSeen=x=>{ const L=seen(); if(!L.includes(x.id)) try{ localStorage.setItem("tbn-tweaks",JSON.stringify(L.concat(x.id).slice(-300))); }catch(e){} };
+  const seen=()=>{ try{ return JSON.parse(Dev.getItem("tbn-tweaks")||"[]"); }catch(e){ return []; } }, markSeen=x=>{ const L=seen(); if(!L.includes(x.id)) try{ Dev.setItem("tbn-tweaks",JSON.stringify(L.concat(x.id).slice(-300))); }catch(e){} };
   const news=()=>S.me?all().filter(x=>x.byId===S.me.id&&(x.status==="yes"||x.status==="no")&&x.decidedAt>Date.now()-14*864e5&&!seen().includes(x.id)):[];
 
   /* ---------- saying what a change is ---------- */
@@ -43,7 +43,7 @@ const Tweak=(()=>{
       now.map(x=>row(x,{name:many})),!send&&!now.length&&emptyRow("Nothing is waiting."),old.length>0&&el("details",{class:"donebox","data-k":"tw"+r.id,open:old.some(x=>S.me&&x.byId===S.me.id&&!seen().includes(x.id))},el("summary",{text:"Answered ("+old.length+")"}),old.map(x=>row(x,{name:many}))));
   }
   /* Typing is kept while HQ is open, so closing the box by accident loses nothing */
-  const kept={}, keyOf=(k,id)=>S.me.id+"|"+k+"|"+id, keep=(node,k,id)=>{ const n=keyOf(k,id); if(kept[n]!=null) node.value=kept[n]; node.addEventListener("input",()=>{ kept[n]=node.value; }); return node; }, unkeep=id=>Object.keys(kept).forEach(k=>{ if(k.startsWith(S.me.id+"|")&&k.endsWith("|"+id)) delete kept[k]; });
+  const kept={}, keyOf=(k,id)=>Dev.mode()+S.me.id+"|"+k+"|"+id, keep=(node,k,id)=>{ const n=keyOf(k,id); if(kept[n]!=null) node.value=kept[n]; node.addEventListener("input",()=>{ kept[n]=node.value; }); return node; }, unkeep=id=>Object.keys(kept).forEach(k=>{ if(k.startsWith(S.me.id+"|")&&k.endsWith("|"+id)) delete kept[k]; });
   const area=(v,max)=>{ const t=el("textarea",{maxlength:String(max),rows:"4"}); t.value=v||""; return t; };
   function start(kind,r,parts){ const P=[r].concat(parts); if(P.length<2) return form(kind,r); openDlg("Which part?",[el("p",{class:"muted",text:"This dish is made from more than one recipe."}),el("div",{class:"names"},P.map((p,i)=>el("button",{class:"btn ghost",type:"button",text:i?p.name:p.name+" (the finished dish)",onclick:()=>form(kind,p)})))],[cancelBtn()]); }
   function form(kind,r){

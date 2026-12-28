@@ -59,8 +59,8 @@ const Week=(()=>{
   }
   /* what's left and any changed amounts, kept on this device until the next week */
   const DK=()=>"tbn-use"+(S.practice?"-p":""); let D=null;
-  function draft(from){ if(D&&D.from===from&&D.p===!!S.practice) return D; let d=null; try{ d=JSON.parse(localStorage.getItem(DK())||"null"); }catch(e){} D=d&&d.from===from&&d.have&&d.order?d:{from:from,have:{},order:{}}; D.p=!!S.practice; return D; }
-  const keep=()=>{ try{ localStorage.setItem(DK(),JSON.stringify(D)); }catch(e){} };
+  function draft(from){ if(D&&D.from===from&&D.p===Dev.mode()) return D; let d=null; try{ d=JSON.parse(Dev.getItem(DK())||"null"); }catch(e){} D=d&&d.from===from&&d.have&&d.order?d:{from:from,have:{},order:{}}; D.p=Dev.mode(); return D; }
+  const keep=()=>{ try{ Dev.setItem(DK(),JSON.stringify(D)); }catch(e){} };
   const buy=l=>{ if(!l.ing) return null; const w=low(l.sup).split(" ")[0], L=S.ingredients.filter(i=>rx(l.ing).test(i.name)&&low(i.supplier).includes(w)&&i.packCost>0); return L[L.length-1]||null; }, priceOf=l=>{ const i=buy(l); return i?i.packCost:null; };
   const orderId=sup=>today()+"-"+slug(sup)+"-week";
 

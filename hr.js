@@ -11,11 +11,11 @@ const Hr=(()=>{
 
   /* What is open now. If HQ locks itself part-way through a form, it is kept in this tab's memory for the same person, and nobody else. */
   let cur=null, kept=null;
-  const mine=k=>k&&S.me&&k.me===S.me.id&&k.prac===!!S.practice;
+  const mine=k=>k&&S.me&&k.me===S.me.id&&k.prac===Dev.mode();
   function show(st,title,body,acts,wide){ cur=st; openDlg(title,body,acts,wide); }
   $("dlg").addEventListener("close",()=>{ if($("dlg").open||!cur) return; cur=null; $("dlg").replaceChildren(); });
   function leave(){ if(!cur) return false; if(cur.draft){ kept=cur; } cur=null; closeDlg(); $("dlg").replaceChildren(); return true; }
-  const start=(draft,again)=>({draft:draft,again:again,me:S.me.id,prac:!!S.practice});
+  const start=(draft,again)=>({draft:draft,again:again,me:S.me.id,prac:Dev.mode()});
   const keptBar=()=>mine(kept)?el("div",{class:"banner"},"You were part way through “"+kept.draft.title+"” when HQ locked. ",el("div",{class:"bar"},btnTo("Carry on",()=>{ const k=kept; kept=null; k.again(k.draft); },true),btnTo("Throw it away",()=>{ kept=null; render(); }))):null;
 
   const get=async(col,id)=>{ const r=await Hub.ask({do:"hrGet",col:col,id:id}); return r&&r.item; };

@@ -7,7 +7,7 @@ const Bell=(()=>{
   const DAY=864e5, KEEP=14*DAY, FEW=3, first=n=>String(n||"Someone").split(" ")[0], cut=(t,n)=>{ t=String(t||""); return t.length>n?t.slice(0,n-1).trimEnd()+"…":t; };
   const start=k=>{ const [y,m,d]=k.split("-").map(Number); return new Date(y,m-1,d).getTime(); }, at8=k=>start(k)+8*36e5, looks=()=>!!S.me.look;
   const newest=L=>Math.max(...L.map(x=>x.at||0));
-  let local={id:"",at:0}; const key=()=>(S.practice?"p|"+(S.as||""):"")+S.me.id, seen=()=>Math.max(S.me.bell||0,local.id===key()?local.at:0);
+  let local={id:"",at:0}; const key=()=>(S.practice?"p|"+(S.as||""):Dev.mode())+S.me.id, seen=()=>Math.max(S.me.bell||0,local.id===key()?local.at:0);
 
   function items(){
     if(!S.me||S.gate) return []; const out=[], now=Date.now(), boss2=lvl()>=2, has=p=>NAV.some(g=>g[2].some(t=>t[0]===p&&mayOpen(t)));
@@ -59,7 +59,7 @@ const Bell=(()=>{
     const need=L.filter(x=>x.need), rest=L.filter(x=>!x.need), part=(t,P)=>P.length>0&&el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:t})),P.map(row));
     openDlg("Notifications",[el("div",{class:"belllist"},part(looks()?"Needs sorting":"Needs you",need),part("For you",rest),!L.length&&el("div",{class:"sheet"},emptyRow("You’re up to date.")))],[el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})]);
     if(!L.length) return; const top=newest(L); if(top<=was) return; local={id:key(),at:top}; draw();
-    if(!S.practice&&!S.offline) Hub.save([{op:"bellSeen",at:top}]);
+    if(!S.practice&&!S.view&&!S.offline) Hub.save([{op:"bellSeen",at:top}]);
   }
   function draw(){
     const b=$("bellBtn"); b.hidden=!S.me||!!S.gate; if(b.hidden) return; const was=seen(), n=items().reduce((k,x)=>k+x.ats.filter(at=>at>was).length,0), c=b.lastElementChild;

@@ -53,10 +53,10 @@ const Menu=(()=>{
 
   /* ---------- folding ----------
      Every heading starts open, so every line is one press. Directors can fold one away, and HQ remembers that for each person on each device. The part you're in is always open when you arrive. */
-  const store=()=>{ try{ return JSON.parse(localStorage.getItem("tbn-menu")||"{}")||{}; }catch(e){ return {}; } };
+  const store=()=>{ try{ return JSON.parse(Dev.getItem("tbn-menu")||"{}")||{}; }catch(e){ return {}; } };
   let into="", shut="";
   const mine=()=>store()[S.me?S.me.id:"-"]||{}, isOpen=(g,cur)=>plain()||!g.name||(g.key===cur?shut!==g.key:mine()[g.key]!==false);
-  function fold(g,cur){ const now=!isOpen(g,cur), all=store(), id=S.me?S.me.id:"-"; all[id]=Object.assign({},all[id],{[g.key]:now}); try{ localStorage.setItem("tbn-menu",JSON.stringify(all)); }catch(e){} shut=!now&&g.key===cur?g.key:""; draw(); const b=$("tabs").querySelector('.navh[data-k="'+g.key+'"]'); if(b) b.focus(); }
+  function fold(g,cur){ const now=!isOpen(g,cur), all=store(), id=S.me?S.me.id:"-"; all[id]=Object.assign({},all[id],{[g.key]:now}); try{ Dev.setItem("tbn-menu",JSON.stringify(all)); }catch(e){} shut=!now&&g.key===cur?g.key:""; draw(); const b=$("tabs").querySelector('.navh[data-k="'+g.key+'"]'); if(b) b.focus(); }
 
   /* ---------- drawing it ---------- */
   function draw(){

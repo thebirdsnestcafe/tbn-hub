@@ -3,7 +3,7 @@
    Everyone except directors gets this: sign in, land on today's checks, do the big green box, and find the rest under "More".
    It only changes what is shown first. Who may open what is still decided by mayOpen() and by the server. */
 const Simple=(()=>{
-  const store={get(k){ try{ return JSON.parse(localStorage.getItem(k)||"[]"); }catch(e){ return []; } },set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }};
+  const store={get(k){ try{ return JSON.parse(Dev.getItem(k)||"[]"); }catch(e){ return []; } },set(k,v){ try{ Dev.setItem(k,JSON.stringify(v)); }catch(e){} }};
   let at="", last=null, costing=false, newDish=false, day=null, weekFrom=""; /* newDish: the Menu page is showing "Trying a new dish" */ /* day: the day the first page is showing, or null for today */ /* costing: the Menu page is showing Costing instead of the dish cards */ /* at: "" is Home, "checks" is Checks and temps, "more" is Everything else, "week" is looking back over the week, opened from weekFrom */
   const on=()=>!window.TBN_FULL&&!S.gate&&lvl()<2;
   const pages=()=>NAV.flatMap(g=>g[2].filter(mayOpen).map(t=>({group:g[0],tab:t[0],name:t[1]})));
