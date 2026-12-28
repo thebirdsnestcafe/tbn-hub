@@ -33,13 +33,13 @@ const NAV=[
  ["stock","Stock",[["count","Count",ALL],["waste","Waste","KCMD"],["sunday","Weekly order","CMD"],["weekcount","End of week stock count","MD"],["orders","Low stock","CMD"],["suppliers","Suppliers","CMD"]]],
  ["menu","Menu",[["onmenu","On the menu","CMD"],["menugp","Menu profit","$"],["calc","Cost calculator","$"],["recipes","Recipes","CMD"],["subs","Sub-recipes","CMD"],["ingredients","Ingredients","CMD"],["prices","Prices","$"],["bills","Invoices","D"],["tocheck","To check","CMD"]]],
  ["team","Team",[["rota","Rota","D"],["roles","Roles and tasks","D"],["holiday","Holiday","o"],["leave","Time off",TIMEOFF?ALL:"x"],["times","Timesheets",CLOCK?"MD":"x"]]],
- ["hr","HR",[["people","Staff profiles","D"],["hrhome","HR","h"],["training","Training","h"],["starters","New starters","h"],["absence","Lateness and absence","h"],["sheets","Check sheets","h"],["hrdocs","HR documents","h"]]],
+ ["hr","HR",[["people","Staff profiles","D"],["hrhome","HR","h"],["training","Training","h"],["learn","Menu tests and lessons","m"],["starters","New starters","h"],["absence","Lateness and absence","h"],["sheets","Check sheets","h"],["hrdocs","HR documents","h"]]],
  ["biz","Business",[["overview","Overview","D"],["sales","Sales","D"],["costs","Costs and profit","D"],["cash","Cash up","c"],["weekrep","Week report","D"],["tips","Tips","D"],["records","EHO inspection","CMD"],["files","Documents","D"],["insure","Insurance","D"],["setup","Set-up","D"]]]];
 
 /* ---------- state ---------- */
 const S={db:null,user:null,canEdit:false,confirmed:false,slow:false,dead:false,
   team:[],units:[],checks:[],dishes:[],ingredients:[],recipes:[],days:{},stock:{},staff:{},sales:{},rota:{},settings:{},
-  whoId:null,group:"kitchen",tab:"today",avoid:new Set(),open:new Set(),week:0,q:"",cat:"",sup:"",sort:"gap",inv:null,invTried:false,orders:{},sun:null,todos:{},requests:{},ideas:{},counts:{},leave:{},cashups:{},signoffs:{},deliveries:{},files:{},ncass:{},algchanges:{},tweaks:{},people:{},hr:{},hrlog:{},posts:{},gear:{},tips:{},hols:{},mails:{},family:{},plan:{},backup:null,rev:null,ck:{page:"week"},ckView:"0",ckAdd:{},ckOpen:new Set(),draft:null,sig:null,suppliers:{},banking:null,costs:{},costImport:null,imap:new Map(),rmap:new Map()};
+  whoId:null,group:"kitchen",tab:"today",avoid:new Set(),open:new Set(),week:0,q:"",cat:"",sup:"",sort:"gap",inv:null,invTried:false,orders:{},sun:null,todos:{},requests:{},ideas:{},counts:{},leave:{},cashups:{},signoffs:{},deliveries:{},files:{},ncass:{},algchanges:{},tweaks:{},people:{},hr:{},hrlog:{},menutests:{},menudone:{},training:{},posts:{},gear:{},tips:{},hols:{},mails:{},family:{},plan:{},backup:null,rev:null,ck:{page:"week"},ckView:"0",ckAdd:{},ckOpen:new Set(),draft:null,sig:null,suppliers:{},banking:null,costs:{},costImport:null,imap:new Map(),rmap:new Map()};
 const $=id=>document.getElementById(id);
 function el(tag,props,...kids){
   const n=document.createElement(tag);
@@ -58,6 +58,9 @@ function keyDate(key){const [y,m,d]=key.split("-").map(Number); return new Date(
 function time(ms){return new Date(ms).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});}
 function longDate(key){return keyDate(key).toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"});}
 function shortDate(key){return keyDate(key).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});}
+/* The line under a temperature box. Outside the target it goes red and says which way it's wrong, so it never relies on colour alone. A chilled delivery's target is the 8°C limit itself, so 5 to 8 isn't red. */
+function targetLine(node,type,v,st,text){ const off=v!==null&&(st==="fail"||(st==="warn"&&type!=="delivery"));
+  node.classList.toggle("offtarget",off); node.textContent=(off?(needsHold(type)||type==="hot"?"Not hot enough. ":type==="cooling"&&judge("cooling",v)==="ok"?"Took too long. ":"Too warm. "):"")+text; }
 function deg(v){return (v<0?"−":"")+Math.abs(v)+"°C";}
 const money=n=>{ const v=Math.round((n||0)*100)/100; return (v<0?"−":"")+"£"+Math.abs(v).toLocaleString("en-GB",{minimumFractionDigits:2,maximumFractionDigits:2}); };
 /* "£1.20 each", "£3.40 per kg" */
@@ -81,7 +84,7 @@ function lvl(){return S.me?S.me.lvl:0;}
 const role=()=>S.me?S.me.role.charAt(0):"-";
 const boss=()=>role()==="M"||role()==="D"; /* runs the team: rota, time off, hours */
 const costs=()=>!!(S.me&&S.me.costs); /* the server decides. Without it the figures are never sent, so these screens leave them out */
-const mayOpen=t=>t[2]==="$"?costs():t[2]==="c"?!!(S.me&&S.me.cash):t[2]==="h"?typeof Hr!=="undefined"&&!!S.me&&Hr.may(t[0]):t[2]==="o"?!!(S.me&&S.me.hols):t[2]==="f"?!!(S.me&&S.me.fam):t[2]==="p"?Object.keys(S.plan||{}).length>0:t[2].includes(role());
+const mayOpen=t=>t[2]==="$"?costs():t[2]==="c"?!!(S.me&&S.me.cash):t[2]==="h"?typeof Hr!=="undefined"&&!!S.me&&Hr.may(t[0]):t[2]==="o"?!!(S.me&&S.me.hols):t[2]==="f"?!!(S.me&&S.me.fam):t[2]==="m"?typeof Learn!=="undefined"&&Learn.may():t[2]==="p"?Object.keys(S.plan||{}).length>0:t[2].includes(role());
 const targetGP=()=>(S.settings.targetGP||70)/100;
 const vatOn=()=>S.settings.vat!==false;
 function checkList(){
@@ -213,12 +216,12 @@ function tempDlg(opts){
   const food=el("input",{type:"text",maxlength:"80"});
   const type=el("select",null,Object.keys(PROBE_TYPES).map(k=>el("option",{value:k,text:PROBE_TYPES[k]})));
   const val=el("input",{type:"text",inputmode:"decimal",autocomplete:"off"});
-  const verdict=el("p",{class:"muted"}), did=el("textarea",{maxlength:"400"});
+  const verdict=el("p",{class:"muted","aria-live":"polite"}), did=el("textarea",{maxlength:"400"});
   const didWrap=el("label",{class:"f",hidden:true},el("span",{text:"What did you do about it?"}),did);
   const curType=()=>opts.unit?opts.unit.type:type.value, H=holdBox();
   const rd=()=>{const v=num(val.value); return v===null?null:Math.round(v*10)/10;};
-  function refresh(){const v=rd(); if(v===null){verdict.textContent="Target: "+TARGET[curType()]; didWrap.hidden=true; H.show(curType(),v); return;}
-    const st=judge(curType(),v); H.show(curType(),v); verdict.textContent=deg(v)+" is "+(st==="ok"?(needsHold(curType())?"hot enough.":"fine."):st==="warn"?"warmer than we want. Check again within the hour.":"outside the safe limit.")+" Target: "+TARGET[curType()]; didWrap.hidden=st!=="fail";}
+  function refresh(){const v=rd(); if(v===null){targetLine(verdict,curType(),v,"","Target: "+TARGET[curType()]); didWrap.hidden=true; H.show(curType(),v); return;}
+    const st=judge(curType(),v); H.show(curType(),v); targetLine(verdict,curType(),v,st,deg(v)+" is "+(st==="ok"?(needsHold(curType())?"hot enough.":"fine."):st==="warn"?"warmer than we want. Check again within the hour.":"outside the safe limit.")+" Target: "+TARGET[curType()]); didWrap.hidden=st!=="fail";}
   val.addEventListener("input",refresh); type.addEventListener("change",refresh); refresh();
   const body=opts.unit?[el("p",{class:"muted",text:UNIT_TYPES[opts.unit.type]}),field("Reading in °C",val),verdict,didWrap]
     :[field("Food",food),field("What was done",type),field("Probe reading in °C",val),verdict,H.node,didWrap];
@@ -925,13 +928,13 @@ function readingRow(list,x,e,day,locked){
 function readingDlg(list,x,day,start){
   if(!needWho(()=>readingDlg(list,x,day,start))) return;
   let type=list==="temps"?x.type:list==="cook"?"cook":list==="hothold"?"hot":start?"cooling":"start", minus=list==="temps"&&x.type==="freezer";
-  const val=el("input",{type:"text",inputmode:"decimal",autocomplete:"off"}), tm=el("input",{type:"time",value:day===today()?time(Date.now()):""}), did=el("textarea",{maxlength:"400"}), didW=el("label",{class:"f",hidden:true},el("span",{text:"What did you do about it?"}),did), verdict=el("p",{class:"muted"}), t0=Date.now(), was=tm.value, H=holdBox();
+  const val=el("input",{type:"text",inputmode:"decimal",autocomplete:"off"}), tm=el("input",{type:"time",value:day===today()?time(Date.now()):""}), did=el("textarea",{maxlength:"400"}), didW=el("label",{class:"f",hidden:true},el("span",{text:"What did you do about it?"}),did), verdict=el("p",{class:"muted","aria-live":"polite"}), t0=Date.now(), was=tm.value, H=holdBox();
   const rd=()=>{ let v=num(val.value); if(v===null) return null; if(minus&&v>0) v=-v; return Math.round(v*10)/10; };
   const at=()=>{ if(!tm.value) return null; if(day===today()&&tm.value===was) return t0; const [h,m]=tm.value.split(":").map(Number), d=keyDate(day); d.setHours(h,m,0,0); return d.getTime(); };
   const mins=()=>start&&at()?Math.floor(at()/60000)-Math.floor(start.at/60000):0;
   const st=v=>type==="start"?"ok":type==="cooling"?(judge("cooling",v)==="ok"&&mins()<=90?"ok":"fail"):judge(type,v);
   const goal=()=>type==="start"?"Add the finish temperature once it’s cold: 8°C or colder within 90 minutes.":type==="cooling"?"Target: 8°C or colder within 90 minutes.":"Target: "+TARGET[type];
-  const draw=()=>{ const v=rd(); H.show(type,v); if(v===null){ verdict.textContent=goal(); didW.hidden=true; return; } const s=st(v); verdict.textContent=(type==="start"?deg(v)+". ":deg(v)+" is "+(s==="ok"?(needsHold(type)?"hot enough. ":"fine. "):s==="warn"?"warmer than we want. Check again within the hour. ":type==="cooling"&&v<=8?"cold enough, but it took "+mins()+" minutes. ":"outside the safe limit. "))+goal(); didW.hidden=s!=="fail"; };
+  const draw=()=>{ const v=rd(); H.show(type,v); if(v===null){ targetLine(verdict,type,v,"",goal()); didW.hidden=true; return; } const s=st(v); targetLine(verdict,type,v,s,(type==="start"?deg(v)+". ":deg(v)+" is "+(s==="ok"?(needsHold(type)?"hot enough. ":"fine. "):s==="warn"?"warmer than we want. Check again within the hour. ":type==="cooling"&&v<=8?"cold enough, but it took "+mins()+" minutes. ":"outside the safe limit. "))+goal()); didW.hidden=s!=="fail"; };
   val.addEventListener("input",draw); tm.addEventListener("input",draw);
   const seg=(opts,cur,fn)=>{ const b=el("div",{class:"yn"}); const dr=()=>b.replaceChildren(...opts.map(([k,t])=>el("button",{type:"button",class:"a-pick","aria-pressed":String(cur()===k),text:t,onclick:()=>{fn(k); dr(); draw();}}))); dr(); return b; };
   draw();
@@ -945,9 +948,11 @@ function readingDlg(list,x,day,start){
   val.focus();
 }
 /* ----- deliveries ----- */
+/* Suppliers switched off under Ordering, Suppliers, by their short name */
+const noDelivery=()=>new Set(Object.values(S.suppliers).filter(s=>s.noDeliver).map(s=>slug(s.name)));
 function deliveryDlg(){
-  if(!needWho(deliveryDlg)) return; const now=new Date();
-  const names=[...new Set(Object.values(S.suppliers).map(s=>s.name).concat(S.ingredients.map(i=>i.supplier)).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  if(!needWho(deliveryDlg)) return; const now=new Date(), off=noDelivery();
+  const names=[...new Set(Object.values(S.suppliers).map(s=>s.name).concat(S.ingredients.map(i=>i.supplier)).filter(n=>n&&!off.has(slug(n))&&!/^manual entry$/i.test(n)))].sort((a,b)=>a.localeCompare(b));
   const sup=el("select",null,el("option",{value:"",text:"Pick a supplier"}),names.map(n=>el("option",{value:n,text:n})),el("option",{value:"*",text:"Someone else"})), other=el("input",{type:"text",maxlength:"80"}), oW=el("label",{class:"f",hidden:true},el("span",{text:"Supplier’s name"}),other), d=el("input",{type:"date",value:today(),max:today(),min:dayKey(daysAgo(7))}), t=el("input",{type:"time",value:time(now)}), was=t.value;
   sup.addEventListener("change",()=>{oW.hidden=sup.value!=="*";});
   openDlg("Delivery check",[field("Supplier",sup),oW,el("div",{class:"two"},field("Date",d),field("Time",t))],[el("button",{class:"btn",type:"button",text:"Save delivery",onclick:async()=>{
@@ -1120,17 +1125,17 @@ function viewCash(){
 }
 /* suppliers */
 function supplierDlg(name){
-  const id=slug(name), d=S.suppliers[id]||{};
-  const mk=(k,max)=>el("input",{type:"text",maxlength:String(max||80),value:d[k]||""}), contact=mk("contact",120), orderDay=mk("orderDay"), cutoff=mk("cutoff"), delivers=mk("delivers"), minOrder=mk("minOrder"), notes=mk("notes",300);
-  openDlg(name,[field("How to order (email, phone or website)",contact),el("div",{class:"two"},field("Order day",orderDay),field("Order by (time)",cutoff)),el("div",{class:"two"},field("Delivers on",delivers),field("Minimum order",minOrder)),field("Notes",notes)],
-   [el("button",{class:"btn",type:"button",text:"Save supplier",onclick:async()=>{ if(await saveDoc("suppliers",id,{name:name,contact:contact.value.trim(),orderDay:orderDay.value.trim(),cutoff:cutoff.value.trim(),delivers:delivers.value.trim(),minOrder:minOrder.value.trim(),notes:notes.value.trim()})){closeDlg(); toast("Supplier saved");} }}),cancelBtn()]);
+  const id=Object.keys(S.suppliers).find(k=>S.suppliers[k].name===name)||slug(name), d=S.suppliers[id]||{};
+  const mk=(k,max)=>el("input",{type:"text",maxlength:String(max||80),value:d[k]||""}), contact=mk("contact",120), orderDay=mk("orderDay"), cutoff=mk("cutoff"), delivers=mk("delivers"), minOrder=mk("minOrder"), notes=mk("notes",300), brings=el("input",{type:"checkbox",checked:!d.noDeliver});
+  openDlg(name,[field("How to order (email, phone or website)",contact),el("div",{class:"two"},field("Order day",orderDay),field("Order by (time)",cutoff)),el("div",{class:"two"},field("Delivers on",delivers),field("Minimum order",minOrder)),field("Notes",notes),el("label",{class:"c"},brings,"Delivers to us"),el("p",{class:"small muted",text:"Untick it if you go and buy from them yourselves. They come off the list on “Sign in a delivery” and stay everywhere else."})],
+   [el("button",{class:"btn",type:"button",text:"Save supplier",onclick:async()=>{ if(await saveDoc("suppliers",id,{name:name,contact:contact.value.trim(),orderDay:orderDay.value.trim(),cutoff:cutoff.value.trim(),delivers:delivers.value.trim(),minOrder:minOrder.value.trim(),notes:notes.value.trim(),noDeliver:!brings.checked})){closeDlg(); toast("Supplier saved");} }}),cancelBtn()]);
 }
 const supInfo=name=>{ const d=S.suppliers[slug(name)]; return d?[d.contact,d.orderDay&&"order "+d.orderDay+(d.cutoff?" by "+d.cutoff:""),d.delivers&&"delivers "+d.delivers,d.minOrder&&"minimum "+d.minOrder].filter(Boolean).join(" · "):""; };
 function viewSuppliers(){
   const count={}; S.ingredients.forEach(i=>{ if(i.supplier) count[i.supplier]=(count[i.supplier]||0)+1; }); Object.keys(S.suppliers).forEach(k=>{ const n=S.suppliers[k].name; if(n&&!(n in count)) count[n]=0; });
-  const names=Object.keys(count).sort();
+  const names=Object.keys(count).sort(), off=noDelivery();
   return [el("h2",{text:"Suppliers"}),el("p",{class:"muted",text:"Add how and when to order from each supplier. It shows on the weekly order."}),el("div",{class:"bar"},el("button",{class:"btn ghost",type:"button",text:"Add a supplier",onclick:()=>addDlg("Add a supplier","Supplier name",null,async n=>{supplierDlg(n); return false;})})),
-    el("div",{class:"sheet"},names.length?names.map(n=>el("button",{class:"row",type:"button",onclick:()=>supplierDlg(n)},el("span",{class:"grow"},el("span",{text:n}),el("div",{class:"small muted",text:[count[n]+" item"+(count[n]===1?"":"s"),supInfo(n)].filter(Boolean).join(" · ")})),!supInfo(n)&&el("span",{class:"tag plain",text:"No details yet"}))):emptyRow("No suppliers yet."))];
+    el("div",{class:"sheet"},names.length?names.map(n=>el("button",{class:"row",type:"button",onclick:()=>supplierDlg(n)},el("span",{class:"grow"},el("span",{text:n}),el("div",{class:"small muted",text:[count[n]+" item"+(count[n]===1?"":"s"),supInfo(n),off.has(slug(n))&&"doesn’t deliver"].filter(Boolean).join(" · ")})),!supInfo(n)&&el("span",{class:"tag plain",text:"No details yet"}))):emptyRow("No suppliers yet."))];
 }
 
 /* ---------- views: team ---------- */
@@ -1586,7 +1591,7 @@ function viewSetup(){
 }
 
 /* ---------- shell ---------- */
-const VIEWS={hrhome:()=>Hr.home(),starters:()=>Hr.starters(),absence:()=>Away.view(),home:viewHome,family:()=>Fam.view(),todos:viewTodos,requests:viewRequests,ideas:()=>Ideas.view(),weekcount:()=>Counts.view(),social:()=>Social.view(),weekrep:()=>Week.report(),today:viewToday,prep:()=>Prep.view(),bills:()=>Bills.view(),onmenu:viewOnMenu,roles:viewRoles,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:()=>Cal.problems(),calendar:()=>Cal.view(),leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,calc:()=>Calc.view(),recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,hrdocs:()=>Hr.docs(),training:()=>Hr.training(),sheets:()=>Hr.sheets(),board:()=>More.board(),gear:()=>More.gear(),plan:()=>More.plan(),tips:()=>More.tips(),holiday:()=>Holiday.view(),overview:viewOverview,sales:viewSales,costs:()=>Costs.view(),records:viewRecords,files:()=>Docs.view(),insure:()=>Insure.view(),setup:viewSetup};
+const VIEWS={hrhome:()=>Hr.home(),starters:()=>Hr.starters(),absence:()=>Away.view(),home:viewHome,family:()=>Fam.view(),todos:viewTodos,requests:viewRequests,ideas:()=>Ideas.view(),weekcount:()=>Counts.view(),social:()=>Social.view(),weekrep:()=>Week.report(),today:viewToday,prep:()=>Prep.view(),bills:()=>Bills.view(),onmenu:viewOnMenu,roles:viewRoles,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:()=>Cal.problems(),calendar:()=>Cal.view(),leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,calc:()=>Calc.view(),recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,hrdocs:()=>Hr.docs(),training:()=>Hr.training(),learn:()=>Learn.view(),sheets:()=>Hr.sheets(),board:()=>More.board(),gear:()=>More.gear(),plan:()=>More.plan(),tips:()=>More.tips(),holiday:()=>Holiday.view(),overview:viewOverview,sales:viewSales,costs:()=>Costs.view(),records:viewRecords,files:()=>Docs.view(),insure:()=>Insure.view(),setup:viewSetup};
 function go(group,tab,cat){ guard(()=>{ if(tab==="today") S.ck=cat==="temps"?{page:"list",day:today(),list:"temps"}:{page:"week"}; go2(group,tab,tab==="today"?"":cat); }); }
 function go2(group,tab,cat){S.group=group; S.tab=tab; S.q=""; S.cat=cat||""; S.sup=""; render(); window.scrollTo(0,0);}
 function render(soft){
@@ -1623,7 +1628,7 @@ $("dlg").addEventListener("click",e=>{ if(e.target===$("dlg")) closeDlg(); });
 window.addEventListener("beforeprint",()=>{ const d=$("dlg").querySelector(".dlg"), r=RecipePage.paper(); $("print").replaceChildren(...($("dlg").open&&d?[d.cloneNode(true)]:r?[el("div",{class:"dlg"},r.cloneNode(true))]:[])); });
 window.addEventListener("afterprint",()=>$("print").replaceChildren());
 /* ---------- talking to the Google Sheet ---------- */
-const SMAP={days:"days",stock:"stock",rota:"rota",staff:"staff",orders:"orders",leave:"leave",todos:"todos",requests:"requests",ideas:"ideas",counts:"counts",suppliers:"suppliers",cashups:"cashups",banking:"banking",costs:"costs",sales:"sales",signoffs:"signoffs",deliveries:"deliveries",files:"files",ncass:"ncass",algchanges:"algchanges",tweaks:"tweaks",feedback:"feedback",hr:"hr",hrlog:"hrlog",people:"people",posts:"posts",gear:"gear",tips:"tips",hols:"hols",mails:"mails",family:"family",plan:"plan"};
+const SMAP={days:"days",stock:"stock",rota:"rota",staff:"staff",orders:"orders",leave:"leave",todos:"todos",requests:"requests",ideas:"ideas",counts:"counts",suppliers:"suppliers",cashups:"cashups",banking:"banking",costs:"costs",sales:"sales",signoffs:"signoffs",deliveries:"deliveries",files:"files",ncass:"ncass",algchanges:"algchanges",tweaks:"tweaks",feedback:"feedback",hr:"hr",hrlog:"hrlog",menutests:"menutests",menudone:"menudone",training:"training",people:"people",posts:"posts",gear:"gear",tips:"tips",hols:"hols",mails:"mails",family:"family",plan:"plan"};
 const SLIST=["team","units","checks","dishes","ingredients","recipes"];
 const Hub=(()=>{
   const store={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch(e){}}};
@@ -1651,7 +1656,7 @@ const Hub=(()=>{
     /* put back anything still waiting to save, so a tick never flickers off */
     queue.forEach(q=>{ if(q.op.op!=="entry"||!sameP(q.p,now())) return; const k=q.op.day||dayKey(new Date(q.op.at)), d=S.days[k]=S.days[k]||{day:k,entries:{}}; if(q.op.data===null) delete d.entries[q.op.key]; else d.entries[q.op.key]=Object.assign({},q.op.data,{by:q.by.name,byId:q.by.id,at:q.op.at}); });
   }
-  function forget(){ revs=null; older=null; S.inv=null; S.invTried=false; ["files","todos","requests","tweaks","ideas","counts","deliveries","orders","suppliers","cashups","staff","sales","costs","feedback","hr","hrlog","people","posts","gear","tips","hols","mails","family","plan"].forEach(c=>{S[c]={};}); S.banking=null; S.bankWk=null; if(typeof Costs!=="undefined") Costs.forget(); S.costImport=null; S.prepSheet=null; if(typeof Fam!=="undefined") Fam.reset(); S.backup=null; S.hrDown=""; S.hrUrl=""; if(typeof Hr!=="undefined") Hr.leave(); if(typeof Away!=="undefined") Away.forget(); }
+  function forget(){ revs=null; older=null; S.inv=null; S.invTried=false; ["files","todos","requests","tweaks","ideas","counts","deliveries","orders","suppliers","cashups","staff","sales","costs","feedback","hr","hrlog","menutests","menudone","training","people","posts","gear","tips","hols","mails","family","plan"].forEach(c=>{S[c]={};}); S.banking=null; S.bankWk=null; if(typeof Costs!=="undefined") Costs.forget(); S.costImport=null; S.prepSheet=null; if(typeof Fam!=="undefined") Fam.reset(); S.backup=null; S.hrDown=""; S.hrUrl=""; if(typeof Hr!=="undefined") Hr.leave(); if(typeof Away!=="undefined") Away.forget(); if(typeof Learn!=="undefined") Learn.forget(); }
   function online(ok){ if(S.offline===!ok) return; S.offline=!ok; render("bg"); }
   function problem(r){ /* true if it was dealt with */
     if(r.ok) return false;

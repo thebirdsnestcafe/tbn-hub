@@ -1,0 +1,11 @@
+/* Menu tests and lessons */
+.learno{display:block;width:100%;min-height:3.4rem;padding:.8rem 1rem;border:1.5px solid var(--edge);border-radius:14px;background:var(--surface);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.learno[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+.learnq h3{margin:0 0 .9rem;font-size:1.3rem;text-wrap:balance}
+.learnbar{display:flex;gap:.3rem;margin:0 0 1rem} .learnbar span{flex:1;height:.45rem;border-radius:999px;background:var(--edge)} .learnbar .done{background:var(--ok)} .learnbar .on{background:var(--accent)}
+.learndish .in>p{margin:.4rem 0} .learndish .tags{display:inline-flex;flex-wrap:wrap;gap:.35rem;vertical-align:middle}
+.learnright{padding:.7rem .9rem;border-radius:12px;background:var(--ok-bg);color:var(--ok)}
+.lesson ul{margin:.2rem 0 0;padding-left:1.25rem} .lesson li{margin:.55rem 0} .lesson h3{margin-top:0}
+.learnpick{gap:0;max-height:40vh;overflow:auto}
+.yn.spice button{min-height:2.9rem} .yn.spice button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.learnq,.lesson,.learngo{padding:1.1rem 1.2rem} .learngo h3{margin-top:0} .crumb>.grow{flex:1;min-width:0}

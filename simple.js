@@ -21,7 +21,7 @@ const Simple=(()=>{
     if((c.page==="day"&&!c.close&&(c.day===today()||at!=="week"))||(c.page==="week"&&at!=="week")){ if(c.page==="day") day=c.day<today()?c.day:null; if(at!=="checks") at=""; S.group="home"; S.tab="home"; } /* finishing with another day's list goes back to that day, and a list opened from Checks and temps goes back there */
   }
   /* Pages opened from another page: Costing from the Menu page, and the rest from the HR page. The menu itself is in menu.js. */
-  const EHO="EHO inspection", COSTING=["onmenu","subs","ingredients","calc","tocheck","menugp","prices","bills"], HRTABS=["training","starters","absence","sheets","hrdocs"];
+  const EHO="EHO inspection", COSTING=["onmenu","subs","ingredients","calc","tocheck","menugp","prices","bills"], HRTABS=["training","learn","starters","absence","sheets","hrdocs"];
   const under=t=>HRTABS.includes(t)&&find("hrhome")?"hrhome":COSTING.includes(t)&&find("recipes")?"recipes":t;
   /* Which of the first pages is showing, or "" for any other page */
   const where=()=>!S.me?S.tab==="allergens"?"":"home":S.tab==="home"?at==="checks"?"checks":at==="more"?"more":"home":S.tab==="today"?at!=="week"||weekFrom?"checks":"more":"";
@@ -41,22 +41,24 @@ const Simple=(()=>{
   }
 
   /* ---------- whose job is it ----------
-     Until a director changes it, it goes by role: managers and directors open up, take the fridge and freezer temperatures, look after the front and close the day, and chefs do everything in the kitchen.
+     Until a director changes it, it goes by role: managers and directors open up, take the fridge and freezer temperatures, look after the front and the pot wash and close the day, and chefs do everything in the kitchen. Kitchen assistants share the kitchen lines of the cleaning and closing checks.
      Changes are kept in the main settings as jobs: {check id or list name: [person ids]}. A check's own entry beats its list's, and an empty list means anyone.
      If nobody it belongs to is on today's rota it becomes everyone's, so a check is never missed. This only changes what is shown first: anyone can still do any check. */
   const jobs=()=>S.settings.jobs||{}, nameOf=id=>{ const m=S.team.find(x=>x.id===id); return m?m.name.split(" ")[0]:""; };
-  const FRONT=["open","temps","day"], KITCHEN=["deep","cook","cool","hothold"];
-  const usual=(l,x)=>{ const t=x&&(l==="clean"||l==="close")?x.text||"":"", R=FRONT.includes(l)||/^(Coffee bar|Floor)\b/.test(t)?["Manager","Director"]:KITCHEN.includes(l)||/^(Kitchen|Prep room|Potwash)\b/.test(t)?["Chef"]:[]; return S.team.filter(m=>R.includes(m.role)).map(m=>m.id); };
+  const FRONT=["open","temps","day"], KITCHEN=["deep","cook","cool","hothold"], COOKS=["Chef","Kitchen assistant"];
+  const usual=(l,x)=>{ const t=x&&(l==="clean"||l==="close")?x.text||"":"", R=FRONT.includes(l)||/^(Coffee bar|Floor|Pot ?wash)\b/i.test(t)?["Manager","Director"]:KITCHEN.includes(l)?["Chef"]:/^(Kitchen|Prep room)\b/i.test(t)?COOKS:[]; return S.team.filter(m=>R.includes(m.role)).map(m=>m.id); };
   const owners=(l,x)=>{ const j=jobs(); return ((x&&j[x.id])||j[l]||usual(l,x)).filter(nameOf); };
   const inToday=id=>{ const r=rotaFor(new Date()); return !r.length||r.some(x=>x.m.id===id); };
   const mine=(l,x)=>{ const o=owners(l,x); return !o.length||o.includes(S.me.id)||!o.some(inToday); };
   /* Of the people it belongs to, the ones to name today: whoever is on the rota. With no rota, directors are only named if nobody else has the job. */
   const here=ids=>{ const n=ids.filter(inToday), a=n.length?n:ids, b=a.filter(id=>S.team.find(m=>m.id===id).role!=="Director"); return !rotaFor(new Date()).length&&b.length?b:a; };
   const names=ids=>[...new Set(ids)].map(nameOf).join(", ").replace(/, ([^,]*)$/," and $1"), whose=t=>t+(/s$/.test(t)?"’":"’s");
+  /* The kitchen's part of the cleaning and closing checks is headed "Kitchen (names)", with everyone it belongs to, in or not. Anyone else's part is just their names, or "" when it's anyone's. */
+  const heading=(l,X)=>{ const o=[...new Set(X.flatMap(x=>owners(l,x)))], rank=id=>COOKS.indexOf(S.team.find(m=>m.id===id).role); return ["clean","close"].includes(l)&&o.length&&o.every(id=>rank(id)>=0)?"Kitchen ("+[...new Set(o.sort((a,b)=>rank(a)-rank(b)).map(nameOf))].join(", ")+")":names(here(o)); }, partOf=t=>/^Kitchen \(/.test(t)?t:whose(t)+" part";
   const items=(l,k)=>ckItems(l).filter(x=>QLISTS.includes(l)||!enOf(k)["n_"+x.id]), did=(l,x,k,n)=>QLISTS.includes(l)?!!enOf(k)["c_"+x.id]:ckDone(l,x,k)>=(n||ckNeed(l));
   /* How far along one person's part of a list is. mineToo false gives the part that belongs to other people. */
   function part(l,k,me){ const X=items(l,k).filter(x=>mine(l,x)===me), n=X.filter(x=>did(l,x,k)).length, any=n>0||X.some(x=>did(l,x,k,1)); const week=l==="deep"?ckState(l,k).week:""; let last=null;
-    X.forEach(x=>(QLISTS.includes(l)?[enOf(k)["c_"+x.id]]:readings(l,x.id,k)).forEach(e=>{ if(e&&(!last||e.at>last.at)) last=e; })); return {n,total:X.length,full:!!week||n===X.length,any,week,last,who:names(here(X.flatMap(x=>owners(l,x))))}; }
+    X.forEach(x=>(QLISTS.includes(l)?[enOf(k)["c_"+x.id]]:readings(l,x.id,k)).forEach(e=>{ if(e&&(!last||e.at>last.at)) last=e; })); return {n,total:X.length,full:!!week||n===X.length,any,week,last,who:heading(l,X)}; }
 
   /* ---------- today ---------- */
   const DO={open:["Do the opening checks","Before the first customer"],temps:["Take the fridge and freezer temperatures",""],clean:["Do the cleaning checks","Once the cleaning is done"],deep:["Fill in the kitchen deep clean","Due once a week. Say what was deep cleaned"],close:["Do the closing checks","Before you lock up"]};
@@ -78,7 +80,7 @@ const Simple=(()=>{
   /* Each fridge needs two readings, so say which time round it is */
   function rounds(k){ const U=items("temps",k).filter(x=>mine("temps",x)), n=t=>U.filter(x=>did("temps",x,k,t)).length; return n(1)<U.length?"First time: "+n(1)+" of "+U.length+" done":n(2)?"Second time: "+n(2)+" of "+U.length+" done":"First time done, second time later"; }
   function myRow(l,k){ const p=part(l,k,true), o=part(l,k,false), by=p.last?" by "+p.last.by.split(" ")[0]:"";
-    return ckRow(dotOf(p.full,p.any,later(l,k)),plain(l),[p.week?deepSay(p.week):p.full?"Finished"+by:!p.any?later(l,k)?"Later today":"Not started":l==="temps"?rounds(k):p.n+" of "+p.total+" done",o.total>0&&whose(o.who)+" part: "+(o.full?"finished":o.n+" of "+o.total)].filter(Boolean).join(" · "),()=>openList(k,l)); }
+    return ckRow(dotOf(p.full,p.any,later(l,k)),plain(l),[p.week?deepSay(p.week):p.full?"Finished"+by:!p.any?later(l,k)?"Later today":"Not started":l==="temps"?rounds(k):p.n+" of "+p.total+" done",o.total>0&&partOf(o.who)+": "+(o.full?"finished":o.n+" of "+o.total)].filter(Boolean).join(" · "),()=>openList(k,l)); }
   /* Food probe, cooling and hot holding checks happen whenever food is made. They sit in the day's list, but they are grey and don't count until something is written down, and only a cooling with no finish is ever "next".
      Whoever they belong to gets them in a box near the top as well. */
   const plain=l=>FOOD[l]?FOOD[l][0]:CK[l];
@@ -108,7 +110,7 @@ const Simple=(()=>{
     const k=today(), L=dayLists(k), off0=!openOn(k)&&!dayClosed(k)&&!L.concat(EXTRA).some(l=>ckState(l,k).any), n=off0?{done:true,title:"We’re not open today",sub:"If you’re in, you can still do any check below."}:next(k,L), h=new Date().getHours(), shift=rotaFor(new Date()).find(x=>x.m.id===S.me.id), acts=openActions(), chef=role()==="C";
     const inside=[el("span",{class:"grow"},el("span",{class:"small",text:n.done?"":"Do this next"}),el("span",{class:"big",text:n.title}),el("span",{text:n.sub})),!n.done&&el("span",{class:"chev","aria-hidden":"true",text:"›"})];
     const past=lvl()>=1?daysBetween(dayKey(daysAgo(7)),dayKey(daysAgo(1))).filter(d=>!dayClosed(d)).length:0, off=TIMEOFF&&lvl()>=1&&boss()?askedLeave().length:0, told=find("requests")?reqs().filter(r=>["yes","no","done","back"].includes(r.status)).length:0, heard=Ideas.news().length, jobs=todos().filter(t=>mineToo(t)&&!t.done&&t.due&&t.due<=k).length;
-    const also=[past&&["warn",past===1?"One day in the last week isn’t closed":past+" days in the last week aren’t closed",week],Tweak.news().length>0&&["warn",(S.me.priceNames||"A director")+" has answered your dish change",Tweak.openNews],told&&["warn",told===1?"You have an answer to a request":"You have answers to "+told+" requests",()=>go("home","requests")],heard&&["warn",heard===1?"You have an answer to an idea":"You have answers to "+heard+" ideas",()=>go("home","ideas")],off&&["warn",off===1?"Someone has asked for time off":off+" people have asked for time off",()=>go("team","leave")],...Counts.asked().map(l=>["warn",l.ask.by.split(" ")[0]+" has asked for the "+l.name,()=>Counts.open(l.id)]),jobs&&["warn",jobs===1?"You have 1 job today":"You have "+jobs+" jobs today",()=>go("home","todos")]].filter(Boolean);
+    const also=[...Learn.todo(),past&&["warn",past===1?"One day in the last week isn’t closed":past+" days in the last week aren’t closed",week],Tweak.news().length>0&&["warn",(S.me.priceNames||"A director")+" has answered your dish change",Tweak.openNews],told&&["warn",told===1?"You have an answer to a request":"You have answers to "+told+" requests",()=>go("home","requests")],heard&&["warn",heard===1?"You have an answer to an idea":"You have answers to "+heard+" ideas",()=>go("home","ideas")],off&&["warn",off===1?"Someone has asked for time off":off+" people have asked for time off",()=>go("team","leave")],...Counts.asked().map(l=>["warn",l.ask.by.split(" ")[0]+" has asked for the "+l.name,()=>Counts.open(l.id)]),jobs&&["warn",jobs===1?"You have 1 job today":"You have "+jobs+" jobs today",()=>go("home","todos")]].filter(Boolean);
     return [el("div",{class:"hello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),shift&&el("div",{class:"muted",text:"You’re on "+shift.s.s+" to "+shift.s.e+"."}),Quote.home()),
       dayBar(k),Cal.late(),pointer("now"),...More.unread(),
       n.done?el("div",{class:"nextup done"},inside):el("button",{class:"nextup",type:"button",onclick:n.go},inside),
@@ -149,8 +151,8 @@ const Simple=(()=>{
   /* ---------- everything else ---------- */
   const WHAT={today:["This week’s checks","Look back, finish a missed day, and weekly reviews"],prep:["Prep","Today’s prep sheet, on screen or printed"],allergens:["Allergens","What’s in each dish"],log:["Problems","What went wrong and how it was fixed"],calendar:["Checks calendar","Which days’ checks were done"],gear:["Equipment log","Repairs and services"],plan:["Food safety plan","How we keep food safe"],count:["Count stock","How much we have left"],weekcount:["End of week stock count","Cakes, coffee, Costco and anything else asked for"],waste:["Waste","Write down what was thrown away"],sunday:["Weekly order","Make the order for each supplier"],orders:["Low stock","What’s running out"],suppliers:["Suppliers","Phone numbers and order days"],
     onmenu:["On the menu","Which dishes we’re selling"],recipes:["Recipes","How to make each dish"],subs:["Sub-recipes","Sauces, mixes and bases"],ingredients:["Ingredients","Packs and allergen labels"],tocheck:["To check","Gaps in the recipes"],menugp:["Menu profit","What each dish makes"],calc:["Cost calculator","What something would cost, and what to charge"],prices:["Prices","What ingredients cost"],rota:["Rota","Who’s working when"],roles:["Roles and tasks","Who does what"],leave:["Time off","Ask for a holiday"],times:["Timesheets","Hours worked"],
-    todos:["To-do list","Jobs for you"],requests:["Requests","Ask for something and see the answer"],ideas:["Suggest an idea","What would make HQ better"],board:["Noticeboard","Messages for the team"],cash:["Cash up","Count the till"],records:[EHO,"Everything an inspector asks for"],files:["Documents","Certificates and policies"],hrdocs:["HR documents","Forms and policies"],training:["Training","Who’s done what"],sheets:["Check sheets","Sheets to print"],starters:["New starters","A checklist for each new person"],absence:["Lateness and absence","Notes and return to work forms"],hrhome:["HR","Training, new starters, lateness and cleaning"]};
-  const PARTS=[["Food safety",["today","calendar","allergens","log","plan","gear","records","files"]],["Kitchen",["prep","count","weekcount","waste"]],["Ordering",["sunday","orders","suppliers"]],["Team",["rota","leave","times","roles","board","todos","requests","ideas"]],["Money",["cash"]]];
+    todos:["To-do list","Jobs for you"],requests:["Requests","Ask for something and see the answer"],ideas:["Suggest an idea","What would make HQ better"],board:["Noticeboard","Messages for the team"],cash:["Cash up","Count the till"],records:[EHO,"Everything an inspector asks for"],files:["Documents","Certificates and policies"],hrdocs:["HR documents","Forms and policies"],training:["Training","Who’s done what"],learn:["Your training","Menu tests and short lessons"],sheets:["Check sheets","Sheets to print"],starters:["New starters","A checklist for each new person"],absence:["Lateness and absence","Notes and return to work forms"],hrhome:["HR","Training, new starters, lateness and cleaning"]};
+  const PARTS=[["Food safety",["today","calendar","allergens","log","plan","gear","records","files"]],["Kitchen",["prep","count","weekcount","waste"]],["Ordering",["sunday","orders","suppliers"]],["Team",["rota","leave","times","roles","board","learn","todos","requests","ideas"]],["Money",["cash"]]];
   const KEEP=["today","calendar","log","plan","prep","count","waste"]; /* what stays in plain sight under More. The rest is folded away underneath. */
   const about=p=>p.tab==="today"&&role()==="C"?[WHAT.today[0],"Look back, check a delivery in, or report a problem"]:WHAT[p.tab]||[p.name,""];
   function morePage(){
@@ -220,13 +222,13 @@ const Simple=(()=>{
   function split(c,out){
     const box=out.find(n=>n&&n.classList&&n.classList.contains("qs")), all=ckItems(c.list), kids=[...box.children], g={}; if(c.day!==today()||kids.length!==all.length) return;
     if(!all.some(x=>mine(c.list,x))){ out.splice(out.indexOf(box),0,el("p",{class:"banner",text:"This is usually "+whose(names(here(all.flatMap(x=>owners(c.list,x)))))+" job. You can still help."})); return; }
-    all.forEach((x,i)=>{ if(!mine(c.list,x)){ const n=names(here(owners(c.list,x))); (g[n]=g[n]||[]).push([x,kids[i]]); } });
+    all.forEach((x,i)=>{ if(!mine(c.list,x)){ const n=heading(c.list,[x]); (g[n]=g[n]||[]).push([x,kids[i]]); } });
     if(!Object.keys(g).length) return; const all1=out.findIndex(n=>n&&n.classList&&n.classList.contains("allin")); if(all1>=0) out.splice(all1,1); /* one switch for every fridge would turn off other people's too */
-    out.splice(out.indexOf(box)+1,0,...Object.keys(g).map(n=>el("details",{class:"donebox theirs","data-k":"part"+c.list+n},el("summary",{text:whose(n)+" part ("+g[n].filter(y=>did(c.list,y[0],c.day)).length+" of "+g[n].length+" done)"}),el("div",{class:"qs"},g[n].map(y=>y[1])))));
+    out.splice(out.indexOf(box)+1,0,...Object.keys(g).map(n=>el("details",{class:"donebox theirs","data-k":"part"+c.list+n},el("summary",{text:partOf(n)+": "+g[n].filter(y=>did(c.list,y[0],c.day)).length+" of "+g[n].length+" done"}),el("div",{class:"qs"},g[n].map(y=>y[1])))));
   }
   const withHelp=k=>[pointer(k),...VIEWS[k]()];
   function progress(c){ const s=ckItems(c.list).filter(x=>c.day!==today()||mine(c.list,x)||!ckItems(c.list).some(y=>mine(c.list,y))), en=enOf(c.day), draft=draftFor(c.day+"/"+c.list), n=s.filter(q=>draft[q.id]||en["c_"+q.id]).length; return el("span",{class:"tag "+(n===s.length?"ok":"plain"),"aria-live":"polite",text:n+" of "+s.length+" answered"}); }
   /* One list, split by whose it is, for the bar everyone sees */
-  const shares=(l,k)=>{ const m=new Map(); items(l,k).forEach(x=>{ const w=names(here(owners(l,x)))||"Anyone", o=m.get(w)||{who:w,n:0,total:0}; o.total++; if(did(l,x,k)) o.n++; m.set(w,o); }); return [...m.values()]; };
+  const shares=(l,k)=>{ const m=new Map(); items(l,k).forEach(x=>{ const w=heading(l,[x])||"Anyone", o=m.get(w)||{who:w,n:0,total:0}; o.total++; if(did(l,x,k)) o.n++; m.set(w,o); }); return [...m.values()]; };
   return {on,trying,shares,nameOf:plain,route,where,under,view,home,checks,more,week,open:id=>{ const p=find(id); if(p) open(p); },jobsPage,dayBar,checksOn:k=>pastPage(k).slice(1)};
 })();

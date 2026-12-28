@@ -23,6 +23,7 @@ function calcRecipe(r,ingById,recById,depth){
   if(!r) return out;
   if(depth>6){ out.unknown.add(r.name); out.missing++; return out; }
   (r.also||[]).forEach(function(a){ out.contains.add(a); }); /* ticked by hand on the recipe, on top of what the ingredients say */
+  (r.alsoMay||[]).concat(r.askedMay||[]).forEach(function(a){ out.may.add(a); }); /* "may contain", said by hand, or suggested and waiting for an answer. Anything that really is in there wins, below. */
   if(r.held){ (r.held.contains||[]).forEach(function(a){ out.contains.add(a); }); (r.held.may||[]).forEach(function(a){ out.may.add(a); }); } /* warnings that stay until someone signs off taking them away */
   (r.asked||[]).forEach(function(a){ out.contains.add(a); }); /* someone says it is in there, and nobody has answered yet */
   if(!(r.lines||[]).length){ out.unknown.add(r.name+" (no ingredients)"); }

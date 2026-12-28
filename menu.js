@@ -9,15 +9,15 @@ const Menu=(()=>{
     ["safety","Food safety",["allergens",["today"],"calendar","log","plan","gear","records","files"]],
     ["kitchen","Kitchen",["prep",["recipes","onmenu","subs","ingredients","tocheck"],"calc","waste"]],
     ["stock","Ordering",["sunday",["count","weekcount","orders"],"suppliers",["bills","prices"]]],
-    ["team","Team",[["rota","roles"],"holiday","leave","times","people",["hrhome","training","starters","absence","sheets","hrdocs"],"board","requests"]],
+    ["team","Team",[["rota","roles"],"holiday","leave","times","people",["hrhome","training","learn","starters","absence","sheets","hrdocs"],"board","requests"]],
     ["biz","Business",[["overview","weekrep"],"sales","costs","menugp","cash","tips","social"]],
     ["end","",["ideas","setup"]]];
   const HOLDS={home:"team",kitchen:"safety",stock:"stock",menu:"kitchen",team:"team",hr:"team",biz:"biz"};
   /* Everyone else: a short list of what they use most. The rest is under More. */
   const STAFF={
-    T:[["top","",["home","checks"]],["safety","Food safety",["allergens","log"]],["team","Team",["board","todos"]],["end","",["ideas","more"]]],
-    K:[["top","",["home","checks"]],["safety","Food safety",["allergens","log"]],["kitchen","Kitchen",["prep","waste"]],["team","Team",["board","todos"]],["end","",["ideas","more"]]],
-    C:[["top","",["home","checks"]],["safety","Food safety",["allergens","calendar","log","records"]],["kitchen","Kitchen",["prep","recipes","waste"]],["team","Team",["board","todos","requests"]],["end","",["ideas","more"]]],
+    T:[["top","",["home","checks"]],["safety","Food safety",["allergens","log"]],["team","Team",["board","learn","todos"]],["end","",["ideas","more"]]],
+    K:[["top","",["home","checks"]],["safety","Food safety",["allergens","log"]],["kitchen","Kitchen",["prep","waste"]],["team","Team",["board","learn","todos"]],["end","",["ideas","more"]]],
+    C:[["top","",["home","checks"]],["safety","Food safety",["allergens","calendar","log","records"]],["kitchen","Kitchen",["prep","recipes","waste"]],["team","Team",["board","learn","todos","requests"]],["end","",["ideas","more"]]],
     M:[["top","",["home","checks"]],["safety","Food safety",["allergens","calendar","log","records"]],["kitchen","Kitchen",["recipes","waste","weekcount","cash"]],["team","Team",["hrhome","board","todos","requests"]],["end","",["ideas","more"]]],
     "-":[["top","",["home","allergens"]]]};
   /* What fits along the bottom of a phone, in the menu's own order */
@@ -29,7 +29,7 @@ const Menu=(()=>{
 
   const pages=()=>{ const m={}; NAV.forEach(g=>g[2].filter(mayOpen).forEach(t=>{ m[t[0]]={id:t[0],group:g[0],title:t[1]}; })); if(S.me&&S.me.look) delete m.ideas; return m; };
   const list=x=>Array.isArray(x)?x:[x], plain=()=>Simple.on(), at=()=>Simple.where(), wide=()=>matchMedia("(min-width:68.75rem)").matches;
-  const nameOf=(id,P)=>id==="recipes"&&!plain()?"Menu and recipes":NAME[id]||(P[id]?P[id].title:id);
+  const nameOf=(id,P)=>id==="learn"&&!boss()?"Your training":id==="recipes"&&!plain()?"Menu and recipes":NAME[id]||(P[id]?P[id].title:id);
   function open(id,P){
     if(id==="home") return S.me?plain()?Simple.home():go("home","home"):go("kitchen","today");
     if(id==="checks") return plain()?Simple.checks():openDay(today());
