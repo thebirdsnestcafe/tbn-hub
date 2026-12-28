@@ -91,7 +91,7 @@ const Alg=(()=>{
     d=fresh(d); if(!d) return closeDlg();
     openDlg("Allergen card",[el("div",{class:"acard"},el("p",{class:"small",text:CAFE}),el("h3",{class:"aname",text:d.name}),d.checked?null:el("p",{class:"banner",text:"NOT CHECKED, NOT FOR CUSTOMERS. Not every label in this dish has been read, so there may be other allergens."}),
       el("table",{class:"ac"},el("thead",null,el("tr",null,el("th",{text:"Allergen"}),el("th",{text:"In this dish?"}))),el("tbody",null,FSA.map(k=>{ const c=cell(d,k); return el("tr",{class:c[0]},el("td",null,aName(k),which(k)&&(c[0]==="yes"||c[0]==="may")?el("span",{class:"wr",text:which(k)}):null),el("td",{text:(c[0]==="yes"?"✓ ":"")+c[2]})); }))),
-      d.notes&&el("p",null,el("b",{text:"Notes: "}),d.notes),d.waits.length?el("p",{class:"small",text:"A change to this dish is waiting to be signed off. The more careful answer is shown."}):null,foot(d.checked?day(d.checkedAt):"Not checked yet",d.checked?d.checkedBy:"Nobody yet"),el("p",{class:"small",text:"Printed "+day(Date.now())+". Throw this away if the recipe or a product changes. Always ask the kitchen before serving a customer with an allergy."}))],
+      d.notes&&el("p",null,el("b",{text:"Notes: "}),d.notes),d.waits.length?el("p",{class:"small",text:"A change to this dish is waiting to be signed off. The more careful answer is shown."}):null,foot(d.checked?day(d.checkedAt):"Not checked yet",d.checked?d.checkedBy:"Nobody yet"),el("p",{class:"small",text:"Printed "+day(Date.now())+". Throw this away if the recipe or a product changes. Always ask the kitchen before serving a customer with an allergy. "+Notice.text()}))],
      [el("button",{class:"btn",type:"button",text:d.checked?"Print":"Print a kitchen copy",onclick:()=>window.print()}),el("button",{class:"btn quiet",type:"button",text:"Back to the dish",onclick:()=>open(d)})],true);
   }
   function chart(){
@@ -101,7 +101,7 @@ const Alg=(()=>{
     openDlg("Dishes and their allergen content",[el("p",{class:"small",text:CAFE}),el("p",{class:"small",text:"✓ contains. M may contain. – doesn’t contain. ? not checked yet. Ask us which cereals or nuts are in a dish."}),
       un?el("p",{class:"banner",text:"NOT FOR CUSTOMERS. "+un+(un===1?" dish marked * hasn’t":" dishes marked * haven’t")+" been checked against the packets."}):null,
       el("div",{class:"scroll"},el("table",{class:"mx"},el("thead",null,el("tr",null,el("th",{text:"Dishes"}),FSA.map(k=>el("th",null,el("span",{text:aName(k)}))))),el("tbody",null,rows))),
-      foot(un||!L.length?"Not finished, "+un+" still to check":day(Math.min(...L.map(d=>d.checkedAt))),un?by||"Nobody yet":by),el("p",{class:"small",text:"Printed "+day(Date.now())+". Always ask the kitchen before serving a customer with an allergy."})],
+      foot(un||!L.length?"Not finished, "+un+" still to check":day(Math.min(...L.map(d=>d.checkedAt))),un?by||"Nobody yet":by),el("p",{class:"small",text:"Printed "+day(Date.now())+". Always ask the kitchen before serving a customer with an allergy. "+Notice.text()})],
      [el("button",{class:"btn",type:"button",text:un?"Print a kitchen copy":"Print for customers",onclick:()=>window.print()}),el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})],true);
   }
 

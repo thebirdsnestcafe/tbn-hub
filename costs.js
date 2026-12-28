@@ -4,7 +4,7 @@
    "Takings" always means what the till shows, VAT and all. */
 const CostSums=(()=>{
   const TIMES={week:52,"4week":13,month:12,quarter:4,year:1};
-  const known=r=>r.state!=="missing"&&r.amount>0, share=r=>r.every==="sales";
+  const known=r=>r.state!=="missing"&&r.state!=="none"&&r.amount>0, share=r=>r.every==="sales";
   const yearly=r=>known(r)&&!share(r)?r.amount/(1+(r.vat||0)/100)*TIMES[r.every]:0;
   /* rows: the list of costs. days: open days a year. vatOf: how much of every £100 taken is VAT. A break-even is null, never a guess, until there are figures for food, staff and running costs, and for food and staff that has to be the big one: National Insurance on its own isn't the wage bill. */
   function work(rows,days,vatOf){
@@ -27,7 +27,7 @@ if(typeof module!=="undefined") module.exports=CostSums;
 
 const Costs=(()=>{
   const GROUPS=[["food","Food and drink"],["staff","Staff"],["run","Running costs"],["draw","What you take out, and tax"]], EVERY=[["week","A week"],["4week","Every 4 weeks"],["month","A month"],["quarter","Every 3 months"],["year","A year"],["sales","% of sales before VAT"]], AFTER={week:"a week","4week":"every 4 weeks",month:"a month",quarter:"every 3 months",year:"a year"};
-  const STATES={actual:["ok","Actual"],estimate:["warn","Estimate"],missing:["fail","Missing"]}, MIN_DAYS=20;
+  const STATES={actual:["ok","Actual"],estimate:["warn","Estimate"],missing:["fail","Missing"],none:["plain","None"]}, MIN_DAYS=20;
   const gbp=v=>(v<0?"−£":"£")+Math.abs(Math.round(v)).toLocaleString("en-GB"), looking=()=>typeof Look!=="undefined"&&Look.on(), chipRow=(label,L,now,fn)=>el("div",{class:"chips",role:"group","aria-label":label},L.map(([k,t])=>el("button",{class:"chip",type:"button","aria-pressed":String(k===now),text:t,onclick:()=>fn(k)})));
   let per="last", what="";
   const rows=()=>Object.keys(S.costs||{}).filter(id=>id!=="facts").map(id=>Object.assign({id},S.costs[id])), facts=()=>((S.costs||{}).facts||{}).facts||{};
@@ -86,10 +86,10 @@ const Costs=(()=>{
   /* ---- the list ---- */
   function edit(r){
     if(looking()) return; r=r||{group:"run",state:"actual",every:"month",vat:20}; const pick=(L,v)=>el("select",null,L.map(([k,t])=>el("option",{value:String(k),text:t,selected:k===v})));
-    const name=el("input",{type:"text",maxlength:"80",value:r.name||""}), group=pick(GROUPS,r.group), state=pick([["actual","Actual, from a bill or statement"],["estimate","Estimate"],["missing","Missing, I don’t know yet"]],r.state), amt=el("input",{type:"text",inputmode:"decimal",maxlength:"12",value:r.amount?String(r.amount):""}), every=pick(EVERY,r.every), vat=pick([[20,"Yes, 20%"],[5,"Yes, 5%"],[0,"No VAT in it"]],r.vat||0), from=el("input",{type:"text",maxlength:"200",value:r.from||"",placeholder:"For example: December bill"}), asOf=el("input",{type:"date",max:today(),value:r.asOf||""}), big=el("input",{type:"checkbox",checked:!!r.big}), note=el("input",{type:"text",maxlength:"300",value:r.note||""});
-    const known=el("div",{class:"stack"},el("div",{class:"two"},field("Amount",amt),field("How often",every)),field("Is there VAT in that amount?",vat),field("Where the figure came from",from),field("Date of the bill (optional)",asOf)), sync=()=>{ known.hidden=state.value==="missing"; vat.parentElement.hidden=every.value==="sales"; }; state.addEventListener("change",sync); every.addEventListener("change",sync); sync();
+    const name=el("input",{type:"text",maxlength:"80",value:r.name||""}), group=pick(GROUPS,r.group), state=pick([["actual","Actual, from a bill or statement"],["estimate","Estimate"],["missing","Missing, I don’t know yet"],["none","None, we don’t have this cost"]],r.state), amt=el("input",{type:"text",inputmode:"decimal",maxlength:"12",value:r.amount?String(r.amount):""}), every=pick(EVERY,r.every), vat=pick([[20,"Yes, 20%"],[5,"Yes, 5%"],[0,"No VAT in it"]],r.vat||0), from=el("input",{type:"text",maxlength:"200",value:r.from||"",placeholder:"For example: December bill"}), asOf=el("input",{type:"date",max:today(),value:r.asOf||""}), big=el("input",{type:"checkbox",checked:!!r.big}), note=el("input",{type:"text",maxlength:"300",value:r.note||""});
+    const known=el("div",{class:"stack"},el("div",{class:"two"},field("Amount",amt),field("How often",every)),field("Is there VAT in that amount?",vat),field("Where the figure came from",from),field("Date of the bill (optional)",asOf)), sync=()=>{ const no=state.value==="none"; known.hidden=state.value==="missing"; [amt,vat,asOf].forEach(n=>{ n.parentElement.hidden=no; }); every.parentElement.hidden=no; if(no) return; vat.parentElement.hidden=every.value==="sales"; }; state.addEventListener("change",sync); every.addEventListener("change",sync); sync();
     openDlg(r.id?"Edit "+r.name:"Add a cost",[el("div",{class:"stack costbox"},field("What it is",name),field("Kind of cost",group),field("How sure is it?",state),known,el("label",{class:"tickline"},big,"It’s a big one, so don’t call break-even finished without it"),field("Note (optional)",note),group.value==="staff"||r.group==="staff"?el("p",{class:"small muted",text:"Put totals here, never what one person earns."}):null)],
-      [el("button",{class:"btn",type:"button",text:"Save",onclick:async()=>{ const m=state.value==="missing", n=Number(amt.value.replace(/[£,%\s]/g,"")); if(!name.value.trim()){ toast("Give it a name."); return; } if(!m&&!(n>0)){ toast("Type the amount, or choose Missing."); return; } if(!m&&!from.value.trim()){ toast("Say where the figure came from."); return; }
+      [el("button",{class:"btn",type:"button",text:"Save",onclick:async()=>{ const m=["missing","none"].includes(state.value), n=Number(amt.value.replace(/[£,%\s]/g,"")); if(!name.value.trim()){ toast("Give it a name."); return; } if(!m&&!(n>0)){ toast("Type the amount, or choose Missing."); return; } if(state.value!=="missing"&&!from.value.trim()){ toast("Say where the figure came from."); return; }
         if(await save([{op:"costSave",id:r.id||"",v:r.v||0,data:{name:name.value,group:group.value,state:state.value,every:every.value,vat:Number(vat.value),big:big.checked,note:note.value,from:from.value,asOf:m?"":asOf.value,...(m?{}:{amount:n})}}])){ closeDlg(); toast("Saved"); } }}),
        r.id&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove “"+r.name+"”?",r.big?"It’s one of the big ones, so break-even would come out lower than it really is. If you don’t know the figure, change it to Missing instead.":"It stops counting straight away.","Remove",async()=>{ if(await save([{op:"costDel",id:r.id,v:r.v}])) toast("Removed"); })}),cancelBtn()]);
   }
@@ -99,7 +99,7 @@ const Costs=(()=>{
   }
   function row(r){
     const t=STATES[r.state]||STATES.missing, y=CostSums.yearly(r), money2=v=>pounds(v).replace(".00",""), said=!CostSums.known(r)?"":CostSums.share(r)?r.amount+"% of sales":r.every==="month"&&!r.vat?"":money2(r.amount)+" "+AFTER[r.every]+(r.vat?" with VAT":""), src=[said,r.from,r.asOf&&niceDate(r.asOf)].filter(Boolean).join(" · ");
-    const kids=[el("span",{class:"grow"},el("span",{text:r.name}),src&&el("div",{class:"small muted",text:src}),r.note&&el("div",{class:"small muted",text:r.note})),el("span",{class:"tag "+t[0],text:t[1]}),el("span",{class:"num",text:!CostSums.known(r)?"–":CostSums.share(r)?r.amount+"%":gbp(y/12)})];
+    const kids=[el("span",{class:"grow"},el("span",{text:r.name}),src&&el("div",{class:"small muted",text:src}),r.note&&el("div",{class:"small muted",text:r.note})),el("span",{class:"tag "+t[0],text:t[1]}),el("span",{class:"num",text:r.state==="none"?"£0":!CostSums.known(r)?"–":CostSums.share(r)?r.amount+"%":gbp(y/12)})];
     return looking()?el("div",{class:"row"},kids):el("button",{class:"row",type:"button",onclick:()=>edit(r)},kids);
   }
   function groupCard(g,name,all,w){

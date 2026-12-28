@@ -315,7 +315,7 @@ body[data-gate]:not([data-gate=""]){padding-left:0;padding-bottom:0} body[data-g
 [data-practice="on"] .dlg::before{content:"Practice only, made-up data";display:block;font-weight:700;color:var(--yolk-ink);background:var(--yolk-bg);border-radius:8px;padding:.15rem .5rem}
 @media print{#try,.notelink{display:none!important}}
 /* What is printed is a plain copy of the open pop-up. Browsers print a pop-up itself badly, or not at all. */
-#print{display:none} @media print{body{padding:0!important;background:#fff}body>:is(header,nav,main),#toast,dialog{display:none!important} dialog::backdrop{display:none} #print{display:block} .dlg{display:block;max-height:none;overflow:visible;padding:0;color:#111} .dlg>*{margin-bottom:.8rem} .dlg .bar,.dlg .notelink{display:none}}
+#print{display:none} @media print{body{padding:0!important;background:#fff}body>:is(header,nav,main,footer),#toast,dialog{display:none!important} dialog::backdrop{display:none} #print{display:block} .dlg{display:block;max-height:none;overflow:visible;padding:0;color:#111} .dlg>*{margin-bottom:.8rem} .dlg .bar,.dlg .notelink{display:none}}
 
 /* ---- the café's logo ---- used as a stencil, so it is dark on light and white on dark */
 .logo{flex:none;display:block;background:var(--ink);-webkit-mask:url(logo-wide.png) center/contain no-repeat;mask:url(logo-wide.png) center/contain no-repeat;width:9rem;aspect-ratio:865/334}
@@ -586,3 +586,5 @@ label.row:has(.cntq){flex-wrap:nowrap}  .cntl{flex-wrap:wrap} .cntgo{background:
 
 /* changes that wait for approval */
 .wlist{display:grid;gap:.7rem} .wline{padding:.6rem .8rem;border-radius:12px;background:var(--sunk)} .wline .pre{overflow-wrap:anywhere} .wwas{opacity:.75}
+/* The copyright line sits in the gap under the page, above the round + button, so it makes nothing longer to scroll than it has to be */
+#copy{position:relative;margin-top:-6rem;min-height:7rem;padding:0 var(--gut);color:var(--muted);font-size:.8rem;line-height:1.4;text-align:center;text-wrap:balance;pointer-events:none}
