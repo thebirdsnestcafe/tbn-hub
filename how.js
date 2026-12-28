@@ -13,7 +13,7 @@ const How=(()=>{
     return !S.me&&S.tab!=="allergens"?null:w==="home"?"now":w||S.tab;
   }
   /* Only the jobs this person can really do: by role, by any extra permission the page needs, and nothing that changes a record for a view-only sign-in */
-  const jobs=k=>((HOW_WORDS[k]||{}).jobs||[]).filter(j=>(j.who||"TCMD").includes(role())&&(!j.when||j.when())&&!(j.change&&S.me&&S.me.look));
+  const jobs=k=>((HOW_WORDS[k]||{}).jobs||[]).filter(j=>(j.who||"TKCMD").includes(role())&&(!j.when||j.when())&&!(j.change&&S.me&&S.me.look));
   const list=s=>el("ol",{class:"how"},s.map(t=>el("li",{text:t})));
   const open=()=>!!panel, box=n=>!!n&&n.isConnected&&/INPUT|TEXTAREA|SELECT/.test(n.tagName)&&!/checkbox|radio/.test(n.type);
   function shut(back){ if(!panel) return; panel.remove(); panel=null; shownFor=""; document.querySelectorAll(".howto").forEach(b=>b.setAttribute("aria-expanded","false")); const f=[typed,from].find(box)||from, w=waiting; from=null; waiting=false;

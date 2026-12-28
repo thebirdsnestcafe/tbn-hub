@@ -1,7 +1,7 @@
 "use strict";
 /* ---- The names on the login page, in groups, and everything to do with typing a PIN ---- */
 const Who=(()=>{
-  const GROUPS=[["management","Management"],["chefs","Chefs"],["floor","Floor team"]], USUAL={Director:"management",Manager:"management",Chef:"chefs"};
+  const GROUPS=[["management","Management"],["chefs","Chefs"],["floor","Floor team"]], USUAL={Director:"management",Manager:"management",Chef:"chefs","Kitchen assistant":"chefs"};
   const rank={Director:0,Manager:1}, usual=role=>USUAL[role]||"floor", of=m=>GROUPS.some(g=>g[0]===m.under)?m.under:usual(m.role);
   /* The names under their headings. make(m) gives the button for one person. */
   const names=(L,box,make)=>GROUPS.map(([k,t])=>[k,t,L.filter(m=>of(m)===k).sort((a,b)=>(rank[a.role]??2)-(rank[b.role]??2)||a.name.localeCompare(b.name))]).filter(g=>g[2].length).map(([k,t,P])=>el("section",{class:"whog","data-g":k,"aria-label":t},el("h3",{text:t}),el("div",{class:box},P.map(make))));

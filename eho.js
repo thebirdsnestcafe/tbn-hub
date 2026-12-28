@@ -8,7 +8,7 @@ const EhoPage=(()=>{
   async function load(){ const k=key(), r=await Hub.ask({do:"eho"}); if(k!==key()) return null; failed=!r; if(r){ info=r; forWho=k; } return r; }
   /* Everything the list and the PDF are worked out from */
   function facts(){ const closed={}; Object.values(S.signoffs).forEach(s=>{ if(s.kind==="day") closed[s.day]=1; }); const recent={}; for(const k in S.days) if(k>=dayKey(daysAgo(35))) recent[k]=S.days[k];
-    return {today:today(),plan:vals(S.plan),files:fileList(),gear:vals(S.gear),suppliers:Inspect.suppliers(Object.values(S.suppliers),S.ingredients),team:S.team,training:info.training,dishes:allergenItems(),unclosed:Inspect.unsigned(recent,closed,addDays(today(),-28),today()),open:Inspect.open(recent)}; }
+    return {today:today(),plan:vals(S.plan),files:info.docs||fileList(),gear:vals(S.gear),suppliers:Inspect.suppliers(Object.values(S.suppliers),S.ingredients),team:S.team,training:info.training,dishes:allergenItems(),unclosed:Inspect.unsigned(recent,closed,addDays(today(),-28),today()),open:Inspect.open(recent)}; }
   async function about(){ return await load()?facts():null; }
   const month=m=>keyDate(m+"-01").toLocaleDateString("en-GB",{month:"long",year:"numeric"});
 
@@ -24,8 +24,9 @@ const EhoPage=(()=>{
     const go=el("button",{class:"btn",type:"button",text:n?"Make it and email it":"Make it",onclick:async()=>{ go.disabled=true; say.textContent="Google is making it. This can take a minute…"; const m=sel.value, r=await Hub.ask({do:"ehoSend",month:m}); go.disabled=false; say.textContent=""; if(!r) return; info=Object.assign({},r); forWho=key(); if(go.isConnected) closeDlg(); toast(r.sent?"Made and emailed":"Made. No email was sent."); render(); }});
     openDlg("Make a month’s inspection pack",[el("p",{class:"muted",text:"Google does this on the 1st of each month. Use this if you need one sooner, or if records were added late. It replaces the one kept for that month."}),field("Month",sel),el("p",{class:"small muted",text:n?"It goes to the "+(n===1?"address":n+" addresses")+" under Business, Set-up, Email alerts.":"No email address is set, so it will only be kept here. Add one under Business, Set-up, Email alerts."}),say],[go,cancelBtn()]);
   }
+  const may=tab=>NAV.some(g=>g[2].some(t=>t[0]===tab&&mayOpen(t))); /* no button to a page this person can’t open */
   const WORD={ok:"Ready",warn:"Check",fail:"To sort"};
-  function row(x){ return el("div",{class:"row wrap"},el("div",{class:"grow"},el("div",{class:"label",text:x.name}),el("div",{class:"small muted",text:x.say})),el("span",{class:"tag "+x.s,text:WORD[x.s]}),el("button",{class:"btn "+(x.s==="ok"?"quiet":"ghost"),type:"button","aria-label":x.act+": "+x.name,text:x.act,onclick:()=>go(...x.go)})); }
+  function row(x){ return el("div",{class:"row wrap"},el("div",{class:"grow"},el("div",{class:"label",text:x.name}),el("div",{class:"small muted",text:x.say})),el("span",{class:"tag "+x.s,text:WORD[x.s]}),may(x.go[1])&&el("button",{class:"btn "+(x.s==="ok"?"quiet":"ghost"),type:"button","aria-label":x.act+": "+x.name,text:x.act,onclick:()=>go(...x.go)})); }
   function view(){
     if(lvl()<1) return [el("p",{class:"muted",text:"Ask a chef, manager or director to open this."})];
     if(forWho!==key()&&!asking&&!failed){ info=null; asking=true; load().finally(()=>{ asking=false; if(S.tab==="records") render("bg"); }); }

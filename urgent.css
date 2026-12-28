@@ -1,0 +1,12 @@
+/* The urgent notice, in front of everything, and the button that makes one */
+#urgentDlg{overflow:hidden;border-radius:24px;margin:auto;width:min(34rem,calc(100vw - 1.5rem));max-height:calc(100dvh - 2rem)}
+#urgentDlg[open]{display:flex;flex-direction:column}
+#urgentDlg::backdrop{background:rgba(15,30,28,.72)}
+.urgtop{flex:none;display:flex;align-items:center;gap:.6rem;padding:.8rem 1.3rem;background:var(--fail);color:var(--surface);font:700 1.05rem/1.3 var(--body)}
+.urgbang{display:grid;place-items:center;width:1.7rem;height:1.7rem;border-radius:50%;background:var(--surface);color:var(--fail);font-weight:800}
+.urgn{margin-left:auto;font-weight:400;font-size:.95rem}
+#urgentDlg .dlg{min-height:0;max-height:none} #urgentDlg .dlg h2{outline:none;overflow-wrap:anywhere} #urgentDlg .pre{margin:0;font-size:1.1rem;overflow-wrap:anywhere} #urgentDlg .small{margin:0}
+#urgentDlg .bar .btn:not(.quiet){flex:1 1 12rem;min-height:3.4rem;font-size:1.1rem}
+.urgask{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .8rem} .urgask .small{flex:1 1 14rem;margin:0}
+.urgask .btn{border-color:var(--fail);color:var(--fail)} .urgask .btn[aria-pressed="true"]{background:var(--fail);color:var(--surface)}
+.urgcard .cardf{display:flex;flex-wrap:wrap;gap:.5rem}

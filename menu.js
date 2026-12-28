@@ -8,21 +8,22 @@ const Menu=(()=>{
   const BOSS=[["top","",["home","checks","todos","family"]],
     ["safety","Food safety",["allergens",["today"],"calendar","log","plan","gear","records","files"]],
     ["kitchen","Kitchen",["prep",["recipes","onmenu","subs","ingredients","tocheck"],"calc","waste"]],
-    ["stock","Ordering",["sunday",["count","orders"],"suppliers",["bills","prices"]]],
+    ["stock","Ordering",["sunday",["count","weekcount","orders"],"suppliers",["bills","prices"]]],
     ["team","Team",[["rota","roles"],"holiday","leave","times","people",["hrhome","training","starters","absence","sheets","hrdocs"],"board","requests"]],
     ["biz","Business",[["overview","weekrep"],"sales","costs","menugp","cash","tips","social"]],
     ["end","",["ideas","setup"]]];
   const HOLDS={home:"team",kitchen:"safety",stock:"stock",menu:"kitchen",team:"team",hr:"team",biz:"biz"};
   /* Everyone else: a short list of what they use most. The rest is under More. */
   const STAFF={
-    T:[["top","",["home","checks"]],["safety","Food safety",["allergens","log"]],["kitchen","Kitchen",["prep","waste"]],["team","Team",["board","todos"]],["end","",["ideas","more"]]],
+    T:[["top","",["home","checks"]],["safety","Food safety",["allergens","log"]],["team","Team",["board","todos"]],["end","",["ideas","more"]]],
+    K:[["top","",["home","checks"]],["safety","Food safety",["allergens","log"]],["kitchen","Kitchen",["prep","waste"]],["team","Team",["board","todos"]],["end","",["ideas","more"]]],
     C:[["top","",["home","checks"]],["safety","Food safety",["allergens","calendar","log","records"]],["kitchen","Kitchen",["prep","recipes","waste"]],["team","Team",["board","todos","requests"]],["end","",["ideas","more"]]],
-    M:[["top","",["home","checks"]],["safety","Food safety",["allergens","calendar","log","records"]],["kitchen","Kitchen",["recipes","waste","cash"]],["team","Team",["hrhome","board","todos","requests"]],["end","",["ideas","more"]]],
+    M:[["top","",["home","checks"]],["safety","Food safety",["allergens","calendar","log","records"]],["kitchen","Kitchen",["recipes","waste","weekcount","cash"]],["team","Team",["hrhome","board","todos","requests"]],["end","",["ideas","more"]]],
     "-":[["top","",["home","allergens"]]]};
   /* What fits along the bottom of a phone, in the menu's own order */
-  const PHONE={D:["home","checks","todos","allergens","more"],T:["home","checks","allergens","more"],C:["home","checks","allergens","prep","recipes","more"],M:["home","checks","allergens","recipes","hrhome","more"],"-":["home","allergens"]};
+  const PHONE={D:["home","checks","todos","allergens","more"],T:["home","checks","allergens","more"],K:["home","checks","allergens","prep","more"],C:["home","checks","allergens","prep","recipes","more"],M:["home","checks","allergens","recipes","hrhome","more"],"-":["home","allergens"]};
   /* The menu's own words, where the page's title is too long or means something else on its own */
-  const NAME={home:"Dashboard",checks:"Checks and temps",more:"More",today:"This week’s checks",recipes:"Menu",count:"Stock",hrhome:"HR",records:"EHO inspection",bills:"Invoices",overview:"Overview",people:"Staff profiles",setup:"Settings",ideas:"Suggest"};
+  const NAME={home:"Dashboard",checks:"Checks and temps",more:"More",today:"This week’s checks",recipes:"Menu",count:"Stock",weekcount:"Stock counts",hrhome:"HR",records:"EHO inspection",bills:"Invoices",overview:"Overview",people:"Staff profiles",setup:"Settings",ideas:"Suggest"};
 
   const TOP={recipes:"Recipes",count:"Stock count",hrhome:"HR",rota:"Rota"};
 

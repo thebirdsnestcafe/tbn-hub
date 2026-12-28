@@ -15,7 +15,7 @@ const Dev=(()=>{
 const ViewAs=(()=>{
   let mine=null; /* what was on the go before, to put back afterwards */
   const first=n=>String(n||"").split(" ")[0], on=()=>!!S.view, WHY=()=>"You’re looking as "+first(S.view.name)+", so nothing was changed.";
-  const sees={Director:"Everything, as a director",Manager:"What a manager sees",Chef:"What a chef sees",Team:"What the team sees"};
+  const sees={Director:"Everything, as a director",Manager:"What a manager sees",Chef:"What a chef sees","Kitchen assistant":"What a kitchen assistant sees",Team:"What the team sees"};
   /* The only place S.view changes */
   function set(v){
     if(!S.view&&!v) return; if(!S.view) mine={draft:S.draft,rev:S.rev,figs:S.figs};

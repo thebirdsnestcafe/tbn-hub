@@ -26,6 +26,8 @@ const Bell=(()=>{
     if(lvl()>=1) each(1,boss2&&looks()?Alg.waiting():Alg.mine(),w=>["An allergen change needs signing off",cut(w.name,90)],n=>n+" allergen changes need signing off",()=>go("kitchen","allergens","signoffs"));
     if(typeof Fam!=="undefined"&&Fam.asked) each(1,Fam.asked().map(o=>({at:o.ask.at})),()=>["You’ve been asked to do something on the home rota",""],n=>"You’ve been asked to do "+n+" things on the home rota",page("home","family")); /* no details: the bell can be opened on a shared tablet */
 
+    if(typeof Counts!=="undefined"&&!boss2) each(1,Counts.asked().map(l=>({at:l.ask.at,l:l})),x=>[first(x.l.ask.by)+" has asked for a stock count",x.l.name,()=>Counts.open(x.l.id)],n=>n+" stock counts have been asked for",page("stock","weekcount"));
+
     /* ---------- days not signed off ---------- */
     if(boss()){
       const s=S.settings, shut=Array.isArray(s.shutDays)?s.shutDays:[], open=k=>openOn(k)&&!shut.includes(k)&&(!s.alertsFrom||k>=s.alertsFrom)&&!dayClosed(k), from=dayKey(daysAgo(7)), y=dayKey(daysAgo(1)), week=[1,2,3,4,5,6,7].map(n=>dayKey(daysAgo(n)));
@@ -46,6 +48,7 @@ const Bell=(()=>{
     each(0,todos().filter(t=>!t.done&&t.byId!==S.me.id&&t.area!=="home"&&mineToo(t)&&t.at>now-KEEP&&!(t.lastDone>=t.at)),t=>["New job: "+cut(t.text,90),t.due?"For "+niceDate(t.due):""],n=>n+" new jobs for you",()=>{ S.tv="lists"; S.area=""; go("home","todos"); }); /* the view that shows every job, whatever day it is for */
     if(boss2) each(0,Away.news(),x=>[first(x.by)+" has added "+x.t,"Open Staff profiles to read it"],n=>n+" new notes and forms on staff files",page("hr","people")); /* never says who it is about: the bell can be opened on a shared tablet */
     each(0,Object.values(S.posts||{}).filter(p=>(!p.until||p.until>=today())&&!(p.seen||{})[S.me.id]&&(!looks()||p.at>now-KEEP)),p=>["New notice: "+cut(p.title,90),"From "+first(p.by)],n=>n+" notices to read",page("home","board"));
+    if(boss2&&typeof Counts!=="undefined") each(0,Counts.sent().filter(c=>c.byId!==S.me.id&&c.at>now-KEEP),c=>[first(c.by)+" has sent a stock count",c.name,()=>Counts.see(c.id)],n=>n+" stock counts have been sent",page("stock","weekcount"));
     if(!boss2){
       each(0,reqs().filter(r=>r.byId===S.me.id&&["yes","no","done","back"].includes(r.status)).map(r=>Object.assign(r,{asked:r.at,at:r.decidedAt||newest((r.replies||[]).concat({at:r.at}))})),r=>[r.status==="back"?"A question about your request":"Your request has an answer",cut(r.text,90)],n=>n+" of your requests have an answer",page("home","requests"));
       if(typeof Tweak!=="undefined") each(0,Tweak.news().map(x=>Object.assign({},x,{at:x.decidedAt})),x=>["Your dish change has an answer",cut(x.name,90),()=>{ const r=x.item&&recById(x.item); r&&x.kind!=="new"?recipeCard(r):Tweak.openNews(); }],n=>n+" of your dish changes have an answer",()=>Tweak.openNews());

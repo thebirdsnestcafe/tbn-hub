@@ -1,8 +1,8 @@
 "use strict";
 /* A line to read while HQ opens. It picks one when the page loads and never waits for anything, so opening is no slower.
-   These are the café's own words, so none has a name under it. Add or change one here, one to a line. */
+   The first list is the café's own words, so none has a name under it. The second is Muhammad Ali's, and shows his name. Add or change one here, one to a line. */
 const Quote=(()=>{
-  const LINES=[
+  const OURS=[
     "Keep on trucking.",
     /* kitchen */
     "Good food starts with a clean board.",
@@ -30,9 +30,19 @@ const Quote=(()=>{
     "Smile first. It’s catching.",
     "Little birds build big nests, one twig at a time.",
     "Spread your wings today."];
+  /* The café asked for these. Many lines passed round as Ali's aren't his ("Impossible is nothing" is from an advert), so only add one that traces back to where he said or wrote it. */
+  const ALI=[
+    "Float like a butterfly, sting like a bee.", /* weigh-in before the first Liston fight, Miami Beach, 25 February 1964 */
+    "The will must be stronger than the skill.", /* his book The Greatest: My Own Story, 1975, page 365 */
+    "I’m free to be what I want.", /* New York Times, 27 February 1964 */
+    "Champions are made from something they have deep inside them: a desire, a dream, a vision.", /* The Greatest, page 365 */
+    "We are only brave when we have something to lose and we still try."]; /* his book The Soul of a Butterfly, 2004, "Confronting Fear", page 28 */
+  /* One of Ali's after every few of ours, so they come round through the month and not all in one week */
+  const gap=Math.floor(OURS.length/ALI.length), LINES=OURS.flatMap((q,i)=>(i+1)%gap===0&&ALI[(i+1)/gap-1]?[q,ALI[(i+1)/gap-1]]:[q]);
+  const said=q=>ALI.includes(q)?[q,el("span",{class:"saidby",text:"Muhammad Ali"})]:q;
   let n=Math.floor(Math.random()*LINES.length);
   try{ const last=+localStorage.getItem("tbn-quote"); if(localStorage.getItem("tbn-quote")!==null&&last===n) n=(n+1)%LINES.length; localStorage.setItem("tbn-quote",String(n)); }catch(e){} /* never the same one twice running */
   /* Home keeps one line all day, so it doesn't change while people work. The next day brings the next one. */
-  const home=()=>el("p",{class:"homeq",text:LINES[Math.round(keyDate(today()).getTime()/864e5)%LINES.length]});
-  return {LINES,home,line:()=>el("p",{class:"quote",text:LINES[n]})};
+  const home=()=>el("p",{class:"homeq"},said(LINES[Math.round(keyDate(today()).getTime()/864e5)%LINES.length]));
+  return {LINES,ALI,said,home,line:()=>el("p",{class:"quote"},said(LINES[n]))};
 })();
