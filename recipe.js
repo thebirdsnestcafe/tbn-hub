@@ -216,7 +216,7 @@ const RecipePage=(()=>{
   return {on,shown,busy,drop,view,leave,open,read,paper};
 })();
 /* Only directors write recipes. The server checks this again. */
-function mayBuild(){ return lvl()>=2; }
+function mayBuild(){ return lvl()>=2&&!Look.on(); }
 function recipeCard(r){ RecipePage.read(r); }
 /* The way in from everywhere else in HQ */
 function recipeDlg(rec,asType){ RecipePage.open(rec,asType); }

@@ -498,3 +498,9 @@ a.btn{text-decoration:none}
 .fday{margin-bottom:.8rem} .fday.now{border-color:var(--accent)} .fday.past{opacity:.8} .fpair{display:grid;gap:0} .fcell{border-top:1px solid var(--line);min-width:0} .fname{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;padding:.6rem 1.1rem .1rem} .fcell .row{border-top:0} .fnone{margin:0;padding:.4rem 1.1rem .8rem} .frest{border-top:1px solid var(--line)} .fskip{padding:.2rem 1.1rem .7rem}
 @media (min-width:43.75rem){.fpair{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}.fpair .fcell+.fcell{border-left:1px solid var(--line)}}
 .fhol{display:flex;flex-wrap:wrap;align-items:end;gap:.6rem;margin-bottom:.6rem} .fhol .f{flex:1;min-width:9rem} .ftalk{margin:.4rem 0;padding:.5rem .8rem;border-radius:12px;background:var(--sunk);overflow-wrap:anywhere} .ftalk.me{background:var(--soft);color:var(--soft-ink)} .ftalk span{display:block}
+
+/* view-only sign-ins */
+.looktag{margin-left:.5rem;flex:none} .lookline{display:none;margin:0 0 .6rem} @media (max-width:43.74rem){.looktag{display:none} .lookline{display:block}}
+/* allergens page: a row of buttons, one section at a time */
+.algtabs{margin:.8rem 0 1rem} .algtabs .chip{display:inline-flex;align-items:center;gap:.45rem} .algtabs .chip[aria-pressed="true"] .count{background:var(--accent-ink);color:var(--accent)} .algtabs .count.due{background:var(--yolk-bg);color:var(--yolk-ink)}
+.algavoid{margin:0 0 1rem;border:1px solid var(--line);border-radius:18px;background:var(--surface)} .algavoid>summary::-webkit-details-marker{display:none} .algavoid>summary{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.2rem 1rem;padding:.8rem 1.1rem;font-weight:700;cursor:pointer} .algavoid>.chips{padding:0 1.1rem 1.1rem}

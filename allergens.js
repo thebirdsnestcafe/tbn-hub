@@ -29,30 +29,34 @@ const Alg=(()=>{
   const sendWord=d=>maySign(d)&&S.me.signsOwn?"Save and sign off":"Send to be signed off";
 
   /* ---------- the page ---------- */
+  const secOf=d=>{ const s=String(d.section||"").trim().toLowerCase().replace(/^cake$/,"cakes"); return SECTIONS.find(x=>x.toLowerCase()===s)||"Everything else"; };
+  /* A row of buttons at the top, and only the one that is pressed is shown below. S.cat remembers which. */
   function view(){
     const list=allergenItems(), avoid=[...S.avoid], mgr=mayEdit(), rank=d=>avoid.some(k=>d.contains.includes(k))?2:avoid.some(k=>d.may.includes(k))?1:0;
-    const out=[el("h2",{text:"Allergens on the menu"}),el("p",{class:"muted",text:mgr?"Tap a dish to see or update its allergens.":"Tap a dish to see its allergens."}),signCard(),newsCard(),Law.note("allergens"),
-      el("h3",{text:"A customer can’t have…"}),el("div",{class:"chips"},ALLERGENS.map(([k,label])=>el("button",{class:"chip",type:"button","aria-pressed":String(S.avoid.has(k)),text:label,onclick:()=>{S.avoid.has(k)?S.avoid.delete(k):S.avoid.add(k); render();}})))];
+    const inSec=t=>list.filter(d=>secOf(d)===t), tabs=SECTIONS.map(t=>[t,t,inSec(t).length]), W=mgr?waiting().length:0; if(inSec("Everything else").length) tabs.push(["Everything else","Everything else",inSec("Everything else").length]); if(mgr) tabs.push(["signoffs","Sign-offs",W]);
+    const at=tabs.some(t=>t[0]===S.cat)?S.cat:(tabs.find(t=>t[0]!=="signoffs"&&t[2])||tabs[0])[0];
+    const out=[el("h2",{text:"Allergens on the menu"}),el("div",{class:"chips algtabs",role:"group","aria-label":"Which part of the menu"},tabs.map(([k,t,n])=>el("button",{class:"chip pick",type:"button","aria-pressed":String(k===at),onclick:()=>{ S.cat=k; render(); }},t+" ",el("span",{class:"count"+(k==="signoffs"&&n?" due":""),text:String(n)}))))];
+    if(at==="signoffs") return out.concat(newsCard(),signCard()||el("p",{class:"muted",text:"Nothing is waiting to be signed off."}),past(all().filter(x=>x.status!=="waiting"),"Everything that’s been signed off"));
+    const L=inSec(at).sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name)), un=L.filter(d=>!d.checked).length, what=at==="Cakes"?"cakes":at==="Everything else"?"of these dishes":at.toLowerCase()+" dishes";
+    out.push(el("details",{class:"algavoid","data-k":"algavoid",open:avoid.length>0},el("summary",null,el("span",{text:avoid.length?"A customer can’t have: "+names(avoid):"A customer can’t have…"}),el("span",{class:"small muted",text:avoid.length?"Change":"Tap to choose"})),el("div",{class:"chips"},ALLERGENS.map(([k,label])=>el("button",{class:"chip",type:"button","aria-pressed":String(S.avoid.has(k)),text:label,onclick:()=>{S.avoid.has(k)?S.avoid.delete(k):S.avoid.add(k); render();}})),avoid.length?el("button",{class:"btn quiet",type:"button",text:"Clear",onclick:()=>{ S.avoid.clear(); render(); }}):null)));
     if(!list.length) out.push(el("p",{class:"banner",text:"Nothing is on the menu yet, so there’s nothing to show. Until then, read the packet of every ingredient before you answer a customer."}));
-    const un=list.filter(d=>!d.checked).length; if(un) out.push(el("p",{class:"banner",text:un+" of "+list.length+" dishes haven’t been checked against the labels. For those, read the packaging of every ingredient before you answer a customer."}));
-    const inIt=(d,s)=>String(d.section||"").trim().toLowerCase().replace(/^cake$/,"cakes")===s.toLowerCase(), rest=list.filter(d=>!SECTIONS.some(s=>inIt(d,s)));
-    const part=(title,L,empty,add)=>{ L.sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name)); return el("div",{class:"algsec","data-sec":title},section(title,L.length,L.map(d=>row(d,rank(d),avoid)),empty,add)); };
-    SECTIONS.forEach(s=>out.push(part(s,list.filter(d=>inIt(d,s)),s==="Cakes"?"No cakes yet.":"No "+s.toLowerCase()+" dishes yet.",mgr&&(s==="Cakes"?btnTo("Add a cake",()=>dishDlg(null,"Cakes")):btnTo("Add a "+s.toLowerCase()+" dish",()=>go("menu","onmenu"))))));
-    if(rest.length) out.push(part("Everything else",rest,""));
+    if(un) out.push(el("p",{class:"banner",text:(un===L.length&&un>1?"None of the "+L.length+" "+what.replace("of these ","")+" have":un+" of the "+L.length+" "+what.replace("of these ","")+(un===1?" hasn’t":" haven’t"))+" been checked against the labels. For those, read the packaging of every ingredient before you answer a customer."}));
+    out.push(el("div",{class:"algsec","data-sec":at},section(at,L.length,L.map(d=>row(d,rank(d),avoid)),at==="Cakes"?"No cakes yet.":"No "+at.toLowerCase()+" dishes yet.",mgr&&at!=="Everything else"&&(at==="Cakes"?btnTo("Add a cake",()=>dishDlg(null,"Cakes")):btnTo("Add a "+at.toLowerCase()+" dish",()=>go("menu","onmenu"))))));
     if(list.length) out.push(el("div",{class:"bar"},btnTo("Print the whole menu",chart),mgr&&btnTo("Change what’s on the menu",()=>go("menu","onmenu"))));
-    if(mgr) out.push(past(all().filter(x=>x.status!=="waiting"),"Everything that’s been signed off"));
+    out.push(Law.note("allergens"));
     return out;
   }
   function row(d,r,avoid){
     const hits=avoid.filter(k=>d.contains.includes(k)||d.may.includes(k)).map(aName);
     return el("button",{class:"row wrap",type:"button","data-dish":d.src+d.id,onclick:()=>open(d)},el("span",{class:"grow"},el("span",{class:"label",text:d.name}),
-      el("span",{class:"small muted",style:"display:block",text:d.contains.length?"Contains "+names(d.contains)+(d.checked?"":", and maybe others"):d.checked?"None of the 14 allergens":"Allergens not known yet"})),
+      el("span",{class:"small muted",style:"display:block",text:d.contains.length?"Contains "+names(d.contains)+(d.checked?"":", and maybe others"):!d.checked?d.may.length?"Not all its allergens are known yet":"Allergens not known yet":d.may.length?"Contains none of the 14 allergens":"None of the 14 allergens"}),
+      d.may.length?el("span",{class:"small muted",style:"display:block",text:"May contain "+names(d.may)}):null),
       avoid.length?tag(r===2?"fail":r===1||!d.checked?"warn":"ok",r===2?"Contains "+hits.join(", "):r===1?"May contain "+hits.join(", "):d.checked?"Safe to offer":"Not checked. Read the labels"):null,
       !d.checked&&!(avoid.length&&r===0)&&tag("warn","Not checked"),d.waits.length?tag("plain","Waiting for sign-off"):null);
   }
   const fresh=d=>allergenItems().find(x=>x.src===d.src&&x.id===d.id);
   /* From search, or after coming back from an ingredient */
-  function open(d){ d=fresh(d); if(!d) return closeDlg(); panel(d); }
+  function open(d){ d=fresh(d); if(!d) return closeDlg(); if(S.tab==="allergens"&&S.cat!==secOf(d)){ S.cat=secOf(d); render(); } /* its section is the one showing behind it */ panel(d); }
 
   /* ---------- one dish ---------- */
   function panel(d){
@@ -145,7 +149,7 @@ const Alg=(()=>{
   const news=()=>lvl()<2?[]:all().filter(x=>x.status==="approved"&&x.decidedById!==S.me.id&&x.decidedAt>Math.max(seenAt(),Date.now()-14*864e5)).sort((a,b)=>b.decidedAt-a.decidedAt);
   function newsCard(){
     const L=news(); if(!L.length) return null;
-    return el("div",{class:"newscard"},section("Signed off since you last looked",L.length,L.slice(0,8).map(doneRow).concat(L.length>8?[el("div",{class:"row small muted",text:"And "+(L.length-8)+" more, in the list at the bottom of this page."})]:[]),"",btnTo("Seen",()=>{ try{ localStorage.setItem(SEEN(),String(L[0].decidedAt)); }catch(e){} render(); })));
+    return el("div",{class:"newscard"},section("Signed off since you last looked",L.length,L.slice(0,8).map(doneRow).concat(L.length>8?[el("div",{class:"row small muted",text:"And "+(L.length-8)+" more, in the list below."})]:[]),"",btnTo("Seen",()=>{ try{ localStorage.setItem(SEEN(),String(L[0].decidedAt)); }catch(e){} render(); })));
   }
   function decide(w,yes,next){
     const mine=(w.who||[]).some(p=>p.id===S.me.id), done=()=>next?next():closeDlg(), read=el("input",{type:"checkbox"}), why=el("textarea",{maxlength:"300"}), back=w.col==="recipes"?"The old warnings stay on.":"The answers go back to how they were"+(w.before.ok?".":", and it still reads as not checked.");

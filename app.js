@@ -362,12 +362,14 @@ function personDlg(m,back){
   const rate=el("input",{type:"text",inputmode:"decimal",value:st.rate?String(st.rate):""});
   const fh=el("input",{type:"date",value:st.foodHygiene||""}), al=el("input",{type:"date",value:st.allergen||""});
   const title=el("input",{type:"text",maxlength:"60",value:d.title||"",placeholder:"Such as Head chef"});
-  openDlg(m?"Edit "+m.name:"Add a person",[field("Name",name),field("Role",role),field("Job title (optional)",title),field("PIN",pin),pinSay,el("p",{class:"small muted",text:"Without a PIN, anyone on a café device can open that person’s page and to-do list."}),
+  /* Only for a director, and never for your own sign-in */
+  const look=el("input",{type:"checkbox",checked:!!d.look}), lookBox=el("div",null,el("label",{class:"c"},look,"View-only sign-in"),el("p",{class:"small muted",text:"They see everything a director sees but can’t change any of it. They can still use the home rota if it’s shared with them."})), lookShow=()=>{ lookBox.hidden=role.value!=="Director"||!!(m&&S.me&&m.id===S.me.id); }; role.addEventListener("change",lookShow); lookShow();
+  openDlg(m?"Edit "+m.name:"Add a person",[field("Name",name),field("Role",role),lookBox,field("Job title (optional)",title),field("PIN",pin),pinSay,el("p",{class:"small muted",text:"Without a PIN, anyone on a café device can open that person’s page and to-do list."}),
     el("p",{class:"small muted",text:"Team see the kitchen, stock and rota. Chefs read the recipes, add orders and records, and choose what’s on the menu. Managers have all that plus the rota, time off and hours. Only directors see sales, costs, wages and profit, unless you allow more under Business, then Set-up."}),
     field("Hourly pay in £",rate),el("div",{class:"two"},field("Food hygiene certificate runs out",fh),field("Allergen training runs out",al))],
    [el("button",{class:"btn",type:"button",text:"Save person",onclick:async()=>{
       if(!name.value.trim()){toast("Type a name."); return;}
-      if(!await save([{op:"person",id:m&&m.id||undefined,data:{name:name.value.trim(),role:role.value,title:title.value.trim(),newPin:pin.value.trim(),staff:{rate:num(rate.value)||0,foodHygiene:fh.value||"",allergen:al.value||"",notes:st.notes||""}}}])) return;
+      if(!await save([{op:"person",id:m&&m.id||undefined,data:{name:name.value.trim(),role:role.value,look:!lookBox.hidden&&look.checked,title:title.value.trim(),newPin:pin.value.trim(),staff:{rate:num(rate.value)||0,foodHygiene:fh.value||"",allergen:al.value||"",notes:st.notes||""}}}])) return;
       closeDlg(); toast("Saved"); if(back) back();
    }}),m&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+m.name+"?","They can’t sign in any more, and past records keep the name. Their staff file moves to “People who’ve left” until you delete it.","Remove",()=>delDoc("team",m.id))}),cancelBtn()]);
 }
@@ -1186,8 +1188,8 @@ function alerts(){
   const oa=openActions().length; if(oa) add("fail",n(oa,"action is","actions are")+" waiting to be sorted.","kitchen","today");
   const od=daysBetween(dayKey(daysAgo(7)),dayKey(daysAgo(1))).filter(k=>!dayClosed(k)).length; if(od) add("warn",n(od,"day","days")+" in the last week "+(od===1?"hasn’t":"haven’t")+" been closed.","kitchen","today");
   const un=allergenItems().filter(d=>!d.checked).length; if(un) add("fail",n(un,"dish on the menu has","dishes on the menu have")+" allergens not checked against the labels.","kitchen","allergens");
-  const aw=Alg.mine().length; if(aw) add("warn",n(aw,"allergen change is","allergen changes are")+" waiting for you to sign off.","kitchen","allergens");
-  const an=Alg.news().length; if(an) add("warn",n(an,"allergen change has","allergen changes have")+" been signed off since you last looked.","kitchen","allergens");
+  const aw=Alg.mine().length; if(aw) add("warn",n(aw,"allergen change is","allergen changes are")+" waiting for you to sign off.","kitchen","allergens","signoffs");
+  const an=Alg.news().length; if(an) add("warn",n(an,"allergen change has","allergen changes have")+" been signed off since you last looked.","kitchen","allergens","signoffs");
   if(TIMEOFF&&boss()&&lvl()<2){
     const lw=Object.keys(S.leave).filter(k=>S.leave[k].status==="asked").length; if(lw) add("warn",n(lw,"time off request is","time off requests are")+" waiting for an answer.","team","leave"); }
   if(boss()){
@@ -1595,13 +1597,13 @@ function render(soft){
   const pageBtns=x=>x[2].map(t=>el("button",{type:"button","aria-current":x[0]===S.group&&t[0]===S.tab?"page":null,text:t[1],onclick:()=>go(x[0],t[0])}));
   $("tabs").replaceChildren(...groups.map(x=>el("div",{class:"navg"+(x[0]===S.group?" on":"")},el("button",{type:"button","data-g":x[0],"aria-current":x[0]===S.group?"true":null,onclick:()=>go(x[0],x[2][0][0])},el("span",{class:"ic","aria-hidden":"true"}),x[1]),x[0]===S.group&&el("div",{class:"navsub"},pageBtns(x)))));
   $("sub").replaceChildren(...pageBtns(g)); Simple.nav(); $("tabs").prepend(el("button",{class:"bird",type:"button",tabindex:"-1","aria-hidden":"true",onclick:goHome}));
-  const w=who(); $("whoBtn").replaceChildren(...(w?[el("span",{class:"av","aria-hidden":"true",text:w.name.split(/\s+/).map(p=>p[0]).slice(0,2).join("")}),el("b",null,w.name.split(" ")[0],el("span",{class:"rest",text:w.name.slice(w.name.split(" ")[0].length)}))]:["Who’s logging?"]));
+  const w=who(); $("whoBtn").replaceChildren(...(w?[el("span",{class:"av","aria-hidden":"true",text:w.name.split(/\s+/).map(p=>p[0]).slice(0,2).join("")}),el("b",null,w.name.split(" ")[0],el("span",{class:"rest",text:w.name.slice(w.name.split(" ")[0].length)})),Look.tag()].filter(Boolean):["Who’s logging?"]));
   const out=[];
   if(S.offline) out.push(el("p",{class:"banner",text:Hub.waiting()?"No connection. "+Hub.waiting()+" change"+(Hub.waiting()>1?"s are":" is")+" waiting to save. Keep HQ open.":"No connection. What you see may be out of date."}));
   const held=Hub.held(); if(held.length&&!S.gate) out.push(el("p",{class:"banner"},held.length+" record"+(held.length>1?"s":"")+" by "+[...new Set(held.map(q=>q.by.name))].join(" and ")+" didn’t save. They need to sign in again on this device to finish. ",w&&w.lvl>=1&&el("button",{class:"btn ghost",type:"button",text:"Throw them away",onclick:()=>confirmDlg("Throw these records away?",held.map(q=>q.by.name+": "+((q.op.data&&q.op.data.label)||"a check")).join(", "),"Throw away",()=>Hub.discard())})));
-  if(w&&!S.gate&&!RecipePage.on()&&(w.lvl>=2||S.tab!=="today")) out.push(el("button",{class:"fab",type:"button","aria-label":w.lvl>=2?"Add something":"Quick add a job",title:w.lvl>=2?"Add something":"Add a job",text:"+",onclick:addSomething}));
+  if(w&&!S.gate&&!RecipePage.on()&&(w.lvl>=2||S.tab!=="today")&&(!w.look||Fam.on())) out.push(el("button",{class:"fab",type:"button","aria-label":w.look?"Add to the home rota":w.lvl>=2?"Add something":"Quick add a job",title:w.look?"Add to the home rota":w.lvl>=2?"Add something":"Add a job",text:"+",onclick:Look.on()?()=>Fam.quick():addSomething}));
   if(!w&&!S.gate&&!Simple.on()) out.push(el("p",{class:"banner",text:"Tap “Who’s logging?” and pick your name to tick checks or see more."}));
-  if(w&&!S.gate) out.push(Hr.kept());
+  if(w&&!S.gate) out.push(Look.line(),Hr.kept());
   const eye=$("figBtn"), dir=!!w&&!S.gate&&lvl()>=2; eye.hidden=!dir; eye.setAttribute("aria-label",S.figs?"Hide figures":"Show figures"); eye.title=S.figs?"Hide figures":"Show figures"; eye.lastElementChild.textContent=S.figs?"Hide figures":"Show figures"; eye.classList.toggle("on",!!S.figs); document.body.dataset.figs=figs()?"":"off";
   document.body.dataset.gate=S.gate||""; document.body.dataset.practice=S.practice?"on":""; Try.bar();
   const v=S.gate?viewGate():RecipePage.view()||Simple.view()||VIEWS[S.tab]();
@@ -1638,7 +1640,7 @@ const Hub=(()=>{
   function take(r){
     if(!r.data) return;
     if(r.me&&S.me){ if(r.me.role!==S.me.role||r.me.costs!==S.me.costs||r.me.cash!==S.me.cash) forget(); if(!r.me.fam) S.family={}; S.me=r.me; }
-    revs=r.revs; S.mayNote="feedback" in r.revs; if(r.practiceMade!=null) S.practiceMade=r.practiceMade; S.backup=r.backup||null; S.hrDown=r.hrDown||""; S.hrUrl=r.hrUrl||"";
+    revs=r.revs; S.mayNote="feedback" in r.revs&&!(S.me&&S.me.look); if(r.practiceMade!=null) S.practiceMade=r.practiceMade; S.backup=r.backup||null; S.hrDown=r.hrDown||""; S.hrUrl=r.hrUrl||"";
     for(const c of SLIST) if(r.data[c]) S[c]=Object.keys(r.data[c]).map(id=>Object.assign({id:id},r.data[c][id])).sort((a,b)=>c==="checks"||c==="units"?0:(a.name||a.text||"").localeCompare(b.name||b.text||"")); /* checks and fridges stay in the order of the sheet */
     for(const c in SMAP) if(r.data[c]) S[c]=older&&(c==="days"||c==="deliveries")?Object.assign({},older[c],r.data[c]):r.data[c];
     if(r.data.settings){ S.settings=r.data.settings.main||{}; S.costImport=r.data.settings.costingImport||null; }
@@ -1674,6 +1676,7 @@ const Hub=(()=>{
   /* Into practice, out of it, or on to another made-up person. Everything on the screen is fetched again, so the two never mix. */
   async function swap(on,as){ if(running){ toast("Still saving. Try again in a moment."); return false; } wipe(); if(on&&!S.practice) S.likes=S.team.filter(m=>m.role!=="Director").map(m=>({role:m.role,name:m.name.split(" ")[0]})); S.practice=!!on; S.as=as||null; S.team=[]; S.draft=null; S.sig=null; S.sun=null; S.costImport=null; S.days={}; S.rota={}; S.leave={}; S.signoffs={}; S.stock={}; render(); await sync(); return true; }
   function save(ops){
+    if(Look.on()&&!ops.every(Look.may)) return Promise.resolve(ops.map(()=>({ok:false,message:Look.WHY}))); /* the server refuses these too */
     const by=S.me, s=session, btn=Hub.busyBtn; Hub.busyBtn=null; if(btn&&btn.isConnected) btn.disabled=true;
     const ps=ops.map(op=>new Promise(res=>queue.push({op:op,res:res,session:s,p:now(),by:{id:by.id,name:by.name,lvl:by.lvl}}))); keepQ(); run();
     return Promise.all(ps).finally(()=>{ if(btn) btn.disabled=false; });
