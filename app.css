@@ -459,3 +459,28 @@ table.mx tr.msec th{text-align:left;background:var(--sunk);font-weight:700} tabl
 /* top and low performers */
 .perf{display:grid;gap:1.1rem;margin:.9rem 0} .perf h4{margin:0 0 .4rem} .perf .row{width:100%} .perfn{display:grid;justify-items:end;white-space:nowrap} .perfn b{font-weight:700}
 a.btn{text-decoration:none}
+
+/* ---------- easier on a phone (28 Dec 2026) ----------
+   Rows wrap instead of running off the side of the card, the arrow stays on the right, and typing never zooms the page. */
+.cdot.later{background:none;border:2px solid var(--edge)}
+.backbtn+h2,.howbtn+h2,.backbtn+.head{margin-top:.2rem}
+.chips+.sheet,.chips+.card,.chips+section.card{margin-top:.9rem}
+.donebox+.donebox{margin-top:.4rem}
+.mini input[type=text],.amt input[type=text]{font-size:1.05rem}
+.row>input[type=checkbox]{flex:none;width:1.6rem;height:1.6rem;accent-color:var(--accent)}
+@media (pointer:coarse){button.caln{min-height:2.75rem} .law a,.why a{display:inline-block;padding:.45rem 0}}
+@media (max-width:43.74rem){
+  .who .rest{display:none}
+  .row{flex-wrap:wrap;gap:.6rem .9rem}
+  .row>.grow{flex:1 1 9.5rem}
+  .row>.num,.row>.right{margin-left:auto}
+  button.row:has(>.chev){position:relative;padding-right:2.6rem}
+  button.row>.chev{position:absolute;right:1.1rem;top:50%;transform:translateY(-50%)}
+  .row.sun .grow{flex-basis:100%}
+  .row.sun>.mini{flex:1 1 0;width:auto}
+}
+[data-simple="door"] .find{padding:0 1rem;justify-content:flex-start} [data-simple="door"] .find>span:last-child{display:inline}
+@media (max-width:43.74rem){.tag{white-space:normal;max-width:100%;border-radius:1rem;overflow-wrap:anywhere} .cardh .tag,.row>.tag{flex:0 1 auto}}
+@media (max-width:64rem){.who .rest{display:none}} @media (min-width:43.75rem){.who{flex:none}}
+/* very small phones: the change column already compares with the week before */
+@media (max-width:22.4rem){table.figs.wk tr>:nth-child(3):nth-last-child(2){display:none}} @media (max-width:22.4rem){.tiles{grid-template-columns:1fr}}

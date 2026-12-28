@@ -5,7 +5,7 @@ const Changes=(()=>{
   function diff(d){
     if(d.t) return d.f+": "+d.t;
     if(!d.a&&!d.b) return d.f+" changed";
-    return d.f+": "+(shown(d,d.a)||"something else")+" before, now "+(shown(d,d.b)||"something else");
+    return d.f+": was "+(shown(d,d.a)||"something else")+", now "+(shown(d,d.b)||"something else");
   }
   const day=w=>w.slice(0,10)===today()?"Today":niceDate(w.slice(0,10));
   function row(c){

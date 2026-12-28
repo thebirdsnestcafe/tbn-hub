@@ -17,7 +17,7 @@ function lineSay(l,o){
 function itemPicker({value,name,skip,onpick}){
   const SHOW=innerWidth<640?5:8, id="pick"+(++pickerN); let pool=null, from=null;
   const nameOf=v=>{ const [k,x]=v.split(":"), o=k==="r"?recById(x):ingById(x); return o?o.name:""; };
-  const items=()=>{ if(pool&&from===S.ingredients) return pool; from=S.ingredients; const used=usageMap(); return pool=[...S.recipes.filter(r=>r.type==="prep"&&r.id!==skip).map(r=>({v:"r:"+r.id,name:r.name,more:"Sub-recipe",cost:()=>money(recipeCalc(r).cost/(r.portions||1))+" per "+(r.yieldUnit||"portion"),hay:r.name.toLowerCase(),used:true})),
+  const items=()=>{ if(pool&&from===S.ingredients) return pool; from=S.ingredients; const used=usageMap(); return pool=[...S.recipes.filter(r=>r.type==="prep"&&r.id!==skip).map(r=>({v:"r:"+r.id,name:r.name,more:"Sub-recipe",cost:()=>money(recipeCalc(r).cost/(r.portions||1))+perWord(r.yieldUnit),hay:r.name.toLowerCase(),used:true})),
     ...S.ingredients.filter(i=>i.use!==false).map(i=>({v:"i:"+i.id,name:i.name,more:[i.supplier,i.pack].filter(Boolean).join(" · "),cost:()=>priced(i)?unitPrice(i):"No price yet",hay:(i.name+" "+(i.supplier||"")).toLowerCase(),used:used.has(i.id)}))]; };
   const box=el("input",{type:"text",role:"combobox",autocomplete:"off",autocapitalize:"off",spellcheck:"false","aria-expanded":"false","aria-controls":id,"aria-autocomplete":"list","aria-label":"Ingredient or sub-recipe",placeholder:"Type to search"});
   const list=el("div",{class:"picks",id,role:"listbox",hidden:true}); let val=value||"", at=-1, hits=[];
@@ -139,13 +139,13 @@ const RecipePage=(()=>{
       const tmp={portions:num(portions.value)||1,price:prep?0:num(price.value)||0,zeroVat:zero.checked,wastage:num(waste.value),targetGP:num(tgt.value),lines:collect()};
       if(!tmp.lines.length){ preview.textContent="Add ingredients and amounts to see the cost."; return; }
       const pc=portionCost(tmp), g=gpOf(tmp), gap=gapIn(recipeCalc(tmp))?"Some lines can’t be costed, so the real cost is higher. ":"";
-      sum.textContent=gap+(prep?"So far a batch costs "+money(recipeCalc(tmp).cost)+", "+pence(pc)+" per "+yunit.value+".":"So far it costs "+money(recipeCalc(tmp).cost)+" to make"+(n===1?"":", "+money(pc)+" a portion")+". With wastage, "+money(costW(tmp))+(n===1?"":" a portion")+". "+(g==null?"Add a menu price to see the profit.":"Sold at "+money(tmp.price)+", it makes "+pct(g)+" gross profit."));
+      sum.textContent=gap+(prep?"So far a batch costs "+money(recipeCalc(tmp).cost)+", "+pence(pc)+perWord(yunit.value)+".":"So far it costs "+money(recipeCalc(tmp).cost)+" to make"+(n===1?"":", "+money(pc)+" a portion")+". With wastage, "+money(costW(tmp))+(n===1?"":" a portion")+". "+(g==null?"Add a menu price to see the profit.":"Sold at "+money(tmp.price)+", it makes "+pct(g)+" gross profit."));
       /* the same figures as the yellow box, set out like the foot of a receipt */
       const row=(t,v,big)=>[el("dt",{class:big?"big":"",text:t}),el("dd",{class:big?"big":"",text:v})];
       foot.replaceChildren(...[...row(prep?"Total for one batch":n===1?"Total to make":"Total for "+n+" portions",money(recipeCalc(tmp).cost),true),
-        ...(prep?row("Per "+yunit.value,pence(pc)):[...(n===1?[]:row("Per portion",money(pc))),...row("With "+Math.round(wasteOf(tmp)*1000)/10+"% wastage"+(n===1?"":", per portion"),money(costW(tmp)))]),
+        ...(prep?row(yunit.value==="each"?"Each one":"Per "+yunit.value,pence(pc)):[...(n===1?[]:row("Per portion",money(pc))),...row("With "+Math.round(wasteOf(tmp)*1000)/10+"% wastage"+(n===1?"":", per portion"),money(costW(tmp)))]),
         gap&&el("dt",{class:"small wide",text:"Not the full cost yet, because some lines have no price."})].filter(Boolean));
-      preview.textContent=gap+(prep?"Costs "+money(recipeCalc(tmp).cost)+" a batch, "+(pc<0.1?"£"+pc.toFixed(4):money(pc))+" per "+yunit.value+"."
+      preview.textContent=gap+(prep?"Costs "+money(recipeCalc(tmp).cost)+" a batch, "+(pc<0.1?"£"+pc.toFixed(4):money(pc))+perWord(yunit.value)+"."
         :"Costs "+money(pc)+" a portion, "+money(costW(tmp))+" with wastage."+(g==null?"":" Makes "+pct(g)+" gross profit.")+" To hit "+pct(tgtOf(tmp))+", charge "+money(recPrice(tmp))+".");
     }
     (d.lines||[]).forEach(addLine); if(!rows.length) addLine(null);
@@ -180,14 +180,14 @@ const RecipePage=(()=>{
     page=me; render(); window.scrollTo(0,0); if(!rec) name.focus({preventScroll:true});
   }
   /* ---------- reading a recipe: the finished dish, then every part of it, with what each costs and how to make it ---------- */
-  const amt=(l,o)=>l.u?l.q+" "+l.u:l.k==="x"?l.q+" "+(l.unit||""):l.k==="r"?l.q+" "+((o&&o.yieldUnit)||"portion")+(l.q>1&&o&&(o.yieldUnit||"portion")==="portion"?"s":""):l.q+(o&&o.base!=="each"?" "+o.base:slices(o||{})?(l.q===1?" slice":" slices"):"");
+  const amt=(l,o)=>l.u?l.q+" "+l.u:l.k==="x"?l.q+" "+(l.unit||""):l.k==="r"?l.q+(o&&o.yieldUnit==="each"?"":" "+((o&&o.yieldUnit)||"portion"))+(l.q>1&&o&&(o.yieldUnit||"portion")==="portion"?"s":""):l.q+(o&&o.base!=="each"?" "+o.base:slices(o||{})?(l.q===1?" slice":" slices"):"");
   function goods(r,top){
     const L=r.lines||[], c=recipeCalc(r), n=r.portions||1, u=r.yieldUnit||"portion", many=u==="portion"&&n!==1?"s":"", see=costs(), out=[];
     if(!L.length) return [el("p",{class:"muted",text:"No ingredients written yet."})];
     out.push(el("div",{class:"lines"},L.map(l=>{ const o=l.k==="r"?recById(l.id):l.k==="i"?ingById(l.id):null, cost=l.u||(l.k!=="x"&&!o)?null:l.k==="r"?recipeCalc(o).cost/(o.portions||1)*l.q:l.k==="x"?(l.c||0)*l.q:priced(o)?ingCost(o)*l.q:null;
       return el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:l.n||(o?o.name:"Missing item")}),l.k==="r"&&o&&el("div",{class:"small muted",text:"How to make it is below"})),el("b",{text:amt(l,o)}),see&&el("span",{class:"num right cost",text:cost==null?"No price":pence(cost)})); })));
     if(see){ const row=(t,v,big)=>[el("dt",{class:big?"big":"",text:t}),el("dd",{class:big?"big":"",text:v})], each=c.cost/n, g=top&&r.type==="dish"?gpOf(r):null;
-      out.push(el("dl",{class:"foot"},[...row(r.type==="prep"?"One batch costs":n===1?"Total to make":"Total for "+n+" portions",money(c.cost),true),...(r.type==="prep"?n===1?[]:row(u==="portion"?"Each portion":"Per "+u,pence(each)):[...(n===1?[]:row("Per portion",money(each))),...row("With "+Math.round(wasteOf(r)*1000)/10+"% wastage"+(n===1?"":", per portion"),money(costW(r))),...(r.price?row("Sells at",money(r.price)):[]),...(g==null?[]:row("Gross profit",pct(g)))]),
+      out.push(el("dl",{class:"foot"},[...row(r.type==="prep"?"One batch costs":n===1?"Total to make":"Total for "+n+" portions",money(c.cost),true),...(r.type==="prep"?n===1?[]:row(u==="portion"?"Each portion":u==="each"?"Each one":"Per "+u,pence(each)):[...(n===1?[]:row("Per portion",money(each))),...row("With "+Math.round(wasteOf(r)*1000)/10+"% wastage"+(n===1?"":", per portion"),money(costW(r))),...(r.price?row("Sells at",money(r.price)):[]),...(g==null?[]:row("Gross profit",pct(g)))]),
         gapIn(c)&&el("dt",{class:"small wide",text:"Not the full cost yet, because something in it has no price."})].filter(Boolean))); }
     return out;
   }

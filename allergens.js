@@ -118,10 +118,10 @@ const Alg=(()=>{
   function refusal(col,id){ const L=all().filter(x=>x.status!=="waiting"&&x.col===col&&x.item===id).sort((a,b)=>b.decidedAt-a.decidedAt)[0]; return L&&L.status==="refused"&&!waitFor(col,id)?el("p",{class:"banner"},el("b",{text:"Not signed off. "}),L.decidedBy+" said: "+L.note):null; }
 
   /* ---------- signing off ---------- */
-  /* What each change does, in words: "Milk: contains before, now doesn’t contain" */
+  /* What each change does, in words: "Milk: was “contains”, now “doesn’t contain”" */
   function lines(w){
-    if(w.col==="recipes"){ const at=(o,k)=>(o.contains||[]).includes(k)?"yes":(o.may||[]).includes(k)?"may":""; return [...new Set((w.up||[]).concat(w.down||[]))].map(k=>aName(k)+": "+(at(w.before,k)?WORD[at(w.before,k)]:"not listed")+" before, now "+(at(w.want,k)?WORD[at(w.want,k)]:"not listed")); }
-    const b=w.before.s, n=w.want.s, diff=ALLERGENS.map(a=>a[0]).filter(k=>b[k]!==n[k]), quiet=diff.filter(k=>b[k]===""&&n[k]==="no"), L=diff.filter(k=>!quiet.includes(k)).map(k=>aName(k)+": "+WORD[b[k]]+" before, now "+WORD[n[k]]);
+    if(w.col==="recipes"){ const at=(o,k)=>(o.contains||[]).includes(k)?"yes":(o.may||[]).includes(k)?"may":""; return [...new Set((w.up||[]).concat(w.down||[]))].map(k=>aName(k)+": was “"+(at(w.before,k)?WORD[at(w.before,k)]:"not listed")+"”, now “"+(at(w.want,k)?WORD[at(w.want,k)]:"not listed")+"”"); }
+    const b=w.before.s, n=w.want.s, diff=ALLERGENS.map(a=>a[0]).filter(k=>b[k]!==n[k]), quiet=diff.filter(k=>b[k]===""&&n[k]==="no"), L=diff.filter(k=>!quiet.includes(k)).map(k=>aName(k)+": was “"+WORD[b[k]]+"”, now “"+WORD[n[k]]+"”");
     (w.up||[]).filter(k=>b[k]===n[k]).forEach(k=>L.push(aName(k)+": added, then taken off again"));
     if(quiet.length) L.push("Not checked before, now doesn’t contain: "+names(quiet)); if(!!w.before.ok!==!!w.want.ok) L.push(w.want.ok?(w.status==="waiting"?"Signing it off says the label has been read":"The label has been read and all 14 answered"):"The label needs checking again"); return L.length?L:["No allergen has changed"];
   }

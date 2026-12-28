@@ -32,7 +32,7 @@ const Simple=(()=>{
 
   /* ---------- short pointers ---------- */
   const HOW={
-    now:["Your day in HQ",["Do the big green box first. It’s always the next job.","Answer each question, then press Save.","A green dot means finished. Orange is part done and red isn’t started.","Need something else? Tap “More” in the menu."]],
+    now:["Your day in HQ",["Do the big green box first. It’s always the next job.","Answer each question, then press Save.","A green dot means finished. Orange is part done, red isn’t started and grey is for later today.","Need something else? Tap “More” in the menu."]],
     q:["How to do a checklist",["Tap Yes, No or Not applicable for each one.","If it’s No, say what’s wrong and what needs doing.","Press Save. You can save part way and come back."]],
     temps:["How to add temperatures",["Tap a fridge or freezer to open it.","Tap “Add new temp”, type the number and save.","Each one needs two readings a day.","Not using one? Turn its switch off."]],
     food:["How to add a food temperature",["Tap the food to open it.","Tap “Add new temp”, type the number and save.","HQ tells you if it’s hot or cold enough."]],
@@ -75,6 +75,7 @@ const Simple=(()=>{
 
   /* ---------- today ---------- */
   const DO={open:["Do the opening checks","Before the first customer"],temps:["Take the fridge and freezer temperatures",""],clean:["Do the cleaning checks","Once the cleaning is done"],deep:["Fill in the kitchen deep clean","Due once a week. Say what was deep cleaned"],close:["Do the closing checks","Before you lock up"]};
+  const ORDER=["open","temps","clean","deep","close"]; /* the order the day happens in */
   const LATER=14; /* from 2pm the end-of-day jobs come up */
   function next(k,L){
     const has=l=>L.includes(l)&&part(l,k,true).total>0, full=l=>!has(l)||part(l,k,true).full, units=items("temps",k).filter(x=>mine("temps",x)), none=units.filter(x=>!did("temps",x,k,1)).length, box=(l,sub)=>({title:DO[l][0],sub:sub||DO[l][1],go:()=>openList(k,l)});
@@ -82,7 +83,7 @@ const Simple=(()=>{
     if(!full("open")) return box("open");
     if(has("temps")&&none) return box("temps",none===units.length?"First time today":none+" still to do");
     const end=["temps","clean","deep","close"].find(l=>!full(l));
-    if(end&&new Date().getHours()<LATER) return {done:true,title:"All done for now",sub:"Next: "+(end==="temps"?"the second fridge and freezer temperatures":CK[end].toLowerCase())+", later today."};
+    if(end&&new Date().getHours()<LATER) return {done:true,title:L.some(l=>part(l,k,true).any)?"All done for now":"Nothing to do yet",sub:"Next: "+(end==="temps"?"the second fridge and freezer temperatures":CK[end].toLowerCase())+", later today."};
     if(end) return box(end,end==="temps"?"Second time today":"");
     const left=L.filter(l=>!part(l,k,false).full);
     if(left.length) return {done:true,title:"Your jobs are done",sub:left.map(l=>part(l,k,false).who).filter((n,i,a)=>n&&a.indexOf(n)===i).join(", ")+" still to finish: "+left.map(l=>CK[l].toLowerCase()).join(", ")+"."};
@@ -91,13 +92,16 @@ const Simple=(()=>{
   /* Each fridge needs two readings, so say which time round it is */
   function rounds(k){ const U=items("temps",k).filter(x=>mine("temps",x)), n=t=>U.filter(x=>did("temps",x,k,t)).length; return n(1)<U.length?"First time: "+n(1)+" of "+U.length+" done":n(2)?"Second time: "+n(2)+" of "+U.length+" done":"First time done, second time later"; }
   function myRow(l,k){ const p=part(l,k,true), o=part(l,k,false), by=p.last?" by "+p.last.by.split(" ")[0]:"";
-    return ckRow(dotOf(p.full,p.any),CK[l],[p.week?deepSay(p.week):p.full?"Finished"+by:!p.any?"Not started":l==="temps"?rounds(k):p.n+" of "+p.total+" done",o.total>0&&whose(o.who)+" part: "+(o.full?"finished":o.n+" of "+o.total)].filter(Boolean).join(" · "),()=>openList(k,l)); }
+    return ckRow(dotOf(p.full,p.any,later(l,k)),plain(l),[p.week?deepSay(p.week):p.full?"Finished"+by:!p.any?later(l,k)?"Later today":"Not started":l==="temps"?rounds(k):p.n+" of "+p.total+" done",o.total>0&&whose(o.who)+" part: "+(o.full?"finished":o.n+" of "+o.total)].filter(Boolean).join(" · "),()=>openList(k,l)); }
   /* Food probe, cooling and hot holding checks happen whenever food is made, so they are never "next". Whoever they belong to gets them near the top. */
+  const plain=l=>FOOD[l]?FOOD[l][0]:CK[l];
   const FOOD={cook:["Cooked or reheated food","Probe it and write down the temperature"],cool:["Cooling food down","Write down when it started and finished"],hothold:["Keeping food hot","Check it’s still hot enough"]};
   const addFood=(l,k)=>{ S.ckAdd[k]=(S.ckAdd[k]||[]).concat(l); openList(k,l); };
-  const theirRow=(l,k)=>{ const o=part(l,k,false); return ckRow(dotOf(o.full,o.any),CK[l],o.who+" · "+(o.week?"done for the week, "+shortDate(o.week):o.full?"finished":o.any?o.n+" of "+o.total+" done":"not started"),()=>openList(k,l)); };
+  const theirRow=(l,k)=>{ const o=part(l,k,false); return ckRow(dotOf(o.full,o.any,later(l,k)),plain(l),o.who+" · "+(o.week?"done for the week, "+shortDate(o.week):o.full?"finished":o.any?o.n+" of "+o.total+" done":later(l,k)?"later today":"not started"),()=>openList(k,l)); };
+  /* The end-of-day jobs, before they are due */
+  const later=(l,k)=>["clean","deep","close"].includes(l)&&k===today()&&new Date().getHours()<LATER;
   function nowPage(){
-    const k=today(), L=listsFor(k), n=next(k,L), so=dayClosed(k), h=new Date().getHours(), shift=rotaFor(new Date()).find(x=>x.m.id===S.me.id), my=L.filter(l=>part(l,k,true).total), theirs=L.filter(l=>!part(l,k,true).total), acts=openActions(), more2=dayClosed(k)?[]:EXTRA.filter(l=>!L.includes(l)&&ckItems(l).length), food=more2.filter(l=>owners(l).includes(S.me.id)), helpers=more2.filter(l=>!mine(l)), rest=more2.filter(l=>!food.includes(l)&&!helpers.includes(l)), chef=role()==="C";
+    const k=today(), L=ORDER.concat(EXTRA).filter(l=>listsFor(k).includes(l)), off0=!openOn(k)&&!dayClosed(k)&&!L.some(l=>ckState(l,k).any), n=off0?{done:true,title:"We’re not open today",sub:"If you’re in, you can still do any check below."}:next(k,L), so=dayClosed(k), h=new Date().getHours(), shift=rotaFor(new Date()).find(x=>x.m.id===S.me.id), my=L.filter(l=>part(l,k,true).total), theirs=L.filter(l=>!part(l,k,true).total), acts=openActions(), more2=dayClosed(k)?[]:EXTRA.filter(l=>!L.includes(l)&&ckItems(l).length), food=more2.filter(l=>owners(l).includes(S.me.id)), helpers=more2.filter(l=>!mine(l)), rest=more2.filter(l=>!food.includes(l)&&!helpers.includes(l)), chef=role()==="C";
     if(chef) food.push(...rest.splice(0)); /* chefs don’t get the buttons at the bottom, so any food check that would have been there moves up */
     const inside=[el("span",{class:"grow"},el("span",{class:"small",text:n.done?"":"Do this next"}),el("span",{class:"big",text:n.title}),el("span",{text:n.sub})),!n.done&&el("span",{class:"chev","aria-hidden":"true",text:"›"})];
     const past=lvl()>=1?daysBetween(dayKey(daysAgo(7)),dayKey(daysAgo(1))).filter(d=>!dayClosed(d)).length:0, off=TIMEOFF&&lvl()>=1&&boss()?askedLeave().length:0, told=find("requests")?reqs().filter(r=>["yes","no","done","back"].includes(r.status)).length:0, jobs=todos().filter(t=>mineToo(t)&&!t.done&&t.due&&t.due<=k).length;
@@ -108,7 +112,7 @@ const Simple=(()=>{
       food.length>0&&el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:"Every time you cook, reheat or cool food"})),food.map(l=>ckRow(null,FOOD[l][0],FOOD[l][1],()=>addFood(l,k)))),
       el("section",{class:"card today5"},el("div",{class:"cardh"},el("h3",{text:theirs.length||L.some(l=>part(l,k,false).total)?"Your checks today":"Today’s checks"}),my.length>0&&el("span",{class:"count",text:my.filter(l=>part(l,k,true).full).length+" of "+my.length})),
         my.length?my.map(l=>myRow(l,k)):emptyRow("None of today’s checks are down to you."),
-        lvl()>=1&&(mine("day")||!!so)&&ckRow(dotOf(!!so,false),so?"Day closed":"Close the day",so?"By "+so.by+" at "+time(so.at):"The last thing, once everything is green",()=>ck({page:"day",day:k,close:true}))),
+        lvl()>=1&&(mine("day")||!!so)&&ckRow(dotOf(!!so,false,h<LATER),so?"Day closed":"Close the day",so?"By "+so.by+" at "+time(so.at):"The last thing, once everything is green",()=>ck({page:"day",day:k,close:true}))),
       theirs.length+helpers.length>0&&el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:"Other people’s checks"})),theirs.map(l=>theirRow(l,k)),helpers.map(l=>ckRow(null,FOOD[l][0],names(here(owners(l)))+" · none yet today",()=>addFood(l,k)))),
       acts.length>0&&section("Needs sorting",acts.length,actionRows(),""),
       also.length>0&&el("div",{class:"sheet"},also.map(([c,t,fn])=>el("button",{class:"row",type:"button",onclick:fn},el("span",{class:"cdot "+c,"aria-hidden":"true"}),el("span",{class:"grow label",text:t}),el("span",{class:"chev","aria-hidden":"true",text:"›"})))),
@@ -132,14 +136,14 @@ const Simple=(()=>{
     return el("div",{class:"daybar"+(past?" past":"")},step(-1,"‹","The day before"),el("div",{class:"grow","aria-live":"polite"},n&&el("b",{text:n}),el("span",{class:n?"muted":"only",text:longDate(k)+year})),step(1,"›","The day after"),past&&el("button",{class:"btn",type:"button",text:"Back to today",onclick:reset||home})); }
   function pastPage(k){
     const so=dayClosed(k), open=canFill(k), L=listsFor(k), en=entriesOf(k), any=!!so||daysBetween(k,k).length>0, more=EXTRA.filter(l=>!L.includes(l)&&ckItems(l).length), n=L.filter(l=>ckState(l,k).full).length;
-    const line=l=>{ const s=ckState(l,k); return ckRow(dotOf(s.full,s.any),CK[l],(s.week?deepSay(s.week):s.full?"Finished":s.any?s.done+" of "+s.total+" done":open?"Not started":"Not filled in")+(s.last?" · last by "+stamp(s.last.by,s.last.at)+addedLate(s.last,k):""),()=>openList(k,l)); };
+    const line=l=>{ const s=ckState(l,k); return ckRow(dotOf(s.full,s.any),plain(l),(s.week?deepSay(s.week):s.full?"Finished":s.any?s.done+" of "+s.total+" done":open?"Not started":"Not filled in")+(s.last?" · last by "+stamp(s.last.by,s.last.at)+addedLate(s.last,k):""),()=>openList(k,l)); };
     const wrong=en.filter(e=>e.kind==="problem"||e.kind==="log"||(e.status==="fail"&&["check","temp","probe","cool"].includes(e.kind))), came=Object.keys(S.deliveries).map(id=>Object.assign({id:id},S.deliveries[id])).filter(d=>dayKey(new Date(d.at))===k).sort((a,b)=>a.at-b.at);
     return [dayBar(k),
       el("p",{class:"banner"},el("b",{text:so?"This day is closed. ":open?"This day isn’t closed yet. ":any?"This day was never closed. ":"Nothing was written down for this day. "}),so?"Closed by "+stamp(so.by,so.at)+". You can look, but not change it.":open?"You can still fill in what was missed. HQ keeps the date and time you really add it.":any?"It’s more than a week ago, so you can look but not change it.":""),
       (any||open)&&el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:"Checks"}),el("span",{class:"count",text:n+" of "+L.length+" finished"})),L.map(line),
         open&&lvl()>=1&&ckRow(dotOf(false,false),"Close this day","Once everything that can be filled in is done",()=>ck({page:"day",day:k,close:true})),
         so&&lvl()>=1&&ckRow(dotOf(true,true),"How the day was closed","By "+so.by,()=>ck({page:"day",day:k,close:true})),
-        open&&more.length>0&&el("div",{class:"cardf"},more.map(l=>btnTo("Add: "+CK[l].toLowerCase(),()=>addFood(l,k))))),
+        open&&more.length>0&&el("div",{class:"cardf"},more.map(l=>btnTo("Add: "+plain(l).toLowerCase(),()=>addFood(l,k))))),
       wrong.length>0&&section("What went wrong",wrong.length,wrong.map(e=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{class:"label",text:e.label+(e.value!=null?", "+deg(e.value):"")}),e.reason&&el("div",{class:"small",text:"What was wrong: "+e.reason}),e.action&&el("div",{class:"small",text:"What was done or needs doing: "+e.action}),el("div",{class:"small muted",text:stamp(e.by,e.at)+(e.resolvedBy?" · sorted by "+e.resolvedBy:"")}))))),
       came.length>0&&section("Deliveries",came.length,came.map(d=>ckRow(dotOf(d.done,true),d.supplier,stamp(d.by,d.at),()=>ck({page:"delivery",id:d.id}))))].filter(Boolean);
   }
@@ -172,7 +176,7 @@ const Simple=(()=>{
     fill(); const links=COSTING.map(find).filter(Boolean);
     const sheet=lvl()>=1&&Sheets.card();
     return [...top,el("p",{class:"muted",text:costing?"Make a new recipe, or open one to change it.":"Tap a dish to see what goes in it, "+(costs()?"what it costs ":"")+"and how to make each part."}),
-      costing&&el("div",{class:"bar"},btnTo("Make a new recipe",()=>recipeDlg(null,"dish"),true),find("subs")&&btnTo("New sauce or mix",()=>recipeDlg(null,"prep"))),el("div",{class:"bar"},searchBox("Search dishes",fill)),sheet,box,
+      costing&&el("div",{class:"bar"},btnTo("Make a new recipe",()=>recipeDlg(null,"dish"),true),find("subs")&&btnTo("New sauce or mix",()=>recipeDlg(null,"prep"))),el("div",{class:"bar"},searchBox("Search dishes",fill)),box,sheet,
       (costing||!mayBuild())&&links.length>0&&el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:costing?"More for recipes":"More about the menu"})),links.map(p=>ckRow(null,about(p)[0],about(p)[1],()=>open(p))))].filter(Boolean);
   }
 
@@ -220,5 +224,5 @@ const Simple=(()=>{
   }
   const withHelp=k=>[pointer(k),...VIEWS[k]()];
   function progress(c){ const s=ckItems(c.list).filter(x=>c.day!==today()||mine(c.list,x)||!ckItems(c.list).some(y=>mine(c.list,y))), en=enOf(c.day), draft=draftFor(c.day+"/"+c.list), n=s.filter(q=>draft[q.id]||en["c_"+q.id]).length; return el("span",{class:"tag "+(n===s.length?"ok":"plain"),"aria-live":"polite",text:n+" of "+s.length+" answered"}); }
-  return {on,route,nav,view,home,more,jobsPage,dayBar,checksOn:k=>pastPage(k).slice(1)};
+  return {on,nameOf:plain,route,nav,view,home,more,jobsPage,dayBar,checksOn:k=>pastPage(k).slice(1)};
 })();

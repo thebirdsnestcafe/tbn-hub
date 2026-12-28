@@ -4,7 +4,7 @@
 const Mails=(()=>{
   const list=()=>(S.mails||{}).list, gone=i=>{ const d=list().done||{}; return Object.hasOwn(d,i.id)&&!(i.last>d[i.id]); };
   const row=i=>{ const late=i.by&&i.by<today(), safe=/^https:\/\/mail\.google\.com\/mail\//.test(i.link);
-    return el("div",{class:"row req"},el("div",{class:"grow"},el("div",{class:"small muted",text:i.who}),el("div",{class:"label",text:i.what}),i.by&&el("div",{class:"small muted",text:(late?"Was due ":"By ")+shortDate(i.by)})),
+    return el("div",{class:"row req"},el("div",{class:"grow"},el("div",{class:"small muted",text:i.who}),el("div",{class:"label",text:figs()?i.what:String(i.what).replace(/£\s?[\d,.]*\d/g,"£•••")}),i.by&&el("div",{class:"small muted",text:(late?"Was due ":"By ")+shortDate(i.by)})),
       el("div",{class:"acts"},safe&&el("a",{class:"btn",href:i.link,target:"_blank",rel:"noopener noreferrer",text:"Open","aria-label":"Open the email from "+i.who}),el("button",{class:"btn ghost",type:"button",text:"Done","aria-label":"Done with the email from "+i.who,onclick:()=>save([{op:"mailDone",id:i.id}])}))); };
   function card(){
     const L=list(); if(!S.me||!S.me.hols||!L) return null;
