@@ -101,6 +101,7 @@ const HOW_WORDS={
   times:{title:"How to use timesheets",jobs:[{steps:["Check anyone marked “No clock out”. Their hours are missing.","Use “Earlier week” to go back."]}]},
   people:{title:"How to use staff profiles",jobs:[{name:"Add someone",change:true,steps:["Tap “Add a person”.","Give them a role. It decides which pages they see."]},
     {name:"Keep a note",change:true,steps:["Open the person and tap “Add a note”.","Stick to what happened. They can ask to read it."]},
+    {name:"Fill in everyone from one file",change:true,steps:["Tap “Fill in from a file” and pick the file.","Read what it will add. It only fills in empty boxes.","Tap “Fill in” and keep the window open until it says it’s done."]},
     {name:"Change a PIN, pay or role",change:true,steps:["Open the person.","Tap “Role, PIN, pay and certificates”."]}]},
   hrhome:{title:"What’s in HR",jobs:[{steps:["Anything overdue is at the top. Tap it to deal with it.","Below that are training, new starters, lateness and cleaning."]}]},
   training:{title:"How to sign off training",jobs:[{change:true,steps:["Show the person the safe way first.","Tap their name, then “Sign off” next to the training.","Go through the questions, sign where it asks, then tap “Sign and finish”."]}]},

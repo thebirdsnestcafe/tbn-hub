@@ -18,7 +18,7 @@ const People=(()=>{
 
   /* ----- the list ----- */
   function view(){
-    const out=[el("div",{class:"head"},el("h2",{text:"Staff profiles"}),el("div",{class:"bar"},btnTo("Add a person",()=>personDlg(null),true))),
+    const out=[el("div",{class:"head"},el("h2",{text:"Staff profiles"}),el("div",{class:"bar"},btnTo("Add a person",()=>personDlg(null),true),Fill.button())),
       el("p",{class:"muted"},"Only you and the other director can open these. They’re kept in their own private Google Sheet, away from everything else in HQ."),
       S.hrDown?el("p",{class:"banner",text:S.hrDown}):null];
     if(!S.team.length){ out.push(el("div",{class:"sheet"},emptyRow("Add yourself first as a Director with a PIN, then everyone else."))); return out; }
