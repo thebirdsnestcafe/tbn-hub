@@ -58,7 +58,7 @@ function itemPicker({value,name,skip,onpick,loose,amount,dishes,fixed,only}){
 /* A recipe on a page of its own. The page is built once and kept, so news arriving from Google never wipes what someone is typing. */
 const RecipePage=(()=>{
   let page=null; /* {node,save,dirty,y} */
-  const on=()=>!!page, shown=()=>!!page&&!page.make&&page.node.isConnected, busy=()=>!!page&&page.dirty, drop=()=>{ page=null; };
+  const on=()=>!!page, shown=()=>!!page&&!page.make&&page.node.isConnected, busy=()=>!!page&&page.dirty, drop=()=>{ page=null; }, reading=()=>!!page&&!!page.read;
   const view=()=>{ if(page&&page.make) page.node=page.make(); return page?[page.node]:null; }; /* a page for reading is made fresh each time, so it always shows the latest */
   function back(){ const y=page?page.y:0; drop(); render(); window.scrollTo(0,y); }
   /* Leaving with something unsaved asks first */
@@ -214,7 +214,7 @@ const RecipePage=(()=>{
   }
   function readyDlg(r){ const v=el("input",{type:"text",inputmode:"decimal",value:r.prepPar?String(r.prepPar):""}); openDlg(r.name,[field("How many should be ready each day?",v),el("p",{class:"small muted",text:"This puts it on the prep list. Leave it blank to take it off."})],[el("button",{class:"btn",type:"button",text:"Save",onclick:async()=>{ const n=v.value.trim()?num(v.value):0; if(n===null||n<0){ toast("Type a number."); return; } if(await save([{op:"merge",col:"recipes",id:r.id,v:r.v||0,data:{prepPar:n}}])){ closeDlg(); toast(n?"On the prep list":"Off the prep list"); } }}),cancelBtn()]); v.focus(); }
   const paper=()=>page&&page.read?page.node:null;
-  return {on,shown,busy,drop,view,leave,open,read,paper};
+  return {on,reading,shown,busy,drop,view,leave,open,read,paper};
 })();
 /* Only directors write recipes. The server checks this again. */
 function mayBuild(){ return lvl()>=2&&!Look.on(); }

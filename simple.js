@@ -27,21 +27,10 @@ const Simple=(()=>{
   const where=()=>!S.me?S.tab==="allergens"?"":"home":S.tab==="home"?at==="checks"?"checks":at==="more"?"more":"home":S.tab==="today"?at!=="week"||weekFrom?"checks":"more":"";
 
   /* ---------- short pointers ---------- */
-  const HOW={
-    now:["Your day in HQ",["Do the big green box first. It’s always the next job.","Answer each question, then press Save.","A green dot means finished. Orange is part done, red isn’t started and grey is for later today.","Need something else? Tap “More” in the menu."]],
-    q:["How to do a checklist",["Tap Yes, No or Not applicable for each one.","If it’s No, say what’s wrong and what needs doing.","Press Save. You can save part way and come back."]],
-    temps:["How to add temperatures",["Tap a fridge or freezer to open it.","Tap “Add new temp”, type the number and save.","Each one needs two readings a day.","Not using one? Turn its switch off."]],
-    food:["How to add a food temperature",["Tap the food to open it.","Tap “Add new temp”, type the number and save.","HQ tells you if it’s hot or cold enough."]],
-    delivery:["How to check a delivery",["Tap Yes, No or Not applicable for each one.","If it’s No, say what’s wrong and what needs doing.","Press Save when you’ve finished."]],
-    close:["How to close the day",["Finish anything it says isn’t done, or say why it can’t be.","Answer the questions, and add a note if you need to.","Sign the box with your finger.","Press “Close the day”. That locks today’s records."]],
-    allergens:["A customer asks about allergens",["Tap what they can’t have.","Look for the dish they want.","If it says “Not checked”, read the packets before you answer."]]};
-  const steps=k=>el("ol",{class:"how"},HOW[k][1].map(t=>el("li",{text:t})));
-  const help=k=>openDlg(HOW[k][0],steps(k),[btnTo("Got it",closeDlg,true)]);
-  /* Shown in full the first time each person meets a page on this device, then tucked behind a button */
+  /* The first time each person meets a page on this device, the steps from how-words.js show in full. After that they are behind the "How to" button. */
   function pointer(k){
-    const seen=store.get("tbn-shown"), id=(S.me?S.me.id:"-")+":"+k;
-    if(seen.includes(id)) return el("button",{class:"btn quiet howbtn",type:"button",text:"Show me how",onclick:()=>help(k)});
-    return el("section",{class:"howcard"},el("h3",{text:HOW[k][0]}),steps(k),btnTo("Got it",()=>{ store.set("tbn-shown",store.get("tbn-shown").concat(id).slice(-300)); render(); },true));
+    const seen=store.get("tbn-shown"), id=(S.me?S.me.id:"-")+":"+k, j=How.jobs(k)[0]; if(!j||seen.includes(id)) return null;
+    return el("section",{class:"howcard"},el("h3",{text:j.name||How.title(k)}),How.list(j.steps),btnTo("Got it",()=>{ store.set("tbn-shown",store.get("tbn-shown").concat(id).slice(-300)); render(); },true));
   }
 
   /* ---------- nobody signed in ---------- */

@@ -722,7 +722,7 @@ function sunPickDlg(){
 }
 function viewSunday(){
   const d=sunDraft(), out=[el("h2",{text:"Weekly order"})];
-  if(!S.inv&&!S.invTried){ S.invTried=true; loadInv().then(()=>render(true)); }
+  if(!S.inv&&!S.invTried){ S.invTried=true; loadInv().then(()=>render("bg")); }
   const items=S.ingredients.filter(i=>i.weekly);
   out.push(el("p",{class:"muted",text:"Count what’s left, check the order, copy it to the supplier, then mark it as sent. All amounts are in packs, as the supplier sells them."}),
     el("div",{class:"bar"},el("button",{class:"btn ghost",type:"button",text:"Choose what’s on the order",onclick:sunPickDlg})));
@@ -1592,7 +1592,7 @@ function render(soft){
   const groups=NAV.map(g=>[g[0],g[1],g[2].filter(mayOpen)]).filter(g=>g[2].length);
   let g=groups.find(x=>x[0]===S.group)||groups[0]; if(!g[2].some(t=>t[0]===S.tab)){ S.group=g[0]; S.tab=g[2][0][0]; }
   SignOff.bar(); const ae=document.activeElement; if(soft&&ae&&ae.closest&&ae.closest("#main")&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)&&ae.type!=="checkbox") return;
-  if(soft&&S.signing) return;
+  if(soft&&(S.signing||(soft==="bg"&&How.hold()))) return;
   calcCache=new Map(); if(soft&&!S.gate&&RecipePage.shown()) return; /* never redraw a recipe someone is typing in */
   document.body.dataset.group=S.group;
   Menu.draw(); $("tabs").prepend(el("button",{class:"bird",type:"button",tabindex:"-1","aria-hidden":"true",onclick:goHome}));
@@ -1608,6 +1608,7 @@ function render(soft){
   const v=S.gate?viewGate():RecipePage.view()||Simple.view()||VIEWS[S.tab]();
   const y=window.scrollY; const unfolded=[...document.querySelectorAll("#main details[data-k]")].map(d=>[d.dataset.k,d.open]); $("main").replaceChildren(...[out,v].flat(4).filter(Boolean)); window.scrollTo(0,y);
   document.querySelectorAll("#main details[data-k]").forEach(d=>{ const o=unfolded.find(x=>x[0]===d.dataset.k); if(o) d.open=o[1]; }); /* what was folded open stays open */
+  How.put();
 }
 $("whoBtn").addEventListener("click",()=>guard(()=>pickWho()));
 const goHome=()=>{ Day.reset(); if(Simple.on()&&S.me) Simple.home(); else go(S.me?"home":"kitchen",S.me?"home":"today"); };
@@ -1648,7 +1649,7 @@ const Hub=(()=>{
     queue.forEach(q=>{ if(q.op.op!=="entry"||!sameP(q.p,now())) return; const k=q.op.day||dayKey(new Date(q.op.at)), d=S.days[k]=S.days[k]||{day:k,entries:{}}; if(q.op.data===null) delete d.entries[q.op.key]; else d.entries[q.op.key]=Object.assign({},q.op.data,{by:q.by.name,byId:q.by.id,at:q.op.at}); });
   }
   function forget(){ revs=null; older=null; S.inv=null; S.invTried=false; ["files","todos","requests","tweaks","ideas","deliveries","orders","suppliers","cashups","staff","sales","costs","feedback","hr","hrlog","people","posts","gear","tips","hols","mails","family","plan"].forEach(c=>{S[c]={};}); S.banking=null; S.bankWk=null; if(typeof Costs!=="undefined") Costs.forget(); S.costImport=null; S.prepSheet=null; if(typeof Fam!=="undefined") Fam.reset(); S.backup=null; S.hrDown=""; S.hrUrl=""; if(typeof Hr!=="undefined") Hr.leave(); }
-  function online(ok){ if(S.offline===!ok) return; S.offline=!ok; render(true); }
+  function online(ok){ if(S.offline===!ok) return; S.offline=!ok; render("bg"); }
   function problem(r){ /* true if it was dealt with */
     if(r.ok) return false;
     if(r.code==="device"){ device=null; store.set("tbn-device",null); session=null; S.me=null; forget(); S.gate="pair"; closeDlg(); render(); }
@@ -1660,7 +1661,7 @@ const Hub=(()=>{
   }
   async function sync(){
     if(S.gate&&S.gate!=="loading") return; const mine=epoch;
-    try{ const r=await post({do:"sync",session:session,known:revs}); if(mine!==epoch||running) return; online(true); if(problem(r)) return; take(r); S.gate=null; render(true); }
+    try{ const r=await post({do:"sync",session:session,known:revs}); if(mine!==epoch||running) return; online(true); if(problem(r)) return; take(r); S.gate=null; render("bg"); }
     catch(e){ if(mine!==epoch) return; online(false); }
   }
   async function ask(body){ const mine=epoch; try{ const r=await post(Object.assign({session:session},body)); if(mine!==epoch) return null; online(true); return problem(r)?null:r; }catch(e){ toast("No connection. Try again in a moment."); return null; } }
@@ -1686,15 +1687,15 @@ const Hub=(()=>{
       const s=live()[0].session, p=live()[0].p, batch=live().filter(q=>q.session===s&&sameP(q.p,p)).slice(0,40), mineNow=()=>s===session&&sameP(p,now()), id=Math.random().toString(36).slice(2)+Date.now().toString(36); let r=null, tries=0;
       while(!r){ /* the same batch number each time, so a retry can never save twice */
         try{ r=await post({do:"save",practice:p.practice||undefined,as:p.as||undefined,session:s,batch:id,ops:batch.map(q=>q.op),known:mineNow()?revs:{}}); online(true); if(!r.ok&&r.code==="busy"){ r=null; await wait(1500); } }
-        catch(e){ if(!tries) toast("No connection. It will save when the connection is back."); online(false); render(true); await wait(Math.min(30000,2000*Math.pow(2,tries++))); }
+        catch(e){ if(!tries) toast("No connection. It will save when the connection is back."); online(false); render("bg"); await wait(Math.min(30000,2000*Math.pow(2,tries++))); }
       }
       if(!r.ok){ /* signed out: hold on to checks and readings until that person signs in again */
         batch.forEach(q=>{ if(q.op.op==="entry"&&(r.code==="session"||r.code==="device")){ q.session=null; q.res({ok:true,held:true}); } else { queue.splice(queue.indexOf(q),1); q.res({ok:false,message:r.message}); } });
-        keepQ(); if(r.code==="device"||mineNow()) problem(r); render(true); continue; }
+        keepQ(); if(r.code==="device"||mineNow()) problem(r); render("bg"); continue; }
       batch.forEach(q=>queue.splice(queue.indexOf(q),1)); keepQ();
       if(mineNow()) take(r); batch.forEach((q,i)=>q.res(r.results[i]||{ok:false}));
     }
-    running=false; status(); if(S.gate==="loading") sync(); render(true); /* a load that came back while something was saving was thrown away, so ask again */
+    running=false; status(); if(S.gate==="loading") sync(); render("bg"); /* a load that came back while something was saving was thrown away, so ask again */
   }
   function status(){ const b=$("saving"); if(b) b.hidden=!running; }
   async function history(since,over){ /* over: days before this one are swapped for the new copy, not kept */ const r=await ask({do:"history",since:since}); if(!r) return false; older={since:since,days:r.days,deliveries:r.deliveries||{}}; S.days=Object.assign({},r.days,over?Object.fromEntries(Object.entries(S.days).filter(([k])=>k>=over)):S.days); S.deliveries=Object.assign({},older.deliveries,S.deliveries); return true; }

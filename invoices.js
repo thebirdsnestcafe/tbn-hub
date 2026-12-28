@@ -3,7 +3,7 @@ const Bills=(()=>{
   const READY=window.TBN_BILLS!==false; /* config.js can switch adding invoices off */
   let got=null, asking=false, whose="", all=false;
   const id=()=>S.me.id+(S.practice?"p":""), may=()=>!!S.me.prices, plural=(n,w)=>n+" "+w+(n===1?"":"s");
-  async function load(){ if(asking) return; asking=true; const w=id(); let r=null; try{ r=await Hub.ask({do:"bills"}); }finally{ asking=false; } if(!S.me||id()!==w) return; if(r) got=r.bills; else if(!got) got=false; if(S.tab==="bills") render(true); }
+  async function load(){ if(asking) return; asking=true; const w=id(); let r=null; try{ r=await Hub.ask({do:"bills"}); }finally{ asking=false; } if(!S.me||id()!==w) return; if(r) got=r.bills; else if(!got) got=false; if(S.tab==="bills") render("bg"); }
   const count=(b,s)=>(b.lines||[]).filter(l=>l.s===s).length, each=x=>x.k?" · "+x.k:"";
   const sum=b=>b.status==="credit"?"Credit note, so its prices aren’t used":b.status!=="read"?b.why:[count(b,"ask")&&plural(count(b,"ask"),"question"),count(b,"price")&&plural(count(b,"price"),"price")+" changed",count(b,"new")&&count(b,"new")+" new",b.same&&b.same+" the same",b.older&&b.older+" older than HQ’s price"].filter(Boolean).join(" · ")||"Nothing changed";
   const when=b=>b.day?niceDate(b.day):"No date";

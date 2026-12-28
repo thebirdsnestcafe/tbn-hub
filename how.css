@@ -1,0 +1,9 @@
+/* "How to" on every page */
+.howto{float:right;display:inline-flex;align-items:center;gap:.45rem;margin:0 0 .5rem .8rem;padding:.3rem .95rem .3rem .4rem;min-height:2.75rem;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--soft-ink);font-weight:700}
+.howto+h2{margin-top:.35rem} .hello+.howto{float:none;display:flex;width:max-content;margin:0 0 .8rem auto} .howto span{display:grid;place-items:center;width:1.9rem;height:1.9rem;border-radius:50%;background:var(--soft);color:var(--soft-ink)} .head>.howto{float:none;order:9;margin:0}
+#howto{position:fixed;z-index:60;right:calc(1.2rem + env(safe-area-inset-right,0px));bottom:calc(1.2rem + env(safe-area-inset-bottom,0px));width:min(25rem,calc(100vw - 2.4rem));max-height:min(38rem,calc(100dvh - 6rem));display:flex;flex-direction:column;border:1px solid var(--line);border-radius:24px;background:var(--surface);color:var(--ink);box-shadow:0 30px 80px -20px rgba(10,25,23,.5)}
+#toast{z-index:70}
+.howtop{display:flex;align-items:center;gap:.8rem;padding:1rem 1rem .2rem 1.3rem} .howtop h2{flex:1;margin:0;font-size:1.25rem;outline:none} .howx{flex:none;width:2.75rem;height:2.75rem;border:0;border-radius:50%;background:var(--sunk);color:var(--ink);font-size:1.5rem;line-height:1}
+.howin{flex:1;overflow:auto;overscroll-behavior:contain;padding:.2rem 1.3rem} .howin h3{margin:.6rem 0 0;font-size:1.05rem} .howin details{border-top:1px solid var(--line)} .howin details:first-child{border-top:0} .howin summary{padding:.75rem 0;font-weight:700;cursor:pointer} #howto>.bar{margin:0;padding:.6rem 1.3rem 1.1rem}
+@media (max-width:43.74rem){#howto{left:0;right:0;bottom:0;width:auto;max-height:62dvh;border-width:1px 0 0;border-radius:24px 24px 0 0;padding-bottom:env(safe-area-inset-bottom,0px)}}
+@media print{#howto,.howto{display:none!important}}

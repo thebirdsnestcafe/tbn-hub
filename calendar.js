@@ -12,12 +12,12 @@ const Cal=(()=>{
   /* The next person on this device starts afresh */
   function me(){ if(user===whose()) return; user=whose(); facts=null; failed=0; lost=""; back=35; month=""; lowest=""; }
   function need(){ me(); if(lvl()<1||asking||Date.now()-failed<60000||(mine()&&mine().src===S.days)) return; asking=true; const id=whose(), src=S.days;
-    Hub.ask({do:"safety"}).then(r=>{ asking=false; if(id!==whose()) return; if(r){ failed=0; facts={id:id,src:src,first:r.first,old:r.old||{}}; if(src===S.days&&stale()) return fresh(); } else failed=Date.now(); if(["calendar","log"].includes(S.tab)) render(true); }); }
+    Hub.ask({do:"safety"}).then(r=>{ asking=false; if(id!==whose()) return; if(r){ failed=0; facts={id:id,src:src,first:r.first,old:r.old||{}}; if(src===S.days&&stale()) return fresh(); } else failed=Date.now(); if(["calendar","log"].includes(S.tab)) render("bg"); }); }
   /* Older days are only fetched once, so when an old problem has been sorted since, they are fetched again. */
   let lowest="";
   const held=()=>dayKey(daysAgo(35)); /* the oldest day every device is sent */
   const stale=()=>Object.keys(S.days).some(k=>k<held()&&Object.entries(enOf(k)).some(([key,e])=>e&&e.resolved===false&&!(((mine().old[k]||{}).entries||{})[key])));
-  async function fresh(){ const from=[lowest,Object.keys(S.days).filter(k=>k<held()).sort()[0]].filter(Boolean).sort()[0]; if(await Hub.history(from,held())&&facts) facts.src=S.days; render(true); }
+  async function fresh(){ const from=[lowest,Object.keys(S.days).filter(k=>k<held()).sort()[0]].filter(Boolean).sort()[0]; if(await Hub.history(from,held())&&facts) facts.src=S.days; render("bg"); }
   const used=k=>Object.values(enOf(k)).some(e=>e&&DAYK.includes(e.kind)&&!isPeriodic(e.list));
   function firstDay(){ const f=mine()&&mine().first, here=Object.keys(S.days).filter(used).concat(Object.values(S.signoffs).filter(s=>s.kind==="day").map(s=>s.day)).sort()[0]; return [f,here].filter(Boolean).sort()[0]||today(); }
 

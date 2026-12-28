@@ -19,6 +19,9 @@
 @media (min-width:68.75rem){
   .navg.rail{display:none}
   .nav{gap:0;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 1.2rem);scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent;overscroll-behavior:contain}
+  /* The logo stays put with the menu's own colour behind it, so the lines pass under it when the menu scrolls */
+  .nav{--top:calc(env(safe-area-inset-top,0px) + 7rem);padding-top:0;scroll-padding-top:var(--top)} .nav::before{content:"";position:sticky;top:0;z-index:1;flex:none;height:var(--top);margin:0 -.6rem;background:var(--nav)}
+  .nav .bird{position:sticky;z-index:2;flex:none;left:auto;top:calc(env(safe-area-inset-top,0px) + 1.2rem);margin:-5.8rem 0 1.6rem .5rem}
   .navs{gap:0} .navs+.navs{margin-top:.35rem;padding-top:.35rem;border-top:1px solid rgba(255,255,255,.12)}
   .navh{display:flex;align-items:center;width:100%;min-height:2.1rem;padding:0 .8rem;border-radius:10px;color:var(--nav-ink);opacity:.92;font:700 .86rem/1.1 var(--body);letter-spacing:.02em;text-align:left}
   button.navh::after{content:"";width:.5rem;height:.5rem;margin:0 .15rem 0 auto;border:solid currentColor;border-width:0 2px 2px 0;rotate:45deg;translate:0 -.12rem;transition:rotate .15s} button.navh[aria-expanded="false"]::after{rotate:-45deg;translate:-.1rem 0}
