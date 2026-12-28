@@ -167,7 +167,7 @@ function pickWho(then){
       [lvl()>=2&&el("button",{class:"btn",type:"button",text:"Add people",onclick:()=>{closeDlg();go("hr","people");}}),cancelBtn()]);
     return;
   }
-  openDlg(S.practice?"See it as":"Who’s logging?",el("div",{class:"names"},S.team.map(m=>el("button",{class:"btn ghost",type:"button",onclick:()=>{ m.pinHash&&!S.practice?pinDlg(m,then):setWho(m,"",then); }},el("span",{text:m.name}),S.practice&&el("span",{class:"small like",text:likeWho(m)})))),
+  openDlg(S.practice?"See it as":"Who’s logging?",[!then&&Colours.row(),el("div",{class:"names"},S.team.map(m=>el("button",{class:"btn ghost",type:"button",onclick:()=>{ m.pinHash&&!S.practice?pinDlg(m,then):setWho(m,"",then); }},el("span",{text:m.name}),S.practice&&el("span",{class:"small like",text:likeWho(m)}))))],
     [who()&&el("button",{class:"btn quiet",type:"button",text:"Lock HQ",onclick:()=>{closeDlg(); Hub.lock(); go("kitchen","today");}}),cancelBtn()]);
 }
 function pinDlg(m,then){
@@ -1587,6 +1587,7 @@ const VIEWS={hrhome:()=>Hr.home(),starters:()=>Hr.starters(),home:viewHome,famil
 function go(group,tab,cat){ guard(()=>{ if(tab==="today") S.ck=cat==="temps"?{page:"list",day:today(),list:"temps"}:{page:"week"}; go2(group,tab,tab==="today"?"":cat); }); }
 function go2(group,tab,cat){S.group=group; S.tab=tab; S.q=""; S.cat=cat||""; S.sup=""; render(); window.scrollTo(0,0);}
 function render(soft){
+  Colours.show();
   Simple.route();
   const groups=NAV.map(g=>[g[0],g[1],g[2].filter(mayOpen)]).filter(g=>g[2].length);
   let g=groups.find(x=>x[0]===S.group)||groups[0]; if(!g[2].some(t=>t[0]===S.tab)){ S.group=g[0]; S.tab=g[2][0][0]; }
@@ -1613,7 +1614,7 @@ const goHome=()=>{ Day.reset(); if(Simple.on()&&S.me) Simple.home(); else go(S.m
 $("homeBtn").addEventListener("click",goHome);
 $("figBtn").addEventListener("click",()=>showFigs(!S.figs));
 let lastTouch=Date.now(); ["pointerdown","keydown"].forEach(ev=>document.addEventListener(ev,()=>{lastTouch=Date.now();},true));
-setInterval(()=>{ const w=who(); if(w&&Date.now()-lastTouch>(w.lvl>0?5:10)*60*1000&&(Hr.leave()||Bell.shut()||Costs.leave()||!$("dlg").open)&&!RecipePage.busy()){ if(S.draft) saveDraft(true); S.sig=null; Hub.lock(); render(); } },30000);
+setInterval(()=>{ const w=who(); if(w&&Date.now()-lastTouch>(w.lvl>0?5:10)*60*1000&&(Hr.leave()||Bell.shut()||Colours.shut()||Costs.leave()||!$("dlg").open)&&!RecipePage.busy()){ if(S.draft) saveDraft(true); S.sig=null; Hub.lock(); render(); } },30000);
 $("dlg").addEventListener("click",e=>{ if(e.target===$("dlg")) closeDlg(); });
 window.addEventListener("beforeprint",()=>{ const d=$("dlg").querySelector(".dlg"), r=RecipePage.paper(); $("print").replaceChildren(...($("dlg").open&&d?[d.cloneNode(true)]:r?[el("div",{class:"dlg"},r.cloneNode(true))]:[])); });
 window.addEventListener("afterprint",()=>$("print").replaceChildren());
