@@ -504,3 +504,35 @@ a.btn{text-decoration:none}
 /* allergens page: a row of buttons, one section at a time */
 .algtabs{margin:.8rem 0 1rem} .algtabs .chip{display:inline-flex;align-items:center;gap:.45rem} .algtabs .chip[aria-pressed="true"] .count{background:var(--accent-ink);color:var(--accent)} .algtabs .count.due{background:var(--yolk-bg);color:var(--yolk-ink)}
 .algavoid{margin:0 0 1rem;border:1px solid var(--line);border-radius:18px;background:var(--surface)} .algavoid>summary::-webkit-details-marker{display:none} .algavoid>summary{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.2rem 1rem;padding:.8rem 1.1rem;font-weight:700;cursor:pointer} .algavoid>.chips{padding:0 1.1rem 1.1rem}
+
+/* ---- dish changes ---- */
+.tweaks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem} .tweaks .btn{height:auto;justify-content:flex-start;text-align:left;padding:.7rem .9rem;border-radius:12px} .tweaks .btn>span{display:block} .tweaks .btn b{display:block} .tweaks .btn .small{display:block;font-weight:400;color:var(--muted)}
+@media (max-width:26rem){.tweaks{grid-template-columns:1fr}}
+.tweak p{margin:.25rem 0 0} .tweak .plainl{margin:.25rem 0 0}
+.tline{display:grid;grid-template-columns:minmax(0,1fr) 5rem 3.2rem auto;gap:.5rem;align-items:center;padding:.4rem 0;border-bottom:1px solid var(--line)} .tline.gone>span:first-child{text-decoration:line-through;color:var(--muted)} .tout{min-height:2.75rem;padding:0 .8rem;border:1px solid var(--line);border-radius:12px;background:none}
+@media (max-width:40rem){.tline{grid-template-columns:5rem 1fr auto} .tline>span:first-child{grid-column:1/-1}}
+.tunit select{min-width:0;width:100%;padding-left:.3rem;padding-right:.2rem} .tunit [hidden]{display:none}
+.twocol{display:grid;gap:.4rem 1.4rem} .twocol h4{margin:.2rem 0} .twocol p{margin:0} @media (min-width:44rem){.twocol{grid-template-columns:1fr 1fr}}
+.newdish h4{margin:.4rem 0 0} .menutabs{margin:0 0 1rem}
+[data-g="ideas"]{--i:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M9 17c0-2-3.500-3.200-3.500-7a6.500 6.500 0 0 1 13 0c0 3.800-3.500 5-3.500 7z%22/%3E%3Cpath d=%22M9.700 20.500h4.600%22/%3E%3C/svg%3E")}
+.ideah{margin:1.3rem 0 .5rem}
+/* ---- the prep sheet ---- */
+.pgrid2{display:grid;gap:.9rem;margin-top:.9rem} @media (min-width:43.75rem){.pgrid2{grid-template-columns:repeat(auto-fill,minmax(18rem,1fr));align-items:start}}
+.pcard{margin:0;padding-bottom:.5rem} .phead3{margin:1.4rem 0 0} .phow{margin:.8rem 0 0} .pword{margin:0;padding:.35rem 1.1rem} .pnotes{margin:1.2rem 0}
+.pline{border-top:1px solid var(--line)} .plist>:first-child{border-top:0} .ptap{display:flex;align-items:center;gap:.8rem;width:100%;min-height:3.25rem;padding:.45rem 1.1rem;background:none;border:0;text-align:left;color:inherit} .ptap .grow{flex:1;min-width:0;overflow-wrap:anywhere} .ptap:disabled{opacity:1;cursor:default}
+.pline.todo{background:var(--yolk-bg);color:var(--yolk-ink)} .pline.done .ptap .grow{color:var(--muted)} .pline.done .tick{background:var(--ok-bg);color:var(--ok)} .pline .pqty{display:block;width:calc(100% - 2.2rem);margin:0 1.1rem .6rem;min-height:2.75rem;padding:.4rem .75rem;color:var(--ink)} .pline .pnote{margin:0;padding:0 1.1rem .5rem}
+.ppick{display:grid;gap:.6rem} .ppages{overflow-x:auto} .psheet{min-width:56rem;background:#fff;color:#111;padding:.6rem;margin-bottom:1rem} .ptop{display:flex;align-items:center;gap:.6rem;margin-bottom:.35rem} .ptop img{height:1.7rem;width:auto} .ptop b{font:800 1.1rem var(--display);color:#17534D} .ptop span{margin-left:auto;font-weight:700}
+.psheet table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.7rem;line-height:1.15;text-transform:uppercase} .psheet td{border:1px solid #b9c4c1;padding:0 .3rem;height:1.25rem;overflow-wrap:anywhere;text-align:left} .psheet .pd{font-weight:700} .psheet .ph{font-weight:800;background:#DCE9E5;color:#17534D} .psheet td.done{color:#666} .psheet td b{text-transform:none} .pnb{margin:.35rem 0 0;font-size:.8rem;white-space:pre-wrap}
+@page prep{size:A4 landscape;margin:7mm}
+@media print{.dlg:has(.psheet){page:prep} .dlg:has(.psheet)>h2{display:none} .ppages{overflow:visible} .psheet{min-width:0;padding:0;margin:0;break-inside:avoid;break-after:page} .psheet:last-child{break-after:auto} .dlg .psheet table{font-size:7.4pt} .dlg .psheet td{height:4.75mm} .dlg .psheet.blank td{height:5mm} .psheet .ph{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+/* ---- kitchen deep clean: jobs to tap under the details box ---- */
+.deepchips{margin-top:.7rem} .deepchips .chip[hidden]{display:none}
+.findf[hidden]{display:none} .findf .picks{margin-top:.35rem} .findf .picks button{display:flex;flex-direction:column;align-items:flex-start;gap:.1rem;width:100%;min-height:2.75rem;padding:.5rem .8rem;border:0;border-radius:0;background:none;text-align:left;color:inherit} .findf .picks button+button{border-top:1px solid var(--line)} .findf .picks button:is([aria-selected="true"],:hover){background:var(--soft)}
+
+/* The menu: Checks and temps for everyone, EHO inspection for chefs, managers and directors */
+[data-g="eho"]{--i:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 3l7.500 3v5.500c0 4.500-3 7.800-7.500 9.500-4.500-1.700-7.500-5-7.500-9.500V6z%22/%3E%3Cpath d=%22M8.500 12l2.500 2.500 4.500-5%22/%3E%3C/svg%3E")}
+[data-g="checks"]{--i:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M9 4.500H6a1.500 1.500 0 0 0-1.500 1.500v13A1.500 1.500 0 0 0 6 20.500h12a1.500 1.500 0 0 0 1.500-1.500V6A1.500 1.500 0 0 0 18 4.500h-3%22/%3E%3Cpath d=%22M9 3h6v3.500H9zM8.500 13.500l2.500 2.500 4.500-5%22/%3E%3C/svg%3E")}
+@media(max-width:43.74rem){.navg.ckboss,.navg .rest{display:none}} @media(min-width:43.75rem){.sub .ckboss1{display:none}}
+/* the day's line on Home */
+.homeq{margin:.25rem 0 0;color:var(--muted);font:600 .95rem/1.35 var(--display)}
+@media (max-width:23rem){[data-simple="on"] .navg>button{font-size:.68rem}}

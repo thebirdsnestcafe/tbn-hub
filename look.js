@@ -16,7 +16,7 @@ const Look=(()=>{
   function tidy(root){
     if(taps(root)) root.querySelectorAll(".chip,.yn button,.seg button,select").forEach(b=>{ b.disabled=true; });
     root.querySelectorAll("button,label.btn").forEach(b=>{ if(home(b)||b.classList.contains("fab")) return;
-      if(b.matches(".tick,.switch,[role=switch]")){ b.disabled=true; return; }
+      if(b.matches(".tick,.ptap,.switch,[role=switch]")){ b.disabled=true; return; }
       if(b.matches(".btn,.fab")&&DOES.test(words(b))) b.hidden=true; });
     const all=root.id==="main"&&["setup","sunday"].includes(S.tab); /* pages that are one big form */
     root.querySelectorAll("input,select,textarea").forEach(i=>{ if(all){ i.disabled=true; return; } if(home(i)||i.type==="search"||(root.id==="main"&&!i.closest("label"))) return; /* on a page, a box with no label of its own is a search or a filter */ const box=i.closest(".dlg")||i.closest(".card,.sheet,form")||i.parentElement.parentElement;

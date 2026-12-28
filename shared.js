@@ -24,6 +24,7 @@ function calcRecipe(r,ingById,recById,depth){
   if(depth>6){ out.unknown.add(r.name); out.missing++; return out; }
   (r.also||[]).forEach(function(a){ out.contains.add(a); }); /* ticked by hand on the recipe, on top of what the ingredients say */
   if(r.held){ (r.held.contains||[]).forEach(function(a){ out.contains.add(a); }); (r.held.may||[]).forEach(function(a){ out.may.add(a); }); } /* warnings that stay until someone signs off taking them away */
+  (r.asked||[]).forEach(function(a){ out.contains.add(a); }); /* someone says it is in there, and nobody has answered yet */
   if(!(r.lines||[]).length){ out.unknown.add(r.name+" (no ingredients)"); }
   (r.lines||[]).forEach(function(l){
     (l.a||[]).forEach(function(a){ out.contains.add(a); });
@@ -48,6 +49,15 @@ function calcRecipe(r,ingById,recById,depth){
   });
   out.contains.forEach(function(a){out.may.delete(a);});
   return out;
+}
+/* A recipe's lines with someone's changes made: q a new amount, out taken out, in added. null when a line they changed isn't there any more, or has a different amount now. */
+function tweakLines(lines,ops){
+  var L=(lines||[]).map(function(l){return Object.assign({},l);}), n=L.length, used={}, ok=true;
+  (ops||[]).forEach(function(o){
+    if(o.a==="in"){ L.push(o.k==="x"?{k:"x",n:o.n,q:o.q,c:0,unit:o.unit||""}:{k:o.k,id:o.id,q:o.q}); return; }
+    for(var i=0;i<n;i++) if(!used[i]&&L[i].k===o.k&&(o.k==="x"?L[i].n===o.n:L[i].id===o.id)&&L[i].q===o.was) break; if(i>=n){ ok=false; return; }
+    used[i]=1; if(o.a==="out") L[i]._out=1; else L[i].q=o.q; });
+  return ok?L.filter(function(l){return !l._out;}):null;
 }
 /* Changes if an allergen OR an ingredient changes, so a swap always clears the dish's "checked" mark. */
 function algSig(c){ return Array.from(c.contains).sort().join(",")+"|"+Array.from(c.may).sort().join(",")+"|"+Array.from(c.ids).sort().join(","); }

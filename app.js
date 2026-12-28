@@ -28,7 +28,7 @@ const ALL="-TCMD";
 const CLOCK=window.TBN_CLOCK===true;
 const TIMEOFF=window.TBN_TIMEOFF===true;
 const NAV=[
- ["home","Home",[["home","Home","TCMD"],["family","Home rota","f"],["todos","To-do list","TCMD"],["requests","Requests","CMD"],["social","Social media","D"],["board","Noticeboard","TCMD"]]],
+ ["home","Home",[["home","Home","TCMD"],["family","Home rota","f"],["todos","To-do list","TCMD"],["requests","Requests","CMD"],["ideas","Suggest","TCMD"],["social","Social media","D"],["board","Noticeboard","TCMD"]]],
  ["kitchen","Kitchen",[["today","Daily checks",ALL],["prep","Prep",ALL],["allergens","Allergens",ALL],["log","Log book",ALL],["gear","Equipment log","CMD"],["plan","Food safety plan","p"]]],
  ["stock","Stock",[["count","Count",ALL],["waste","Waste",ALL],["sunday","Weekly order","CMD"],["orders","Low stock","CMD"],["suppliers","Suppliers","CMD"]]],
  ["menu","Menu",[["onmenu","On the menu","CMD"],["menugp","Menu profit","$"],["recipes","Recipes","CMD"],["subs","Sub-recipes","CMD"],["ingredients","Ingredients","CMD"],["prices","Prices","$"],["bills","Invoices","D"],["tocheck","To check","CMD"]]],
@@ -39,7 +39,7 @@ const NAV=[
 /* ---------- state ---------- */
 const S={db:null,user:null,canEdit:false,confirmed:false,slow:false,dead:false,
   team:[],units:[],checks:[],dishes:[],ingredients:[],recipes:[],days:{},stock:{},staff:{},sales:{},rota:{},settings:{},
-  whoId:null,group:"kitchen",tab:"today",avoid:new Set(),open:new Set(),week:0,q:"",cat:"",sup:"",sort:"gap",inv:null,invTried:false,orders:{},sun:null,todos:{},requests:{},leave:{},cashups:{},signoffs:{},deliveries:{},files:{},ncass:{},algchanges:{},people:{},hr:{},hrlog:{},posts:{},gear:{},tips:{},hols:{},mails:{},family:{},plan:{},backup:null,rev:null,ck:{page:"week"},ckView:"0",ckAdd:{},ckOpen:new Set(),draft:null,sig:null,suppliers:{},banking:null,costImport:null,imap:new Map(),rmap:new Map()};
+  whoId:null,group:"kitchen",tab:"today",avoid:new Set(),open:new Set(),week:0,q:"",cat:"",sup:"",sort:"gap",inv:null,invTried:false,orders:{},sun:null,todos:{},requests:{},ideas:{},leave:{},cashups:{},signoffs:{},deliveries:{},files:{},ncass:{},algchanges:{},tweaks:{},people:{},hr:{},hrlog:{},posts:{},gear:{},tips:{},hols:{},mails:{},family:{},plan:{},backup:null,rev:null,ck:{page:"week"},ckView:"0",ckAdd:{},ckOpen:new Set(),draft:null,sig:null,suppliers:{},banking:null,costImport:null,imap:new Map(),rmap:new Map()};
 const $=id=>document.getElementById(id);
 function el(tag,props,...kids){
   const n=document.createElement(tag);
@@ -327,18 +327,21 @@ function countDlg(i,delivery){
       if(await save([delivery?{op:"stock",id:i.id,add:n*(i.packQty||0)}:{op:"stock",id:i.id,set:n*b.f}])){closeDlg(); toast(delivery?"Delivery added":"Count saved");}
    }}),cancelBtn()]); v.focus();
 }
+/* A search box for a pop-up, using the same finder as the recipe page, with its matches underneath */
+const findField=(label,pick)=>{ pick.box.setAttribute("aria-label",label); return el("div",{class:"findf"},field(label,pick.box),pick.list); };
 function wasteDlg(){
   if(!needWho(wasteDlg)) return;
-  const sel=el("select",null,el("option",{value:"",text:"Choose…"}),el("optgroup",{label:"Dishes and prep"},S.recipes.map(r=>el("option",{value:"r:"+r.id,text:r.name}))),el("optgroup",{label:"Ingredients"},S.ingredients.filter(i=>i.use!==false).map(i=>el("option",{value:"i:"+i.id,text:i.name+(i.pack?" · "+i.pack:"")}))));
-  const other=el("input",{type:"text",maxlength:"80"}), q=el("input",{type:"text",inputmode:"decimal"}), why=el("select",null,WASTE_REASONS.map(r=>el("option",{value:r,text:r})));
+  const q=el("input",{type:"text",inputmode:"decimal"}), why=el("select",null,WASTE_REASONS.map(r=>el("option",{value:r,text:r})));
   const hint=el("span",{text:"How much?"}); const ql=el("label",{class:"f"},hint,q);
-  sel.addEventListener("change",()=>{const [k,id]=sel.value.split(":"); const i=k==="i"&&ingById(id); hint.textContent=k==="r"?"How many portions?":i?"How much? ("+(BASE[i.base].big==="each"?"count":BASE[i.base].big)+")":"How much?";});
-  openDlg("Log waste",[field("What was wasted?",sel),field("Or type it, if it’s not in the list",other),ql,field("Why?",why)],
+  const pick=itemPicker({value:"",dishes:()=>true,loose:true,onpick:cleared=>{const [k,id]=pick.value.split(":"); const i=k==="i"&&ingById(id); hint.textContent=k==="r"?"How many portions?":i?"How much? ("+(BASE[i.base].big==="each"?"count":BASE[i.base].big)+")":"How much?"; if(!cleared) q.focus();}});
+  pick.box.maxLength=80;
+  openDlg("Log waste",[findField("What was wasted?",pick),ql,field("Why?",why)],
    [el("button",{class:"btn",type:"button",text:"Save waste",onclick:async()=>{
+      if(!pick.value){ const typed=!!pick.typed(); toast(typed?"Tap the one you mean in the list.":"Say what was wasted."); pick.box.focus(); if(typed) pick.box.dispatchEvent(new Event("input")); return; }
       const n=num(q.value); if(!(n>0)){toast("Say how much."); return;}
-      let label=other.value.trim(), qty=n+"", ing=null, ref="", amount=n;
-      if(sel.value){const [k,id]=sel.value.split(":"); if(k==="r"){const r=recById(id); ref=sel.value; label=r.name; qty=n+" "+(r.type==="prep"?(r.yieldUnit||"portion"):"portions");} else {ing=ingById(id); ref=sel.value; amount=n*BASE[ing.base].f; label=ing.name; qty=n+" "+(BASE[ing.base].big==="each"?"":BASE[ing.base].big);} }
-      if(!label){toast("Say what was wasted."); return;}
+      let label=pick.typed(), qty=n+"", ref="", amount=n; const [k,id]=pick.value.split(":");
+      if(k==="r"){const r=recById(id); ref=pick.value; label=r.name; qty=n+" "+(r.type==="prep"?(r.yieldUnit||"portion"):"portions");}
+      else if(k==="i"){const ing=ingById(id); ref=pick.value; amount=n*BASE[ing.base].f; label=ing.name; qty=n+" "+(BASE[ing.base].big==="each"?"":BASE[ing.base].big);}
       if(await logEntry("w_"+Date.now(),{kind:"waste",label:label,qty:qty.trim(),ref:ref,n:amount,reason:why.value})){
         closeDlg(); toast("Waste saved");}
    }}),cancelBtn()]);
@@ -465,8 +468,8 @@ async function clockToggle(){ if(!needWho(clockToggle)) return; const w=who(), o
 function viewPrep(){
   const ents={}; entriesOf(today()).forEach(e=>{ if(e.kind==="prep") ents[e.key]=e; });
   const list=S.recipes.filter(r=>r.prepPar>0);
-  const out=[el("h2",{text:"Prep list"})];
-  if(!list.length){ out.push(el("div",{class:"sheet"},el("div",{class:"empty",text:"Nothing on the prep list yet. A manager sets “keep this many ready each day” on a recipe and it appears here."}))); return out; }
+  if(!list.length) return [];
+  const out=[el("h3",{text:"Keep ready each day"})];
   const left=list.filter(r=>{const e=ents["pr_"+r.id]; return !e||!e.done;}).length;
   out.push(el("p",{class:"muted",text:left?left+" still to sort.":"Everything is prepped."}),el("div",{class:"sheet"},list.map(r=>{
     const e=ents["pr_"+r.id], avg=avgSold(r);
@@ -613,7 +616,7 @@ function recipeList(type,emptyText){
 }
 function viewRecipes(){
   const v=recipeList("dish","No recipes yet. Add your ingredients first, then build each dish.");
-  return [el("h2",{text:"Recipes"}),el("div",{class:"bar"},searchBox("Search recipes",v.fill),stateSel(v.fill),mayBuild()&&el("button",{class:"btn",type:"button",text:"Add a recipe",onclick:()=>recipeDlg(null,"dish")}),mayBuild()&&Sheets.button()),pickChips(catOpts(v.all,r=>r.section)),el("p",{class:"small muted",text:v.all.length+" recipes. This is where dishes get worked on. Old ones, ideas and practice versions can stay here: customers only see what’s switched on under On the menu."}),v.list];
+  return [el("h2",{text:"Recipes"}),Tweak.card(),el("div",{class:"bar"},searchBox("Search recipes",v.fill),stateSel(v.fill),mayBuild()&&el("button",{class:"btn",type:"button",text:"Add a recipe",onclick:()=>recipeDlg(null,"dish")}),mayBuild()&&Sheets.button()),pickChips(catOpts(v.all,r=>r.section)),el("p",{class:"small muted",text:v.all.length+" recipes. This is where dishes get worked on. Old ones, ideas and practice versions can stay here: customers only see what’s switched on under On the menu."}),v.list];
 }
 function viewSubs(){
   const v=recipeList("prep","No sub-recipes yet. Use these for sauces, cooked meats, dressings and other batch prep.");
@@ -777,6 +780,10 @@ function readings(list,id,day){ const out=[], en=enOf(day); for(const k in en){ 
     if(list==="temps"?e.kind==="temp":list==="cook"?e.kind==="probe"&&(e.type==="cook"||e.type==="reheat"):list==="hothold"?e.kind==="probe"&&e.type==="hot":e.kind==="cool"&&e.type==="start") out.push(Object.assign({key:k,fin:list==="cool"?en["cf_"+k.slice(3)]:null},e)); }
   return out.sort((a,b)=>a.at-b.at); }
 const ckDone=(list,x,day)=>{ const r=readings(list,x.id,day); return list==="cool"?r.filter(e=>e.fin).length:r.length; };
+/* Cooking, cooling and hot holding are only owed when food is made, so a day with none isn't a missed check. Only the foods written down count, and each cooling needs its finish. */
+const FOODWHEN={cook:"you cook or reheat food",cool:"you cool food down",hothold:"you keep food hot"}, foods=n=>n+(n===1?" food":" foods");
+const foodSay=(s,past)=>!s.any?past?"None written down":"None yet today. Only needed when "+FOODWHEN[s.list]:s.list==="cool"?s.full?foods(s.total)+" cooled":(s.total-s.done)+" still cooling. Add the finish temperature":foods(s.total)+(s.list==="cook"?" probed":" checked");
+const foodDot=s=>s.any?dotOf(s.full,true):el("span",{class:"cdot later",role:"img","aria-label":"Only when needed"});
 /* The deep clean is due once a week. That is our own rule, not the law. */
 const DEEP_DAYS=7;
 /* The last day up to this one that a deep clean was really done. "No" and "Not applicable" don't count. */
@@ -785,11 +792,12 @@ const deepSay=k=>"Done for the week, "+shortDate(k);
 function ckState(list,day){
   const en=enOf(day), all=ckItems(list), its=QLISTS.includes(list)?all:all.filter(x=>!en["n_"+x.id]); let done=0, last=null, any=all.length>its.length;
   const see=e=>{ if(e){ any=true; if(!last||e.at>last.at) last=e; } };
+  if(EXTRA.includes(list)){ const fed=all.map(x=>readings(list,x.id,day)).filter(r=>r.length); fed.forEach(r=>r.forEach(e=>{see(e); see(e.fin);})); any=fed.length>0; done=fed.filter(r=>r.every(e=>list!=="cool"||e.fin)).length; return {list,done,total:fed.length,last,any,week:"",full:any&&done===fed.length}; }
   its.forEach(x=>{ if(QLISTS.includes(list)){ if(en["c_"+x.id]){ done++; see(en["c_"+x.id]); } } else { readings(list,x.id,day).forEach(e=>{see(e); see(e.fin);}); if(ckDone(list,x,day)>=ckNeed(list)) done++; } });
   const week=list==="deep"&&!any?deepOn(day):""; /* done earlier in the week, so it isn't owed on this day. "any" stays false: nothing was done on the day itself */
   return {list,done,total:its.length,last,any,week,full:!!week||(all.length>0&&done>=its.length&&(its.length>0||any))};
 }
-const listsFor=day=>DAILY.concat(EXTRA.filter(l=>(S.ckAdd[day]||[]).includes(l)||ckState(l,day).any)).filter(l=>ckItems(l).length);
+const listsFor=day=>DAILY.concat(EXTRA.filter(l=>ckState(l,day).any)).filter(l=>ckItems(l).length);
 const dayLeft=day=>listsFor(day).filter(l=>!ckState(l,day).full);
 /* "later" is for a job that isn’t due yet, so the page isn’t red all morning */
 const dotOf=(full,any,later)=>el("span",{class:"cdot "+(full?"ok":any?"warn":later?"later":"fail"),role:"img","aria-label":full?"Finished":any?"Part done":later?"Later today":"Not started"});
@@ -800,7 +808,7 @@ function ck(page){ guard(()=>{ S.ck=page; S.sig=null; if(S.group!=="kitchen"||S.
 const openDay=day=>ck({page:"day",day:day}), openList=(day,list)=>ck({page:"list",day:day,list:list}), openWeek=()=>ck({page:"week"});
 function viewToday(){ const c=S.ck, v={week:weekPage,day:dayPage,list:listPage,delivery:deliveryPage,review:reviewPage}[c.page]; return v?v(c):weekPage(); }
 /* Days with something recorded between two dates, newest last, always with today */
-function daysBetween(a,b){ const out=[]; for(let k=a;k<=b&&k<=today();k=addDays(k,1)) if(k===today()||dayClosed(k)||(S.ckAdd[k]||[]).length||Object.values(enOf(k)).some(e=>e&&(isDaily(e)||["temp","probe","cool","off"].includes(e.kind)))) out.push(k); return out; }
+function daysBetween(a,b){ const out=[]; for(let k=a;k<=b&&k<=today();k=addDays(k,1)) if(k===today()||dayClosed(k)||Object.values(enOf(k)).some(e=>e&&(isDaily(e)||["temp","probe","cool","off"].includes(e.kind)))) out.push(k); return out; }
 const dayRow=k=>{ const so=dayClosed(k), L=listsFor(k), left=dayLeft(k).length, any=L.some(l=>ckState(l,k).any); return ckRow(dotOf(so,any),longDate(k),so?"Closed by "+so.by:any?(left?(L.length-left)+" of "+L.length+" lists finished":"All finished. Not closed yet"):"Not started",()=>openDay(k),!!so); };
 const LEVEL={low:["plain","Low"],medium:["warn","Medium"],high:["fail","High"]}, lvTag=e=>e.kind==="log"&&LEVEL[e.list]&&el("span",{class:"tag "+LEVEL[e.list][0],text:LEVEL[e.list][1]});
 const sortedRows=(from,to)=>{ const out=[]; Object.keys(S.days).filter(k=>k>=from&&k<=to).sort().reverse().forEach(k=>entriesOf(k).forEach(e=>{ if(e.resolved&&e.resolvedAt) out.push(el("div",{class:"row struck"},el("div",{class:"grow"},el("div",{class:"label",text:e.label}),e.action&&el("div",{class:"small",text:e.action}),el("div",{class:"small muted",text:"Sorted by "+stamp(e.resolvedBy,e.resolvedAt)})),el("span",{class:"yes",text:"✓"}))); })); return out; };
@@ -833,10 +841,9 @@ function actionDlg(){
     if(await logEntry("l_"+Date.now(),{kind:"log",type:"action",list:level,label:what.value.trim(),action:need.value.trim(),status:"fail",resolved:false})){closeDlg(); toast("Action saved");} }}),cancelBtn()]); what.focus();
 }
 function dayPage(c){
-  const day=c.day, so=dayClosed(day), L=listsFor(day), more=EXTRA.filter(l=>!L.includes(l)&&ckItems(l).length), left=dayLeft(day);
+  const day=c.day, so=dayClosed(day), L=so?listsFor(day):DAILY.concat(EXTRA).filter(l=>ckItems(l).length), left=dayLeft(day);
   const out=[Law.under(crumb(longDate(day),day===today()?"Today":so?"Closed":"Not closed yet",openWeek,!!so),"day"),
-    el("section",{class:"card"},L.map(l=>{const s=ckState(l,day); return ckRow(dotOf(s.full,s.any),CK[l],s.week?deepSay(s.week):s.done+" of "+s.total+(s.last?" · "+stamp(s.last.by,s.last.at):""),()=>openList(day,l));}),
-      !so&&more.length?el("div",{class:"cardf"},btnTo("Add a check",()=>openDlg("Add a check",el("div",{class:"names one"},more.map(l=>btnTo(CK[l],()=>{closeDlg(); S.ckAdd[day]=(S.ckAdd[day]||[]).concat(l); openList(day,l);}))),[cancelBtn()]))):null)];
+    el("section",{class:"card"},L.map(l=>{const s=ckState(l,day); return EXTRA.includes(l)?ckRow(foodDot(s),CK[l],foodSay(s,day<today())+(s.last?" · "+stamp(s.last.by,s.last.at):""),()=>openList(day,l)):ckRow(dotOf(s.full,s.any),CK[l],s.week?deepSay(s.week):s.done+" of "+s.total+(s.last?" · "+stamp(s.last.by,s.last.at):""),()=>openList(day,l));}))];
   if(so) out.push(signedCard(DAYQ,"day",so));
   else if(lvl()>=1) out.push(el("h2",{text:"Close the day"}),left.length?el("p",{class:"banner",text:"Not finished yet: "+left.map(l=>CK[l].toLowerCase()).join(", ")+". You can still close the day, and the gaps will show in the records."}):null,...signForm(DAYQ,"day",day,left.length));
   else out.push(el("p",{class:"muted",text:left.length?"When every list is green, a manager closes the day.":"All done. A manager closes the day."}));
@@ -849,7 +856,7 @@ function qCard(q,a,set,locked,needText){
   box.append(el("h3",{text:q.text}),el("div",{class:"yn",role:"group","aria-label":q.text},pick("ok","Yes"),pick("fail","No"),pick("na","Not applicable")));
   const inp=(k,label,ph,area)=>field(label,el(area?"textarea":"input",{type:area?null:"text",maxlength:"400",value:a[k]||"",placeholder:ph,disabled:!!locked,oninput:e=>set(Object.assign({},a,{[k]:e.target.value}),false,a=Object.assign({},a,{[k]:e.target.value}))}));
   if(s==="fail") box.append(inp("d","What’s wrong?","Such as: probe battery has run out"),inp("x","What needs doing?","Such as: replace the batteries"),!locked&&el("p",{class:"small muted",text:"This goes on the Actions list when you save."}));
-  else if(needText&&s==="ok"){ const f=inp("d","Details: what was cleaned?","",true); f.lastChild.value=a.d||""; box.append(f); }
+  else if(needText&&s==="ok"){ const f=inp("d","Details: what was cleaned?","",true); f.lastChild.value=a.d||""; box.append(f); if(!locked) box.append(Deep.chips(f.lastChild)||""); }
   else if(s==="ok"&&/^[A-Z][a-z ]{2,24}: /.test(q.text)&&(!locked||a.d)){ const f=inp("d","Details, if needed","",true); f.lastChild.value=a.d||""; box.append(f); }
   if(a&&a.by) box.append(el("div",{class:"small muted by",text:stamp(a.by,a.at)}));
   return box;
@@ -892,14 +899,14 @@ function listPage(c){
   const {day,list}=c, so=dayClosed(day), locked=!canFill(day), sub=longDate(day)+(so?" · closed":""), en=enOf(day);
   const top=Law.under(crumb(Simple.on()?Simple.nameOf(list):CK[list],sub,()=>openDay(day),!!so),list);
   if(QLISTS.includes(list)){ const saved=id=>{const e=en["c_"+id]; return e?{s:e.status||"ok",d:e.reason||"",x:e.action||"",by:e.by,at:e.at}:null;};
-    return [top,questions(list,day+"/"+list,{day:day,list:list},saved,locked),saveBtn()]; }
-  const its=ckItems(list), on=its.filter(x=>!en["n_"+x.id]).length, need=ckNeed(list);
+    return [top,list==="deep"&&Deep.top(),questions(list,day+"/"+list,{day:day,list:list},saved,locked),saveBtn()]; }
+  const food=EXTRA.includes(list), its=ckItems(list), on=its.filter(x=>!en["n_"+x.id]).length, need=ckNeed(list);
   const sw=(checked,label,fn)=>el("label",{class:"sw"},el("input",{type:"checkbox",role:"switch",checked:checked,disabled:locked,"aria-label":label,onchange:fn}),el("span"));
   const flip=(xs,off)=>{ if(!needWho(()=>flip(xs,off))){ render(); return; } xs.forEach(x=>logEntry("n_"+x.id,off?{kind:"off",list:list,unit:x.id,label:(x.name||x.text)+(list==="temps"?": not in use":": not done today"),status:"ok"}:null,{day:day})); };
-  return [top,its.length>1?el("div",{class:"allin"},el("span",{class:"muted",text:"All included"}),sw(on===its.length,"All included",()=>flip(on===its.length?its.filter(x=>!readings(list,x.id,day).length):its.filter(x=>en["n_"+x.id]),on===its.length))):null,
-    el("div",{class:"qs"},its.map(x=>{ const off=!!en["n_"+x.id], r=readings(list,x.id,day), n=ckDone(list,x,day), name=x.name||x.text, id=day+list+x.id, open=S.ckOpen.has(id)&&!off;
-      return el("div",{class:"unit"+(off?" off":"")},el("div",{class:"unith"},el("button",{class:"grow",type:"button","aria-expanded":String(open),onclick:()=>{ if(off) return; S.ckOpen.has(id)?S.ckOpen.delete(id):S.ckOpen.add(id); render(); }},el("span",{class:"uname",text:(list!=="temps"?"":x.type==="freezer"?"❄ ":"")+name}),off?el("span",{class:"tag plain",text:list==="temps"?"Not in use":"Not today"}):el("span",{class:"badge "+(n>=need?"ok":"fail"),text:Math.min(n,need)+"/"+need})),
-          sw(!off,name+" included",()=>flip([x],!off)),el("span",{class:"chev","aria-hidden":"true",text:off?"":open?"⌃":"⌄"})),
+  return [top,its.length>1&&!food?el("div",{class:"allin"},el("span",{class:"muted",text:"All included"}),sw(on===its.length,"All included",()=>flip(on===its.length?its.filter(x=>!readings(list,x.id,day).length):its.filter(x=>en["n_"+x.id]),on===its.length))):null,
+    el("div",{class:"qs"},its.map(x=>{ const off=!food&&!!en["n_"+x.id], r=readings(list,x.id,day), n=ckDone(list,x,day), name=x.name||x.text, id=day+list+x.id, open=S.ckOpen.has(id)&&!off;
+      return el("div",{class:"unit"+(off?" off":"")},el("div",{class:"unith"},el("button",{class:"grow",type:"button","aria-expanded":String(open),onclick:()=>{ if(off) return; S.ckOpen.has(id)?S.ckOpen.delete(id):S.ckOpen.add(id); render(); }},el("span",{class:"uname",text:(list!=="temps"?"":x.type==="freezer"?"❄ ":"")+name}),off?el("span",{class:"tag plain",text:list==="temps"?"Not in use":"Not today"}):food?r.length?el("span",{class:"badge "+(n===r.length?"ok":"fail"),text:n+"/"+r.length}):el("span",{class:"tag plain",text:"None"+(day===today()?" yet":"")}):el("span",{class:"badge "+(n>=need?"ok":"fail"),text:Math.min(n,need)+"/"+need})),
+          !food&&sw(!off,name+" included",()=>flip([x],!off)),el("span",{class:"chev","aria-hidden":"true",text:off?"":open?"⌃":"⌄"})),
         open&&el("div",{class:"unitb"},r.map(e=>readingRow(list,x,e,day,locked)),Array.from({length:Math.max(0,need-r.length)},()=>el("p",{class:"notyet",text:"Not yet added"})),
           !locked&&el("button",{class:"btn",type:"button",text:"Add new temp",onclick:()=>readingDlg(list,x,day)}))); }))];
 }
@@ -1366,10 +1373,10 @@ const askedLeave=()=>!TIMEOFF?[]:Object.keys(S.leave).map(id=>Object.assign({id:
 const leaveRow=l=>el("div",{class:"row req"},el("div",{class:"grow"},el("div",{class:"small muted",text:l.name+" · Time off"}),el("div",{class:"label",text:shortDate(l.from)+(l.to!==l.from?" to "+shortDate(l.to):"")}),l.note&&el("div",{class:"small",text:l.note})),el("div",{class:"acts"},el("button",{class:"btn",type:"button",text:"Approve",onclick:()=>More.approve(l)}),el("button",{class:"btn ghost",type:"button",text:"Decline",onclick:()=>leaveSet(l.id,"no")})));
 /* On a director's home page: everything waiting for their answer. On everyone else's: what they asked for. */
 function requestCard(){
-  const dirs=lvl()>=2, L=dirs?openReqs():reqs().filter(r=>r.status!=="closed").sort((a,b)=>(a.status==="open")-(b.status==="open")||b.at-a.at), off=dirs?askedLeave():[], n=L.length+off.length;
+  const dirs=lvl()>=2, L=dirs?openReqs():reqs().filter(r=>r.status!=="closed").sort((a,b)=>(a.status==="open")-(b.status==="open")||b.at-a.at), off=dirs?askedLeave():[], tw=dirs&&Tweak.mayAnswer()?Tweak.waiting():[], idea=Ideas.waiting(), n=L.length+off.length+tw.length+idea.length;
   return el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:dirs?"Waiting for your answer":"Ask "+bosses()}),dirs&&n>0&&el("span",{class:"count",text:String(n)})),
-    n?[L.slice(0,5).map(reqRow),off.slice(0,3).map(leaveRow)]:emptyRow(dirs?"Nobody is waiting for you.":"Need something bought, fixed or decided? Ask here and the answer shows here."),
-    el("div",{class:"cardf"},(dirs?reqs().length>0:L.length>5)&&el("button",{class:"btn quiet",type:"button",text:"See all requests",onclick:()=>go("home","requests")}),!dirs&&btnTo("Make a request",requestDlg,true)));
+    n?[tw.slice(0,5).map(x=>Tweak.row(x,{name:true,home:true})),tw.length>5&&el("button",{class:"row",type:"button",onclick:()=>go("menu","recipes")},el("span",{class:"grow",text:"See all "+tw.length+" dish changes"})),L.slice(0,5).map(reqRow),off.slice(0,3).map(leaveRow),idea.slice(0,5).map(Ideas.row)]:emptyRow(dirs?"Nobody is waiting for you.":"Need something bought, fixed or decided? Ask here and the answer shows here."),
+    el("div",{class:"cardf"},(dirs?reqs().length>0:L.length>5)&&el("button",{class:"btn quiet",type:"button",text:"See all requests",onclick:()=>go("home","requests")}),idea.length>0&&el("button",{class:"btn quiet",type:"button",text:"See all ideas",onclick:()=>go("home","ideas")}),!dirs&&btnTo("Make a request",requestDlg,true)));
 }
 function viewRequests(){
   const dirs=lvl()>=2, all=reqs().sort((a,b)=>b.at-a.at), old=x=>dirs?!["open","back"].includes(x.status):x.status==="closed", L=S.cat==="old"?all.filter(old):dirs?openReqs().concat(all.filter(r=>r.status==="back")):all.filter(r=>!old(r));
@@ -1479,12 +1486,12 @@ function homeManager(){
 }
 function homeChef(){
   const mi=menuIngs(), um=mi.size?mi:usageMap(), used=S.ingredients.filter(i=>um.has(i.id)), todo=used.filter(i=>!labelChecked(i)), noM=S.recipes.filter(r=>onMenu(r)&&!r.method).length;
-  const prep=S.recipes.filter(r=>r.prepPar>0), pe=entriesOf(today()).filter(e=>e.kind==="prep"&&e.done).length;
+  const prep=S.recipes.filter(r=>r.prepPar>0), pe=entriesOf(today()).filter(e=>e.kind==="prep"&&e.done&&!Prep.isMark(e.key)).length, pt=Prep.tally(today());
   return [el("h2",{text:"Food safety"}),homeChecks(),
     el("div",{class:"bar"},clockBtn(),btnTo("Log a probe reading",()=>tempDlg({probe:true})),btnTo("Temperatures",()=>openList(today(),"temps")),btnTo("Report a problem",problemDlg)),
     el("div",{class:"tiles"},
       tile("Allergen labels checked",(used.length-todo.length)+" of "+used.length,mi.size?"for what’s on the menu":"for ingredients in the recipes",()=>go("menu","ingredients","noalg")),
-      tile("Prep done",prep.length?pe+" of "+prep.length:"No prep list yet",prep.length?"":"open a recipe and tap “Keep ready each day”",()=>go("kitchen","prep"))),
+      tile("Prep done",(pt.done+pe)+" of "+(pt.all+prep.length),pt.all+prep.length?"":"nothing marked on today’s sheet yet",()=>go("kitchen","prep"))),
     todo.length?el("div",{class:"bar"},btnTo("Check the next label",()=>ingDlg(todo[0],todo.slice(1).map(i=>i.id)))):null,
     el("h2",{text:"Needs your attention"}),alertRows(alerts()),planCard(),requestCard(),
     noM?el("p",{class:"muted"},noM+" dishes on the menu have no method written. ",btnTo("Open recipes",()=>go("menu","recipes"))):null];
@@ -1497,7 +1504,7 @@ function homeTeam(){
 function viewHome(){
   if(lvl()>=2&&Day.on()) return Day.page();
   const h=new Date().getHours(), v={D:homeDirector,M:homeManager,C:homeChef,T:homeTeam}[role()]();
-  return [el("div",{class:"hello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),el("div",{class:"muted",text:longDate(today())}),lvl()>=2&&el("p",{class:"dayline",text:Fam.first()?"At the café: "+dayLine().replace(/^N/,"n"):dayLine()})),Fam.first()&&Fam.card(),lvl()>=2&&Day.bar(),...More.unread(),...v];
+  return [el("div",{class:"hello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),el("div",{class:"muted",text:longDate(today())}),lvl()>=2&&el("p",{class:"dayline",text:Fam.first()?"At the café: "+dayLine().replace(/^N/,"n"):dayLine()}),Quote.home()),Fam.first()&&Fam.card(),lvl()>=2&&Day.bar(),...More.unread(),...v];
 }
 function viewOverview(){
   if(!figs()) return [el("h2",{text:"The last 7 days"}),hiddenNote(),el("h2",{text:"Needs your attention"}),alertRows(alerts())];
@@ -1558,7 +1565,7 @@ function viewSetup(){
   const mails=el("input",{type:"text",value:(S.settings.alertEmails||[]).join(", "),placeholder:"one or more email addresses"}), on=el("input",{type:"checkbox",checked:!!S.settings.alertsOn});
   const od=S.settings.openDays||[], dayBox=DAYS.map((t,i)=>{const v=(i+1)%7; return [v,el("input",{type:"checkbox",checked:od.includes(v)}),t];});
   const by=el("input",{type:"text",inputmode:"numeric",value:String(S.settings.openBy||10)}), cb=el("input",{type:"text",inputmode:"numeric",value:String(S.settings.closeBy||18)}), from=el("input",{type:"date",value:S.settings.alertsFrom||""});
-  out.push(el("h2",{text:"Email alerts"}),el("p",{class:"muted",text:"A problem emails you straight away. Missed checks, missed temperatures and a forgotten weekly order email you once that day. So does a job with a reminder on it, and anything about to run out or due a service. A new request is emailed with what it says, as it comes in. For staffing requests and time off, the reasons stay in HQ. What the team changed is emailed once each evening. A round-up comes on Mondays. Nothing about HR, home jobs or amounts of money is ever emailed."}),
+  out.push(el("h2",{text:"Email alerts"}),el("p",{class:"muted",text:"A problem emails you straight away. Missed checks, missed temperatures and a forgotten weekly order email you once that day. So does a job with a reminder on it, and anything about to run out or due a service. A new request or idea is emailed with what it says, as it comes in. For staffing requests and time off, the reasons stay in HQ. What the team changed is emailed once each evening. A round-up comes on Mondays. Nothing about HR, home jobs or amounts of money is ever emailed."}),
     el("label",{class:"c"},on,"Send email alerts"),field("Send them to",mails),el("p",{text:"Days we’re open"}),el("div",{class:"chips"},dayBox.map(x=>el("label",{class:"c"},x[1],x[2]))),
     el("div",{class:"two"},field("Opening checks done by (hour, 24h)",by),field("Closing checks done by (hour, 24h)",cb)),field("Start missed-check alerts from",from),
     el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Save alerts",onclick:async()=>{ const list=mails.value.split(/[,;\s]+/).filter(Boolean); if(on.checked&&!list.length){toast("Add an email address first."); return;} const hr=(n,d)=>{const v=num(n.value); return v!=null&&v>=0&&v<=23?Math.round(v):d;};
@@ -1583,7 +1590,7 @@ function viewSetup(){
 }
 
 /* ---------- shell ---------- */
-const VIEWS={hrhome:()=>Hr.home(),starters:()=>Hr.starters(),home:viewHome,family:()=>Fam.view(),todos:viewTodos,requests:viewRequests,social:()=>Social.view(),weekrep:()=>Week.report(),today:viewToday,prep:viewPrep,bills:()=>Bills.view(),onmenu:viewOnMenu,roles:viewRoles,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:viewLog,leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,hrdocs:()=>Hr.docs(),training:()=>Hr.training(),sheets:()=>Hr.sheets(),board:()=>More.board(),gear:()=>More.gear(),plan:()=>More.plan(),tips:()=>More.tips(),holiday:()=>Holiday.view(),overview:viewOverview,sales:viewSales,records:viewRecords,files:()=>Docs.view(),setup:viewSetup};
+const VIEWS={hrhome:()=>Hr.home(),starters:()=>Hr.starters(),home:viewHome,family:()=>Fam.view(),todos:viewTodos,requests:viewRequests,ideas:()=>Ideas.view(),social:()=>Social.view(),weekrep:()=>Week.report(),today:viewToday,prep:()=>Prep.view(),bills:()=>Bills.view(),onmenu:viewOnMenu,roles:viewRoles,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:viewLog,leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,hrdocs:()=>Hr.docs(),training:()=>Hr.training(),sheets:()=>Hr.sheets(),board:()=>More.board(),gear:()=>More.gear(),plan:()=>More.plan(),tips:()=>More.tips(),holiday:()=>Holiday.view(),overview:viewOverview,sales:viewSales,records:viewRecords,files:()=>Docs.view(),setup:viewSetup};
 function go(group,tab,cat){ guard(()=>{ if(tab==="today") S.ck=cat==="temps"?{page:"list",day:today(),list:"temps"}:{page:"week"}; go2(group,tab,tab==="today"?"":cat); }); }
 function go2(group,tab,cat){S.group=group; S.tab=tab; S.q=""; S.cat=cat||""; S.sup=""; render(); window.scrollTo(0,0);}
 function render(soft){
@@ -1620,7 +1627,7 @@ $("dlg").addEventListener("click",e=>{ if(e.target===$("dlg")) closeDlg(); });
 window.addEventListener("beforeprint",()=>{ const d=$("dlg").querySelector(".dlg"), r=RecipePage.paper(); $("print").replaceChildren(...($("dlg").open&&d?[d.cloneNode(true)]:r?[el("div",{class:"dlg"},r.cloneNode(true))]:[])); });
 window.addEventListener("afterprint",()=>$("print").replaceChildren());
 /* ---------- talking to the Google Sheet ---------- */
-const SMAP={days:"days",stock:"stock",rota:"rota",staff:"staff",orders:"orders",leave:"leave",todos:"todos",requests:"requests",suppliers:"suppliers",cashups:"cashups",banking:"banking",sales:"sales",signoffs:"signoffs",deliveries:"deliveries",files:"files",ncass:"ncass",algchanges:"algchanges",feedback:"feedback",hr:"hr",hrlog:"hrlog",people:"people",posts:"posts",gear:"gear",tips:"tips",hols:"hols",mails:"mails",family:"family",plan:"plan"};
+const SMAP={days:"days",stock:"stock",rota:"rota",staff:"staff",orders:"orders",leave:"leave",todos:"todos",requests:"requests",ideas:"ideas",suppliers:"suppliers",cashups:"cashups",banking:"banking",sales:"sales",signoffs:"signoffs",deliveries:"deliveries",files:"files",ncass:"ncass",algchanges:"algchanges",tweaks:"tweaks",feedback:"feedback",hr:"hr",hrlog:"hrlog",people:"people",posts:"posts",gear:"gear",tips:"tips",hols:"hols",mails:"mails",family:"family",plan:"plan"};
 const SLIST=["team","units","checks","dishes","ingredients","recipes"];
 const Hub=(()=>{
   const store={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch(e){}}};
@@ -1643,12 +1650,12 @@ const Hub=(()=>{
     revs=r.revs; S.mayNote="feedback" in r.revs&&!(S.me&&S.me.look); if(r.practiceMade!=null) S.practiceMade=r.practiceMade; S.backup=r.backup||null; S.hrDown=r.hrDown||""; S.hrUrl=r.hrUrl||"";
     for(const c of SLIST) if(r.data[c]) S[c]=Object.keys(r.data[c]).map(id=>Object.assign({id:id},r.data[c][id])).sort((a,b)=>c==="checks"||c==="units"?0:(a.name||a.text||"").localeCompare(b.name||b.text||"")); /* checks and fridges stay in the order of the sheet */
     for(const c in SMAP) if(r.data[c]) S[c]=older&&(c==="days"||c==="deliveries")?Object.assign({},older[c],r.data[c]):r.data[c];
-    if(r.data.settings){ S.settings=r.data.settings.main||{}; S.costImport=r.data.settings.costingImport||null; }
+    if(r.data.settings){ S.settings=r.data.settings.main||{}; S.prepSheet=r.data.settings.prepsheet||null; S.costImport=r.data.settings.costingImport||null; }
     S.imap=new Map(S.ingredients.map(i=>[i.id,i])); S.rmap=new Map(S.recipes.map(x=>[x.id,x])); calcCache=new Map();
     /* put back anything still waiting to save, so a tick never flickers off */
     queue.forEach(q=>{ if(q.op.op!=="entry"||!sameP(q.p,now())) return; const k=q.op.day||dayKey(new Date(q.op.at)), d=S.days[k]=S.days[k]||{day:k,entries:{}}; if(q.op.data===null) delete d.entries[q.op.key]; else d.entries[q.op.key]=Object.assign({},q.op.data,{by:q.by.name,byId:q.by.id,at:q.op.at}); });
   }
-  function forget(){ revs=null; older=null; S.inv=null; S.invTried=false; ["todos","requests","deliveries","orders","suppliers","cashups","staff","sales","feedback","hr","hrlog","people","posts","gear","tips","hols","mails","family","plan"].forEach(c=>{S[c]={};}); S.banking=null; S.bankWk=null; S.costImport=null; if(typeof Fam!=="undefined") Fam.reset(); S.backup=null; S.hrDown=""; S.hrUrl=""; if(typeof Hr!=="undefined") Hr.leave(); }
+  function forget(){ revs=null; older=null; S.inv=null; S.invTried=false; ["files","todos","requests","tweaks","ideas","deliveries","orders","suppliers","cashups","staff","sales","feedback","hr","hrlog","people","posts","gear","tips","hols","mails","family","plan"].forEach(c=>{S[c]={};}); S.banking=null; S.bankWk=null; S.costImport=null; S.prepSheet=null; if(typeof Fam!=="undefined") Fam.reset(); S.backup=null; S.hrDown=""; S.hrUrl=""; if(typeof Hr!=="undefined") Hr.leave(); }
   function online(ok){ if(S.offline===!ok) return; S.offline=!ok; render(true); }
   function problem(r){ /* true if it was dealt with */
     if(r.ok) return false;
@@ -1720,7 +1727,7 @@ function viewGate(){
   if(S.gate==="setup0"||S.gate==="noapi") return wrap(el("p",{text:"HQ isn’t connected to its Google Sheet yet."}));
   return wrap(Quote.line(),el("p",{class:"muted",style:"text-align:center",text:"Opening HQ…"}));
 }
-S.gate="loading"; S.me=null; S.offline=false; render(); Hub.hello();
+S.gate="loading"; S.me=null; S.offline=false; render(); if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",()=>Hub.hello()); else Hub.hello(); /* the other files load after this one */
 setInterval(()=>{ if(!document.hidden) Hub.sync(); },60000);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) Hub.sync(); });
 window.addEventListener("online",()=>Hub.sync());

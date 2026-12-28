@@ -60,13 +60,13 @@ const Alg=(()=>{
 
   /* ---------- one dish ---------- */
   function panel(d){
-    const r=d.src==="recipe"?d.raw:null, edit=!!r&&mayEdit(), c=r?recipeCalc(r):null, also=new Set(r&&r.also||[]), held=r&&r.held||{}, heldAll=(held.contains||[]).concat(held.may||[]), own=r&&waitFor("recipes",r.id);
+    const r=d.src==="recipe"?d.raw:null, edit=!!r&&mayEdit(), c=r?recipeCalc(r):null, also=new Set(r&&r.also||[]), held=r&&r.held||{}, asked=r&&r.asked||[], heldAll=(held.contains||[]).concat(held.may||[]), own=r&&waitFor("recipes",r.id);
     const from={}, mays={}; if(r) (r.lines||[]).forEach(l=>{ const o=l.k==="r"?recById(l.id):l.k==="i"?ingById(l.id):null, n=o?o.name:l.n||"an old item", x=calcRecipe({name:n,lines:[l]},ingById,recById); x.contains.forEach(k=>(from[k]=from[k]||new Set()).add(n)); x.may.forEach(k=>(mays[k]=mays[k]||new Set()).add(n)); });
     const list=s=>{ const n=[...s]; return n.slice(0,3).join(", ")+(n.length>3?" and "+(n.length-3)+" more":""); };
     const boxes=ALLERGENS.map(([k,t])=>{
       const keep=heldAll.includes(k)&&!from[k], box=edit?el("input",{type:"checkbox",onchange:()=>{ box.checked?also.add(k):also.delete(k); draw(); }}):null, why=el("span",{class:"small muted"}), node=el(edit?"label":"div",{class:"alg"},box,el("span",null,el("span",{text:t}),why));
-      const draw=()=>{ const yes=d.contains.includes(k)&&!(r&&(r.also||[]).includes(k)&&!from[k]&&!keep)||also.has(k), may=!yes&&d.may.includes(k); if(box){ box.checked=yes; box.disabled=!!from[k]||(keep&&!also.has(k)); }
-        node.className="alg"+(yes?" yes":may?" may":""); why.textContent=from[k]?"In "+list(from[k]):keep&&!also.has(k)?(own?"Stays on until it’s signed off":"Kept on when it was signed off"):also.has(k)?"Added by hand":yes?"Contains":may?"May contain"+(mays[k]?", from "+list(mays[k]):""):d.checked?"Not in it":"Not known yet"; };
+      const draw=()=>{ const yes=d.contains.includes(k)&&!(r&&(r.also||[]).includes(k)&&!from[k]&&!keep)||also.has(k), may=!yes&&d.may.includes(k); if(box){ box.checked=yes; box.disabled=!!from[k]||((keep||asked.includes(k))&&!also.has(k)); }
+        node.className="alg"+(yes?" yes":may?" may":""); why.textContent=from[k]?"In "+list(from[k]):keep&&!also.has(k)?(own?"Stays on until it’s signed off":"Kept on when it was signed off"):also.has(k)?"Added by hand":asked.includes(k)?"Suggested, and waiting for an answer":yes?"Contains":may?"May contain"+(mays[k]?", from "+list(mays[k]):""):d.checked?"Not in it":"Not known yet"; };
       draw(); return node; });
     const ids=c?[...c.ids].map(ingById).filter(Boolean).sort((a,b)=>labelChecked(a)-labelChecked(b)||a.name.localeCompare(b.name)):[], extra=c?[...c.unknown]:[];
     const ings=r&&el("section",{class:"algins"},el("h3",{text:"What goes in it"}),el("p",{class:"small muted",text:edit?"Tap one to answer its allergens from the packet. That updates every dish it’s in.":"Each packet has to be read before this dish counts as checked."}),

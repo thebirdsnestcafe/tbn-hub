@@ -32,5 +32,7 @@ const Quote=(()=>{
     "Spread your wings today."];
   let n=Math.floor(Math.random()*LINES.length);
   try{ const last=+localStorage.getItem("tbn-quote"); if(localStorage.getItem("tbn-quote")!==null&&last===n) n=(n+1)%LINES.length; localStorage.setItem("tbn-quote",String(n)); }catch(e){} /* never the same one twice running */
-  return {LINES,line:()=>el("p",{class:"quote",text:LINES[n]})};
+  /* Home keeps one line all day, so it doesn't change while people work. The next day brings the next one. */
+  const home=()=>el("p",{class:"homeq",text:LINES[Math.round(keyDate(today()).getTime()/864e5)%LINES.length]});
+  return {LINES,home,line:()=>el("p",{class:"quote",text:LINES[n]})};
 })();
