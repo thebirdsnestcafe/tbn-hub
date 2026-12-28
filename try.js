@@ -45,13 +45,13 @@ const Try=(()=>{
   ["pointerdown","mousedown","touchstart"].forEach(k=>document.addEventListener(k,e=>{ if(on&&!(e.target.closest&&e.target.closest("#try,#noteDlg"))){ e.stopPropagation(); if(k==="mousedown") e.preventDefault(); } },{capture:true,passive:false}));
   document.addEventListener("click",e=>{ if(!on||(e.target.closest&&e.target.closest("#try,#noteDlg"))) return; e.preventDefault(); e.stopPropagation(); write(target(e)); },true);
   /* What was tapped, in words. Never what someone typed into a box. */
-  function describe(n){
+  function describe(n){ if(Fam.hush(n)) return "Something on the home rota";
     if(!n) return "The whole page"; const tidy=s=>String(s||"").replace(/\s+/g," ").trim();
     const f=n.matches("input,select,textarea")?n.closest("label"):null; const t=n.matches(".dlg")?"Pop-up: "+tidy(n.querySelector("h2").textContent):f?"Box: "+tidy((f.querySelector("span")||{}).textContent):tidy(n.getAttribute("aria-label")||n.innerText||n.getAttribute("alt")||"");
     return (t||(n.closest("svg,.chart")?"The chart":n.tagName.toLowerCase())).slice(0,160);
   }
   function path(n){ const out=[]; for(;n&&n!==document.body&&out.length<6;n=n.parentElement){ out.unshift(n.tagName.toLowerCase()+(n.id?"#"+n.id:typeof n.className==="string"&&n.className?"."+n.className.replace(/\bhot\b/,"").trim().split(/\s+/).join("."):"")); } return out.join(" > "); }
-  const pageName=()=>{ const g=NAV.find(x=>x[0]===S.group), t=g&&g[2].find(x=>x[0]===S.tab), d=$("dlg").open&&$("dlg").querySelector("h2"); return (g?g[1]:"")+(t&&t[1]!==(g&&g[1])?", "+t[1]:"")+(d?", "+d.textContent:""); };
+  const pageName=()=>{ const g=NAV.find(x=>x[0]===S.group), t=g&&g[2].find(x=>x[0]===S.tab), d=$("dlg").open&&$("dlg").querySelector("h2"); return (g?g[1]:"")+(t&&t[1]!==(g&&g[1])?", "+t[1]:"")+(d?", "+(Fam.hush()?"home rota":d.textContent):""); };
   function write(n){
     if(hot) hot.classList.remove("hot"); const what=describe(n), where=path(n), page=pageName(), t=el("textarea",{maxlength:"2000",rows:"5",placeholder:"What should change, or what went wrong?"});
     const kinds=el("div",{class:"chips"}), draw=()=>kinds.replaceChildren(...Object.keys(KINDS).map(k=>el("button",{class:"chip",type:"button","aria-pressed":String(k===kind),text:KINDS[k],onclick:()=>{ kind=k; draw(); }}))); draw();

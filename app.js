@@ -21,14 +21,14 @@ const PACK_UNITS={g:["g",1],kg:["g",1000],ml:["ml",1],l:["ml",1000],each:["each"
 const WASTE_REASONS=["Out of date","Spoiled","Dropped or spilt","Made too much","Sent back by customer","Other"];
 const DAYS=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const ROLES={Team:0,Chef:1,Manager:1,Director:2};
-/* Who gets each page, by the first letter of their role. "-" is nobody signed in, "$" needs costs, "c" needs the cash-up, "o" is the one person the server names. */
+/* Who gets each page, by the first letter of their role. "-" is nobody signed in, "$" needs costs, "c" needs the cash-up, "o" is the one person the server names, "f" is the two who share the home rota. */
 const ALL="-TCMD";
 /* The café books time off in RotaCloud, so Time off is hidden for everyone. Nothing is deleted. Set this to true to bring it back. */
 /* Clocking in and out isn’t used for now. Old records are kept, and setting this back to true brings the buttons and Timesheets back. */
 const CLOCK=window.TBN_CLOCK===true;
 const TIMEOFF=window.TBN_TIMEOFF===true;
 const NAV=[
- ["home","Home",[["home","Home","TCMD"],["todos","To-do list","TCMD"],["requests","Requests","CMD"],["social","Social media","D"],["board","Noticeboard","TCMD"]]],
+ ["home","Home",[["home","Home","TCMD"],["family","Home rota","f"],["todos","To-do list","TCMD"],["requests","Requests","CMD"],["social","Social media","D"],["board","Noticeboard","TCMD"]]],
  ["kitchen","Kitchen",[["today","Daily checks",ALL],["prep","Prep",ALL],["allergens","Allergens",ALL],["log","Log book",ALL],["gear","Equipment log","CMD"],["plan","Food safety plan","p"]]],
  ["stock","Stock",[["count","Count",ALL],["waste","Waste",ALL],["sunday","Weekly order","CMD"],["orders","Low stock","CMD"],["suppliers","Suppliers","CMD"]]],
  ["menu","Menu",[["onmenu","On the menu","CMD"],["menugp","Menu profit","$"],["recipes","Recipes","CMD"],["subs","Sub-recipes","CMD"],["ingredients","Ingredients","CMD"],["prices","Prices","$"],["bills","Invoices","D"],["tocheck","To check","CMD"]]],
@@ -39,7 +39,7 @@ const NAV=[
 /* ---------- state ---------- */
 const S={db:null,user:null,canEdit:false,confirmed:false,slow:false,dead:false,
   team:[],units:[],checks:[],dishes:[],ingredients:[],recipes:[],days:{},stock:{},staff:{},sales:{},rota:{},settings:{},
-  whoId:null,group:"kitchen",tab:"today",avoid:new Set(),open:new Set(),week:0,q:"",cat:"",sup:"",sort:"gap",inv:null,invTried:false,orders:{},sun:null,todos:{},requests:{},leave:{},cashups:{},signoffs:{},deliveries:{},files:{},ncass:{},algchanges:{},people:{},hr:{},hrlog:{},posts:{},gear:{},tips:{},hols:{},mails:{},plan:{},backup:null,rev:null,ck:{page:"week"},ckView:"0",ckAdd:{},ckOpen:new Set(),draft:null,sig:null,suppliers:{},banking:null,costImport:null,imap:new Map(),rmap:new Map()};
+  whoId:null,group:"kitchen",tab:"today",avoid:new Set(),open:new Set(),week:0,q:"",cat:"",sup:"",sort:"gap",inv:null,invTried:false,orders:{},sun:null,todos:{},requests:{},leave:{},cashups:{},signoffs:{},deliveries:{},files:{},ncass:{},algchanges:{},people:{},hr:{},hrlog:{},posts:{},gear:{},tips:{},hols:{},mails:{},family:{},plan:{},backup:null,rev:null,ck:{page:"week"},ckView:"0",ckAdd:{},ckOpen:new Set(),draft:null,sig:null,suppliers:{},banking:null,costImport:null,imap:new Map(),rmap:new Map()};
 const $=id=>document.getElementById(id);
 function el(tag,props,...kids){
   const n=document.createElement(tag);
@@ -81,7 +81,7 @@ function lvl(){return S.me?S.me.lvl:0;}
 const role=()=>S.me?S.me.role.charAt(0):"-";
 const boss=()=>role()==="M"||role()==="D"; /* runs the team: rota, time off, hours */
 const costs=()=>!!(S.me&&S.me.costs); /* the server decides. Without it the figures are never sent, so these screens leave them out */
-const mayOpen=t=>t[2]==="$"?costs():t[2]==="c"?!!(S.me&&S.me.cash):t[2]==="h"?typeof Hr!=="undefined"&&!!S.me&&Hr.may(t[0]):t[2]==="o"?!!(S.me&&S.me.hols):t[2]==="p"?Object.keys(S.plan||{}).length>0:t[2].includes(role());
+const mayOpen=t=>t[2]==="$"?costs():t[2]==="c"?!!(S.me&&S.me.cash):t[2]==="h"?typeof Hr!=="undefined"&&!!S.me&&Hr.may(t[0]):t[2]==="o"?!!(S.me&&S.me.hols):t[2]==="f"?!!(S.me&&S.me.fam):t[2]==="p"?Object.keys(S.plan||{}).length>0:t[2].includes(role());
 const targetGP=()=>(S.settings.targetGP||70)/100;
 const vatOn=()=>S.settings.vat!==false;
 function checkList(){
@@ -142,7 +142,7 @@ async function delDoc(col,id){ return !!await save([{op:"del",col:col,id:id}]); 
 
 /* ---------- dialogs ---------- */
 function openDlg(title,body,actions,wide){
-  const d=$("dlg"); d.classList.toggle("wide",!!wide); d.replaceChildren(el("div",{class:"dlg"},el("h2",{text:title}),Try.strip(),body,el("div",{class:"bar"},actions)));
+  const d=$("dlg"); d.classList.toggle("wide",!!wide); delete d.dataset.home; d.replaceChildren(el("div",{class:"dlg"},el("h2",{text:title}),Try.strip(),body,el("div",{class:"bar"},actions)));
   if(!d.open) d.showModal();
   d.querySelectorAll(".dlg>.bar .btn").forEach(b=>b.addEventListener("click",()=>{ Hub.busyBtn=b; },true));
 }
@@ -1255,6 +1255,7 @@ const whenWord=o=>[o.due&&(o.due===today()?"Today":o.due===addDays(today(),1)?"T
 /* The round + button. For directors it is a list of things to add. Everyone else goes straight to adding a job. */
 const SHORTCUTS=[
   ["A to-do","Type it and when, like “bins Tuesday 7pm”",()=>quickDlg()],
+  ["Something for home","Who’s doing what for the family. Only you two see it",()=>Fam.quick(),()=>Fam.on()],
   ["A new dish","Opens a blank recipe. Nobody else sees it until it’s finished",()=>recipeDlg(null,"dish"),()=>!!S.me.prices],
   ["An ingredient","Name, pack size and price",()=>ingDlg()],
   ["An invoice","Drop in the PDFs, or pick them",()=>Bills.add(),()=>!!S.me.prices&&Bills.ready],
@@ -1465,7 +1466,7 @@ function costCard(){
 }
 function homeDirector(){
   const o=(n,x)=>{ if(x) x.style.order=n; return x; };
-  return [el("div",{class:"cols"},el("div",null,o(1,mondayCard()),o(2,planCard()),o(3,requestCard()),o(3,Mails.card()),o(6,weekAhead())),el("div",null,o(4,salesCard()),o(4,Day.sellers()),o(4,Week.card()),o(5,costCard()),el("h2",{text:"In the café today"}),homeChecks(),el("h3",{text:"Who’s on",style:"margin:1.2rem 0 .4rem"}),homeOn(),el("h2",{text:"Needs your attention"}),alertRows(alerts()),Changes.card()))];
+  return [el("div",{class:"cols"},el("div",null,o(1,mondayCard()),!Fam.first()&&o(2,Fam.card()),o(2,planCard()),o(3,requestCard()),o(3,Mails.card()),o(6,weekAhead())),el("div",null,o(4,salesCard()),o(4,Day.sellers()),o(4,Week.card()),o(5,costCard()),el("h2",{text:"In the café today"}),homeChecks(),el("h3",{text:"Who’s on",style:"margin:1.2rem 0 .4rem"}),homeOn(),el("h2",{text:"Needs your attention"}),alertRows(alerts()),Changes.card()))];
 }
 function homeManager(){
   const so=dayClosed(today());
@@ -1494,7 +1495,7 @@ function homeTeam(){
 function viewHome(){
   if(lvl()>=2&&Day.on()) return Day.page();
   const h=new Date().getHours(), v={D:homeDirector,M:homeManager,C:homeChef,T:homeTeam}[role()]();
-  return [el("div",{class:"hello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),el("div",{class:"muted",text:longDate(today())}),lvl()>=2&&el("p",{class:"dayline",text:dayLine()})),lvl()>=2&&Day.bar(),...More.unread(),...v];
+  return [el("div",{class:"hello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),el("div",{class:"muted",text:longDate(today())}),lvl()>=2&&el("p",{class:"dayline",text:Fam.first()?"At the café: "+dayLine().replace(/^N/,"n"):dayLine()})),Fam.first()&&Fam.card(),lvl()>=2&&Day.bar(),...More.unread(),...v];
 }
 function viewOverview(){
   if(!figs()) return [el("h2",{text:"The last 7 days"}),hiddenNote(),el("h2",{text:"Needs your attention"}),alertRows(alerts())];
@@ -1580,7 +1581,7 @@ function viewSetup(){
 }
 
 /* ---------- shell ---------- */
-const VIEWS={hrhome:()=>Hr.home(),starters:()=>Hr.starters(),home:viewHome,todos:viewTodos,requests:viewRequests,social:()=>Social.view(),weekrep:()=>Week.report(),today:viewToday,prep:viewPrep,bills:()=>Bills.view(),onmenu:viewOnMenu,roles:viewRoles,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:viewLog,leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,hrdocs:()=>Hr.docs(),training:()=>Hr.training(),sheets:()=>Hr.sheets(),board:()=>More.board(),gear:()=>More.gear(),plan:()=>More.plan(),tips:()=>More.tips(),holiday:()=>Holiday.view(),overview:viewOverview,sales:viewSales,records:viewRecords,files:()=>Docs.view(),setup:viewSetup};
+const VIEWS={hrhome:()=>Hr.home(),starters:()=>Hr.starters(),home:viewHome,family:()=>Fam.view(),todos:viewTodos,requests:viewRequests,social:()=>Social.view(),weekrep:()=>Week.report(),today:viewToday,prep:viewPrep,bills:()=>Bills.view(),onmenu:viewOnMenu,roles:viewRoles,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:viewLog,leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,hrdocs:()=>Hr.docs(),training:()=>Hr.training(),sheets:()=>Hr.sheets(),board:()=>More.board(),gear:()=>More.gear(),plan:()=>More.plan(),tips:()=>More.tips(),holiday:()=>Holiday.view(),overview:viewOverview,sales:viewSales,records:viewRecords,files:()=>Docs.view(),setup:viewSetup};
 function go(group,tab,cat){ guard(()=>{ if(tab==="today") S.ck=cat==="temps"?{page:"list",day:today(),list:"temps"}:{page:"week"}; go2(group,tab,tab==="today"?"":cat); }); }
 function go2(group,tab,cat){S.group=group; S.tab=tab; S.q=""; S.cat=cat||""; S.sup=""; render(); window.scrollTo(0,0);}
 function render(soft){
@@ -1617,7 +1618,7 @@ $("dlg").addEventListener("click",e=>{ if(e.target===$("dlg")) closeDlg(); });
 window.addEventListener("beforeprint",()=>{ const d=$("dlg").querySelector(".dlg"), r=RecipePage.paper(); $("print").replaceChildren(...($("dlg").open&&d?[d.cloneNode(true)]:r?[el("div",{class:"dlg"},r.cloneNode(true))]:[])); });
 window.addEventListener("afterprint",()=>$("print").replaceChildren());
 /* ---------- talking to the Google Sheet ---------- */
-const SMAP={days:"days",stock:"stock",rota:"rota",staff:"staff",orders:"orders",leave:"leave",todos:"todos",requests:"requests",suppliers:"suppliers",cashups:"cashups",banking:"banking",sales:"sales",signoffs:"signoffs",deliveries:"deliveries",files:"files",ncass:"ncass",algchanges:"algchanges",feedback:"feedback",hr:"hr",hrlog:"hrlog",people:"people",posts:"posts",gear:"gear",tips:"tips",hols:"hols",mails:"mails",plan:"plan"};
+const SMAP={days:"days",stock:"stock",rota:"rota",staff:"staff",orders:"orders",leave:"leave",todos:"todos",requests:"requests",suppliers:"suppliers",cashups:"cashups",banking:"banking",sales:"sales",signoffs:"signoffs",deliveries:"deliveries",files:"files",ncass:"ncass",algchanges:"algchanges",feedback:"feedback",hr:"hr",hrlog:"hrlog",people:"people",posts:"posts",gear:"gear",tips:"tips",hols:"hols",mails:"mails",family:"family",plan:"plan"};
 const SLIST=["team","units","checks","dishes","ingredients","recipes"];
 const Hub=(()=>{
   const store={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch(e){}}};
@@ -1636,7 +1637,7 @@ const Hub=(()=>{
   const live=()=>queue.filter(q=>q.session);
   function take(r){
     if(!r.data) return;
-    if(r.me&&S.me){ if(r.me.role!==S.me.role||r.me.costs!==S.me.costs||r.me.cash!==S.me.cash) forget(); S.me=r.me; }
+    if(r.me&&S.me){ if(r.me.role!==S.me.role||r.me.costs!==S.me.costs||r.me.cash!==S.me.cash) forget(); if(!r.me.fam) S.family={}; S.me=r.me; }
     revs=r.revs; S.mayNote="feedback" in r.revs; if(r.practiceMade!=null) S.practiceMade=r.practiceMade; S.backup=r.backup||null; S.hrDown=r.hrDown||""; S.hrUrl=r.hrUrl||"";
     for(const c of SLIST) if(r.data[c]) S[c]=Object.keys(r.data[c]).map(id=>Object.assign({id:id},r.data[c][id])).sort((a,b)=>c==="checks"||c==="units"?0:(a.name||a.text||"").localeCompare(b.name||b.text||"")); /* checks and fridges stay in the order of the sheet */
     for(const c in SMAP) if(r.data[c]) S[c]=older&&(c==="days"||c==="deliveries")?Object.assign({},older[c],r.data[c]):r.data[c];
@@ -1645,7 +1646,7 @@ const Hub=(()=>{
     /* put back anything still waiting to save, so a tick never flickers off */
     queue.forEach(q=>{ if(q.op.op!=="entry"||!sameP(q.p,now())) return; const k=q.op.day||dayKey(new Date(q.op.at)), d=S.days[k]=S.days[k]||{day:k,entries:{}}; if(q.op.data===null) delete d.entries[q.op.key]; else d.entries[q.op.key]=Object.assign({},q.op.data,{by:q.by.name,byId:q.by.id,at:q.op.at}); });
   }
-  function forget(){ revs=null; older=null; S.inv=null; S.invTried=false; ["todos","requests","deliveries","orders","suppliers","cashups","staff","sales","feedback","hr","hrlog","people","posts","gear","tips","hols","mails","plan"].forEach(c=>{S[c]={};}); S.banking=null; S.bankWk=null; S.costImport=null; S.backup=null; S.hrDown=""; S.hrUrl=""; if(typeof Hr!=="undefined") Hr.leave(); }
+  function forget(){ revs=null; older=null; S.inv=null; S.invTried=false; ["todos","requests","deliveries","orders","suppliers","cashups","staff","sales","feedback","hr","hrlog","people","posts","gear","tips","hols","mails","family","plan"].forEach(c=>{S[c]={};}); S.banking=null; S.bankWk=null; S.costImport=null; if(typeof Fam!=="undefined") Fam.reset(); S.backup=null; S.hrDown=""; S.hrUrl=""; if(typeof Hr!=="undefined") Hr.leave(); }
   function online(ok){ if(S.offline===!ok) return; S.offline=!ok; render(true); }
   function problem(r){ /* true if it was dealt with */
     if(r.ok) return false;

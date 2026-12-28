@@ -55,5 +55,15 @@ var algReady=function(c){ return !c.unchecked.size&&!c.unknown.size; };
 /* A monthly review question: which answer is the good one, or "text" for one you type. The last letter of its id says. */
 function mqType(id){ var c=/^nmq\d+[nt]$/.test(id)?String(id).slice(-1):"y"; return c==="n"?"no":c==="t"?"text":"yes"; }
 
+/* Does this thing on the home rota fall on day k (yyyy-mm-dd)? hols are the school holidays, which only stop things marked term. */
+function famFalls(d,k,hols){
+  if(!d.day||k<d.day||(d.until&&k>d.until)) return false; if(!d.repeat) return k===d.day;
+  if(d.term&&(hols||[]).some(function(h){ return k>=h.from&&k<=h.to; })) return false; if(((d.ex||{})[k]||{}).skip) return false;
+  var n=function(x){ var p=x.split("-"); return Date.UTC(+p[0],p[1]-1,+p[2])/864e5; }, a=d.day.split("-").map(Number), b=k.split("-").map(Number), last=new Date(Date.UTC(b[0],b[1],0)).getUTCDate(), dom=b[2]===Math.min(a[2],last);
+  if(d.repeat==="days") return String(d.days).indexOf(String(new Date(k+"T12:00:00Z").getUTCDay()||7))>=0;
+  if(d.repeat==="week") return (n(k)-n(d.day))%7===0; if(d.repeat==="2week") return (n(k)-n(d.day))%14===0;
+  return d.repeat==="month"?dom:d.repeat==="year"?dom&&a[1]===b[1]:false;
+}
+
 /* The café started its sales fresh in 2027. Nothing older is kept here. */
 var SALES_FROM="2027-01-01", TOO_EARLY="Sales on HQ start from 1 January 2027.";
