@@ -42,7 +42,7 @@ const Cal=(()=>{
     Object.keys(days).sort().forEach(k=>{ const en=(days[k]||{}).entries||{}; for(const key in en){ const e=en[key]; if(!e) continue; const [did,sorted]=split(e.action), p={day:k,key:key,e:e,by:e.by,at:e.at,title:e.label||"",wrong:e.reason||"",did:did,sorted:sorted,days:[k]};
       if(e.kind==="temp"){ (runs[e.unit]=runs[e.unit]||[]).push(p); continue; }
       if(e.kind==="off"&&e.list==="temps"){ (runs[e.unit]=runs[e.unit]||[]).push(Object.assign(p,{off:true})); continue; }
-      const bad=e.status==="fail", follow=e.kind==="check"||e.kind==="log"; if(!(follow?bad||e.resolved===false||(e.kind==="log"&&TROUBLE.includes(e.type)):bad&&["problem","probe","cool"].includes(e.kind))) continue;
+      const bad=e.status==="fail", follow=e.kind==="check"||e.kind==="log"||(e.kind==="problem"&&e.resolved!==undefined); if(!(follow?bad||e.resolved===false||(e.kind==="log"&&TROUBLE.includes(e.type)):bad&&["problem","probe","cool"].includes(e.kind))) continue;
       p.same=e.kind==="check"?"c"+key:e.kind==="problem"||(e.kind==="log"&&e.type!=="delivery")?"":e.kind+e.type+e.label;
       if(e.kind==="check") p.title=(CK[e.list]||(e.list==="week"?"Weekly job":e.list==="month"?"Monthly job":"Check"))+": "+e.label;
       if(e.kind==="probe"||e.kind==="cool") p.title=e.label+" "+(e.kind==="cool"?"cooled to":(PROBE_TYPES[e.type]||"").toLowerCase()+" at")+" "+deg(e.value)+(e.kind==="cool"&&e.qty?" in "+e.qty:"");
