@@ -47,7 +47,7 @@ const Simple=(()=>{
     temps:["How to add temperatures",["Tap a fridge or freezer to open it.","Tap “Add new temp”, type the number and save.","Each one needs two readings a day.","Not using one? Turn its switch off."]],
     food:["How to add a food temperature",["Tap the food to open it.","Tap “Add new temp”, type the number and save.","HQ tells you if it’s hot or cold enough."]],
     delivery:["How to check a delivery",["Tap Yes, No or Not applicable for each one.","If it’s No, say what’s wrong and what needs doing.","Press Save when you’ve finished."]],
-    close:["How to close the day",["Answer the question.","Sign the box with your finger.","Press “Close the day”. That locks today’s records."]],
+    close:["How to close the day",["Finish anything it says isn’t done, or say why it can’t be.","Answer the questions, and add a note if you need to.","Sign the box with your finger.","Press “Close the day”. That locks today’s records."]],
     allergens:["A customer asks about allergens",["Tap what they can’t have.","Look for the dish they want.","If it says “Not checked”, read the packets before you answer."]]};
   const steps=k=>el("ol",{class:"how"},HOW[k][1].map(t=>el("li",{text:t})));
   const help=k=>openDlg(HOW[k][0],steps(k),[btnTo("Got it",closeDlg,true)]);
@@ -165,7 +165,7 @@ const Simple=(()=>{
       el("p",{class:"banner"},el("b",{text:so?"This day is closed. ":open?"This day isn’t closed yet. ":any?"This day was never closed. ":"Nothing was written down for this day. "}),so?"Closed by "+stamp(so.by,so.at)+". You can look, but not change it.":open?"You can still fill in what was missed. HQ keeps the date and time you really add it.":any?"It’s more than a week ago, so you can look but not change it.":""),
       (any||open)&&el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:"Checks"}),el("span",{class:"count",text:n+" of "+L.length+" finished"})),L.map(line),
         open&&lvl()>=1&&ckRow(dotOf(false,false),"Close this day","Once everything that can be filled in is done",()=>ck({page:"day",day:k,close:true})),
-        so&&lvl()>=1&&ckRow(dotOf(true,true),"How the day was closed","By "+so.by,()=>ck({page:"day",day:k,close:true})),
+        so&&lvl()>=1&&ckRow(dotOf(true,true),"How the day was closed","By "+so.by+(SignOff.note(so)?" · left a note":""),()=>ck({page:"day",day:k,close:true})),
         open&&more.length>0&&el("div",{class:"cardf"},more.map(l=>btnTo("Add: "+plain(l).toLowerCase(),()=>openList(k,l))))),
       wrong.length>0&&section("What went wrong",wrong.length,wrong.map(e=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{class:"label",text:e.label+(e.value!=null?", "+deg(e.value):"")}),e.reason&&el("div",{class:"small",text:"What was wrong: "+e.reason}),e.action&&el("div",{class:"small",text:"What was done or needs doing: "+e.action}),el("div",{class:"small muted",text:stamp(e.by,e.at)+(e.resolvedBy?" · sorted by "+e.resolvedBy:"")}))))),
       came.length>0&&section("Deliveries",came.length,came.map(d=>ckRow(dotOf(d.done,true),d.supplier,stamp(d.by,d.at),()=>ck({page:"delivery",id:d.id}))))].filter(Boolean);
@@ -174,7 +174,7 @@ const Simple=(()=>{
   /* ---------- everything else ---------- */
   const WHAT={today:["This week’s checks","Look back, finish a missed day, and weekly reviews"],prep:["Prep","Today’s prep sheet, on screen or printed"],allergens:["Allergens","What’s in each dish"],log:["Log book","Everything that’s been written down"],gear:["Equipment log","Repairs and services"],plan:["Food safety plan","How we keep food safe"],count:["Count stock","How much we have left"],waste:["Waste","Write down what was thrown away"],sunday:["Weekly order","Make the order for each supplier"],orders:["Low stock","What’s running out"],suppliers:["Suppliers","Phone numbers and order days"],
     onmenu:["On the menu","Which dishes we’re selling"],recipes:["Recipes","How to make each dish"],subs:["Sub-recipes","Sauces, mixes and bases"],ingredients:["Ingredients","Packs and allergen labels"],tocheck:["To check","Gaps in the recipes"],menugp:["Menu profit","What each dish makes"],prices:["Prices","What ingredients cost"],rota:["Rota","Who’s working when"],roles:["Roles and tasks","Who does what"],leave:["Time off","Ask for a holiday"],times:["Timesheets","Hours worked"],
-    todos:["To-do list","Jobs for you"],requests:["Requests","Ask for something and see the answer"],ideas:["Suggest an idea","What would make HQ better"],board:["Noticeboard","Messages for the team"],cash:["Cash up","Count the till"],records:[EHO,"The records to show an inspector"],files:["Documents","Certificates and policies"],hrdocs:["HR documents","Forms and policies"],training:["Training","Who’s done what"],sheets:["Check sheets","Sheets to print"],starters:["New starters","A checklist for each new person"],hrhome:["HR","Training, new starters and cleaning"]};
+    todos:["To-do list","Jobs for you"],requests:["Requests","Ask for something and see the answer"],ideas:["Suggest an idea","What would make HQ better"],board:["Noticeboard","Messages for the team"],cash:["Cash up","Count the till"],records:[EHO,"Everything an inspector asks for"],files:["Documents","Certificates and policies"],hrdocs:["HR documents","Forms and policies"],training:["Training","Who’s done what"],sheets:["Check sheets","Sheets to print"],starters:["New starters","A checklist for each new person"],hrhome:["HR","Training, new starters and cleaning"]};
   const PARTS=[["Food safety",["today","allergens","log","plan","gear","records","files"]],["Kitchen",["prep","count","waste"]],["Ordering",["sunday","orders","suppliers"]],["Team",["rota","leave","times","roles","board","todos","requests","ideas"]],["Money",["cash"]]];
   const KEEP=["today","log","plan","prep","count","waste"]; /* what stays in plain sight under More. The rest is folded away underneath. */
   const about=p=>p.tab==="today"&&role()==="C"?[WHAT.today[0],"Look back, check a delivery in, or report a problem"]:WHAT[p.tab]||[p.name,""];
@@ -249,5 +249,7 @@ const Simple=(()=>{
   }
   const withHelp=k=>[pointer(k),...VIEWS[k]()];
   function progress(c){ const s=ckItems(c.list).filter(x=>c.day!==today()||mine(c.list,x)||!ckItems(c.list).some(y=>mine(c.list,y))), en=enOf(c.day), draft=draftFor(c.day+"/"+c.list), n=s.filter(q=>draft[q.id]||en["c_"+q.id]).length; return el("span",{class:"tag "+(n===s.length?"ok":"plain"),"aria-live":"polite",text:n+" of "+s.length+" answered"}); }
-  return {on,trying,nameOf:plain,route,nav,view,home,more,jobsPage,dayBar,checksOn:k=>pastPage(k).slice(1)};
+  /* One list, split by whose it is, for the bar everyone sees */
+  const shares=(l,k)=>{ const m=new Map(); items(l,k).forEach(x=>{ const w=names(here(owners(l,x)))||"Anyone", o=m.get(w)||{who:w,n:0,total:0}; o.total++; if(did(l,x,k)) o.n++; m.set(w,o); }); return [...m.values()]; };
+  return {on,trying,shares,nameOf:plain,route,nav,view,home,more,jobsPage,dayBar,checksOn:k=>pastPage(k).slice(1)};
 })();

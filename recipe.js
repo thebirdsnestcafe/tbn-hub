@@ -71,11 +71,11 @@ const RecipePage=(()=>{
   }
   const card=(title,...kids)=>el("section",{class:"card pad1"},el("div",{class:"cardh"},el("h3",{text:title})),el("div",{class:"in stack"},kids));
 
-  function open(rec,asType){
+  function open(rec,asType,from){ /* from: what a new recipe starts filled in with */
     if(!mayBuild()){ if(rec) read(rec); return; }
-    if(page) return leave(()=>open(rec,asType)); closeDlg(); const mine=!!S.me.prices; /* drafts belong to whoever does the costing */
-    const d=rec||{status:mine?"Developing":"",name:"",type:asType||"dish",section:"",portions:1,price:0,lines:[],also:[],method:"",tillName:"",prepPar:0,zeroVat:false,onMenu:false};
-    const me={node:null,save:null,dirty:false,y:window.scrollY}, touch=()=>{ me.dirty=true; };
+    if(page) return leave(()=>open(rec,asType,from)); closeDlg(); const mine=!!S.me.prices; /* drafts belong to whoever does the costing */
+    const d=rec||Object.assign({status:mine?"Developing":"",name:"",type:asType||"dish",section:"",portions:1,price:0,lines:[],also:[],method:"",tillName:"",prepPar:0,zeroVat:false,onMenu:false},from);
+    const me={node:null,save:null,dirty:!!from,y:window.scrollY}, touch=()=>{ me.dirty=true; };
     const name=el("input",{type:"text",maxlength:"80",value:d.name});
     const type=el("select",null,[["dish","Menu item we sell"],["prep","Sub-recipe used in other recipes"]].map(([v,t])=>el("option",{value:v,text:t,selected:d.type===v})));
     const section=el("input",{type:"text",maxlength:"40",value:d.section||"",list:"secs"}), dls=el("datalist",{id:"secs"},[...new Set(S.recipes.map(r=>r.section).filter(Boolean))].sort().map(s=>el("option",{value:s})));
@@ -220,4 +220,4 @@ const RecipePage=(()=>{
 function mayBuild(){ return lvl()>=2&&!Look.on(); }
 function recipeCard(r){ RecipePage.read(r); }
 /* The way in from everywhere else in HQ */
-function recipeDlg(rec,asType){ RecipePage.open(rec,asType); }
+function recipeDlg(rec,asType,from){ RecipePage.open(rec,asType,from); }

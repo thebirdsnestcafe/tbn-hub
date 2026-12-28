@@ -536,3 +536,12 @@ a.btn{text-decoration:none}
 /* the day's line on Home */
 .homeq{margin:.25rem 0 0;color:var(--muted);font:600 .95rem/1.35 var(--display)}
 @media (max-width:23rem){[data-simple="on"] .navg>button{font-size:.68rem}}
+/* signing off a day */ .signgap .in{padding:.2rem 1.1rem 1.1rem} .addone{margin-top:.9rem}
+/* the day's progress, under the top bar on every page */
+.dayprog{padding:0 max(var(--gut),env(safe-area-inset-right,0px)) .5rem max(var(--gut),env(safe-area-inset-left,0px))} .dayprog[hidden]{display:none} @media (min-width:43.75rem){.dayprog{padding-left:var(--gut)}}
+.dayprog button{position:relative;overflow:hidden;display:flex;align-items:center;gap:.6rem;width:100%;min-height:2.75rem;padding:.3rem 1rem;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:700 .95rem/1.2 var(--body);text-align:left} .dayprog button>*{position:relative} .dayprog .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .dayprog .small{font-weight:400}
+.dayprog .fill{position:absolute;inset:0 auto 0 0;background:var(--soft)} .dayprog .go{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)} .dayprog .ok{background:var(--ok-bg);color:var(--ok);border-color:transparent}
+
+/* ---- cost calculator ---- */
+.calc .xcost{margin:.1rem 0 .5rem} .calc .xcost[hidden],.calc .stats[hidden]{display:none} .calc .stats{margin:0;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem} .calc .stat .tv{font-size:clamp(1.15rem,5vw,1.5rem)} .calc .answer p{margin:0}
+@media (min-width:62rem){.calc .answer{position:sticky;top:5.5rem}}

@@ -1,21 +1,23 @@
 "use strict";
 /* ---- The food safety report ----
    A PDF to show or send an inspector: a front page, one page a day, and the signed weekly and monthly reviews.
-   It is made on the device from the records already in HQ. Gaps, late entries and problems are always shown. */
+   It is made on the device from the records already in HQ. Gaps, late entries and problems are always shown.
+   Google makes the monthly one from this same file: tools/build.sh puts it inside Code.gs without its "async" and "await", and src/eho.js hands it HOST, which stands in for the browser. So nothing outside dlg() may use the page. */
 const Rep=(()=>{
+  const HOST=typeof RepHost==="undefined"?null:RepHost;
   const W=595,H=842,M=40,INK="0.10 0.18 0.17",MUTE="0.36 0.43 0.42",TEAL="0.118 0.42 0.392",SOFT="0.863 0.914 0.898",LINE="0.82 0.85 0.84",RED="0.66 0.21 0.15",AMB="0.98 0.94 0.82",WHITE="1 1 1";
   /* ---------- a very small PDF writer ---------- */
   const ODD={"€":128,"‚":130,"„":132,"…":133,"•":149,"–":150,"—":151,"‘":145,"’":146,"“":147,"”":148,"−":45,"\u00a0":32};
   const code=c=>{ const n=c.charCodeAt(0); return n>=32&&n<127||n>=160&&n<256?n:ODD[c]||(c.normalize("NFD").charCodeAt(0)<127&&n>32?c.normalize("NFD").charCodeAt(0):63); };
   const esc=s=>[...String(s)].map(c=>{ const n=code(c); return n===40||n===41||n===92?"\\"+String.fromCharCode(n):String.fromCharCode(n); }).join("");
-  const pen=document.createElement("canvas").getContext("2d");
-  const wide=(s,size,bold)=>{ pen.font=(bold?"bold ":"")+"100px Helvetica, Arial, 'Liberation Sans', sans-serif"; return pen.measureText(String(s).replace(/−/g,"-")).width*size/100; };
+  const pen=HOST?null:document.createElement("canvas").getContext("2d");
+  const wide=(s,size,bold)=>{ if(HOST) return HOST.wide(String(s),bold,code)*size/1000; pen.font=(bold?"bold ":"")+"100px Helvetica, Arial, 'Liberation Sans', sans-serif"; return pen.measureText(String(s).replace(/−/g,"-")).width*size/100; };
   const fit=(s,w,size,bold)=>{ s=String(s==null?"":s); if(wide(s,size,bold)<=w) return s; while(s.length>1&&wide(s+"…",size,bold)>w) s=s.slice(0,-1); return s.trimEnd()+"…"; };
   function wrap(s,w,size,bold){ const out=[]; String(s==null?"":s).split(/\n/).forEach(p=>{ let line=""; p.split(/\s+/).forEach(word=>{ while(wide(word,size,bold)>w){ let n=word.length-1; while(n>1&&wide(word.slice(0,n),size,bold)>w) n--; if(line){ out.push(line); line=""; } out.push(word.slice(0,n)); word=word.slice(n); } const t=line?line+" "+word:word; if(wide(t,size,bold)>w){ out.push(line); line=word; } else line=t; }); out.push(line); }); return out; }
   const n2=v=>(Math.round(v*100)/100).toString();
   const bytes=s=>{ const b=new Uint8Array(s.length); for(let i=0;i<s.length;i++) b[i]=s.charCodeAt(i)&255; return b; };
-  async function squash(b){ if(typeof CompressionStream==="undefined") return null; try{ return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer()); }catch(e){ return null; } }
-  async function logo(){ try{ const i=new Image(); i.src="logo-wide.png"; await i.decode(); const c=document.createElement("canvas"); c.width=i.naturalWidth; c.height=i.naturalHeight; const x=c.getContext("2d"); x.drawImage(i,0,0); x.globalCompositeOperation="source-in"; x.fillStyle="#1A2E2B"; x.fillRect(0,0,c.width,c.height); x.globalCompositeOperation="destination-over"; x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); return {w:c.width,h:c.height,b:bytes(atob(c.toDataURL("image/jpeg",.9).split(",")[1]))}; }catch(e){ return null; } }
+  async function squash(b){ if(HOST) return HOST.squash(b); if(typeof CompressionStream==="undefined") return null; try{ return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer()); }catch(e){ return null; } }
+  async function logo(){ if(HOST) return HOST.logo(); try{ const i=new Image(); i.src="logo-wide.png"; await i.decode(); const c=document.createElement("canvas"); c.width=i.naturalWidth; c.height=i.naturalHeight; const x=c.getContext("2d"); x.drawImage(i,0,0); x.globalCompositeOperation="source-in"; x.fillStyle="#1A2E2B"; x.fillRect(0,0,c.width,c.height); x.globalCompositeOperation="destination-over"; x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); return {w:c.width,h:c.height,b:bytes(atob(c.toDataURL("image/jpeg",.9).split(",")[1]))}; }catch(e){ return null; } }
   async function build(pages,title,art){
     const parts=[], at=[]; let len=0; const put=x=>{ const b=typeof x==="string"?bytes(x):x; parts.push(b); len+=b.length; }, obj=(n,x)=>{ at[n]=len; put(n+" 0 obj\n"); [].concat(x).forEach(put); put("\nendobj\n"); };
     put("%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n"); obj(1,"<</Type/Catalog/Pages 2 0 R/Lang(en-GB)>>");
@@ -75,49 +77,52 @@ const Rep=(()=>{
     const dl=Object.values(S.deliveries).filter(x=>dayKey(new Date(x.at))===k).sort((a,b)=>a.at-b.at); d.title("Deliveries"); if(dl.length) d.table([["Supplier",195],["Time",75],["Checked by",130],["Questions answered",115]],dl.map(x=>{ const no=(x.answers||[]).filter(a=>a.s==="fail"); return {bad:!!no.length,cells:[x.supplier,time(x.at),x.by,(x.answers||[]).length+(x.done?", finished":", not finished")],note:no.map(a=>"No: "+a.t+" "+(a.d||"")+" "+(a.x||"")).join(" ")}; })); else d.para("No deliveries were checked.",{x:M+8,col:MUTE});
     const made=en.filter(e=>["problem","log"].includes(e.kind)||e.kind==="check"&&e.status==="fail"); d.title("Problems and actions"); if(made.length) d.table([["What happened",325],["Time",75],["Who",115]],made.map(e=>({cells:[e.label+(e.value!=null?" "+deg(e.value):""),when(e.at,k),e.by],note:[e.reason&&"What was wrong: "+e.reason+".",e.action&&"What was done: "+e.action+".",e.resolved===false?"Still open.":e.resolvedAt?"Sorted by "+e.resolvedBy+", "+when(e.resolvedAt,k)+".":""].filter(Boolean).join(" ").replace(/\.\./g,".")}))); else d.para("None recorded.",{x:M+8,col:MUTE});
     const sorted=[]; Object.keys(S.days).forEach(o=>{ if(o!==k) entriesOf(o).forEach(e=>{ if(e.resolved&&inDay(e.resolvedAt,k)) sorted.push([o,e]); }); }); if(sorted.length){ d.para("Sorted today, from earlier days:",{x:M+8,bold:true}); sorted.forEach(([o,e])=>d.para(e.label+" (from "+shortDate(o)+"), sorted by "+e.resolvedBy+".",{x:M+8})); }
-    signed(d,DAYQ,so,"This day has not been closed.");
+    (so&&Array.isArray(so.answers)?so.answers:[]).filter(a=>a.id!=="notes").forEach(a=>{ d.para(a.t,{bold:true,size:10}); d.para([a.a?ANS[a.a]:"",a.d].filter(Boolean).join(". "),{after:4,...(a.id==="gaps"||a.a==="no"?{col:RED}:{})}); });
+    signed(d,DAYQ,so&&Array.isArray(so.answers)&&so.answers.some(a=>a.id==="gaps")?Object.assign({},so,{missed:0}):so,"This day has not been closed.");
   }
   function signed(d,q,so,none){
     d.need(so?84+wrap(ANS[so.answer]+(so.details?". "+so.details:""),W-2*M,9.5).length*12.5+(so.missed?16:0):40); d.y+=6; d.para(q,{bold:true,size:10}); if(!so){ d.para(none,{col:RED,bold:true}); return; } d.para(ANS[so.answer]+(so.details?". "+so.details:""),{after:2}); if(so.missed) d.para(so.missed+" list"+(so.missed>1?"s were":" was")+" not finished when this was signed.",{col:RED});
     d.need(56); const y=d.y+1; if(so.signature&&so.signature!=="name") d.ink(so.signature,M,y,.32); else d.text(so.by,M+2,y+28,17,false); d.line(M,M+190,y+38); d.text(so.by,M,y+49,9,true); d.text("Signed "+niceDate(dayKey(new Date(so.at)))+" at "+time(so.at),M+wide(so.by,9,true)+8,y+49,9,false,MUTE); d.y=y+52;
   }
   function review(d,so){ d.page(()=>{ d.y+=14; d.text((so.kind==="week"?"Weekly review: ":"Monthly review: ")+revName(so.kind,so.day),M,d.y+4,16,true); d.y+=16; });
-    if((so.answers||[]).length) d.table([["Question",375],["Answer",140]],so.answers.map(a=>({cells:[a.t,a.a?ANS[a.a]:"See below"],note:a.d||""}))); signed(d,"Has everything that went wrong this "+so.kind+" been put right?",so,""); }
+    if((so.answers||[]).length) d.table([["Question",375],["Answer",140]],so.answers.map(a=>({cells:[a.t,a.a?ANS[a.a]:"See below"],note:a.d&&/because they were ill/.test(a.t)?"The details are private and kept by the café.":a.d||""}))); signed(d,"Has everything that went wrong this "+so.kind+" been put right?",so,""); }
   async function make(o){
     const days=[]; for(let k=o.from;k<=o.to;k=addDays(k,1)) if(has(k)) days.push(k);
     const revs=Object.values(S.signoffs).filter(x=>x.kind!=="day").map(x=>Object.assign({end:x.kind==="week"?addDays(x.day,6):addDays(monthOf(addDays(x.day,31)),-1)},x)).filter(x=>x.end>=o.from&&x.day<=o.to);
     const span=niceDate(o.from)+" to "+niceDate(o.to), d=sheet("The Bird’s Nest Café, Shrewsbury Market Hall. Food safety records, "+span), art=await logo();
     /* front page */
     d.page(null); if(art){ d.art(M,d.y+4,150,150*art.h/art.w); d.y+=150*art.h/art.w+20; }
-    d.y+=18; d.text("Food safety records",M,d.y,24,true); d.y+=22; d.text(span,M,d.y,13,false,TEAL); d.y+=16; d.para("Made on "+longDate(today())+" "+today().slice(0,4)+" at "+time(Date.now())+(who()?" by "+who().name:"")+".",{col:MUTE});
+    d.y+=18; d.text(o.eho?"Inspection pack":"Food safety records",M,d.y,24,true); d.y+=22; d.text(span,M,d.y,13,false,TEAL); d.y+=16; d.para("Made on "+longDate(today())+" "+today().slice(0,4)+" at "+time(Date.now())+(who()?" by "+who().name:"")+"."+(o.eho?" Inside: documents, training, suppliers and probe checks"+(o.alg?", allergens":"")+", the food safety plan, then a page for each day.":""),{col:MUTE});
     const T=days.flatMap(k=>entriesOf(k).filter(e=>e.kind==="temp").map(e=>[k,e])), bad=T.filter(x=>x[1].status==="fail"), closed=days.filter(k=>dayClosed(k)), gaps=[]; for(let k=o.from;k<=o.to&&k<today();k=addDays(k,1)) if(openOn(k)&&!days.includes(k)) gaps.push(k);
     const open=days.flatMap(k=>entriesOf(k).filter(e=>e.resolved===false).map(e=>[k,e])), dls=Object.values(S.deliveries).filter(x=>{ const k=dayKey(new Date(x.at)); return k>=o.from&&k<=o.to; });
     d.title("At a glance"); d.table([["",330],["",185]],[["Days with records",String(days.length)],["Days closed and signed",closed.length+" of "+days.length],["Usual open days with no records (shut, or nothing entered)",String(gaps.length)],["Fridge and freezer readings",String(T.length)],["Readings outside the safe limit",String(bad.length)],["Deliveries checked",String(dls.length)],["Actions still open",String(open.length)],["Weekly and monthly reviews signed",String(revs.length)]]);
     if(bad.length){ d.title("Readings outside the safe limit"); d.table([["Where",195],["Temperature",85],["When",235]],bad.map(([k,e])=>({cells:[e.label,deg(e.value),shortDate(k)+", "+time(e.at)+", "+e.by],note:e.action?"What was done: "+e.action:""}))); }
     if(open.length){ d.title("Actions still open"); d.table([["What",325],["Since",190]],open.map(([k,e])=>({cells:[e.label,shortDate(k)+", "+e.by],note:e.action||""}))); }
     if(gaps.length&&gaps.length<60){ d.title("Usual open days with no records"); d.para(gaps.map(shortDate).join(", ")+".",{x:M+8}); }
-    if(o.docs){ const F=fileList(); if(F.length){ d.title("Documents and certificates"); d.table([["Name",330],["Runs out",185]],F.map(f=>[f.name,f.missing?"Not on file":f.expires?niceDate(f.expires)+(f.expires<today()?" (run out)":""):"No end date"])); }
-      if(boss()&&S.team.length){ d.title("Team training"); const v=x=>x?niceDate(x)+(x<today()?" (run out)":""):"Not entered"; d.table([["Name",195],["Food hygiene, runs out",160],["Allergen training, runs out",160]],S.team.map(m=>{ const s=S.staff[m.id]||{}; return [m.name,v(s.foodHygiene),v(s.allergen)]; })); } }
+    if(o.eho){ const pests=days.flatMap(k=>entriesOf(k).filter(e=>e.kind==="log"&&e.type==="pest").map(e=>({day:k,label:e.label,by:e.by,action:e.action,open:e.resolved===false})));
+      Inspect.records(d,o.eho,{from:o.from,to:o.to,day:niceDate,deg:deg,pests:pests}); }
     if(o.alg){ d.title("Allergens on the menu","From the recipes and ingredient labels in HQ today."); d.table([["Dish",210],["Contains",165],["May contain",140]],allergenItems().sort((a,b)=>a.name.localeCompare(b.name)).map(x=>x.checked?[x.name,x.contains.map(aName).join(", ")||"None of the 14",x.may.map(aName).join(", ")||"–"]:[x.name,"Not checked yet","Not checked yet"])); }
+    if(o.eho) Inspect.plan(d,o.eho,{day:niceDate,dayOf:at=>dayKey(new Date(at))});
     /* the days, with each review after its last day */
     const line=days.map(k=>[k+"a",()=>dayPages(d,k,o.full)]).concat(revs.map(r=>[r.end+(r.kind==="week"?"b":"c"),()=>review(d,r)])).sort((a,b)=>a[0].localeCompare(b[0]));
-    for(let i=0;i<line.length;i++){ line[i][1](); if(i%20===19){ if(o.say) o.say("Making page "+d.pages.length+"…"); await new Promise(r=>setTimeout(r)); } }
-    d.finish(); return {blob:await build(d.pages,"Food safety records, "+span,art),pages:d.pages.length,days:days.length,name:(S.practice?"PRACTICE-":"")+"Birds-Nest-food-safety-"+o.from+"-to-"+o.to+".pdf"};
+    for(let i=0;i<line.length;i++){ line[i][1](); if(i%20===19){ if(o.say) o.say("Making page "+d.pages.length+"…"); if(!HOST) await new Promise(r=>setTimeout(r)); } }
+    d.finish(); return {blob:await build(d.pages,"Food safety records, "+span,art),pages:d.pages.length,days:days.length,name:(S.practice?"PRACTICE-":"")+(o.eho?"Birds-Nest-inspection-pack-":"Birds-Nest-food-safety-")+o.from+"-to-"+o.to+".pdf"};
   }
   /* ---------- choosing and downloading ---------- */
   function dlg(){
-    const from=el("input",{type:"date",max:today(),value:addDays(today(),-27)}), to=el("input",{type:"date",max:today(),value:today()}), full=el("input",{type:"checkbox"}), docs=el("input",{type:"checkbox"}), alg=el("input",{type:"checkbox"}), out=el("p",{class:"muted",role:"status"});
+    const from=el("input",{type:"date",max:today(),value:addDays(today(),-27)}), to=el("input",{type:"date",max:today(),value:today()}), full=el("input",{type:"checkbox"}), docs=el("input",{type:"checkbox",checked:true}), alg=el("input",{type:"checkbox",checked:true}), out=el("p",{class:"muted",role:"status"});
     const quick=[["Last 4 weeks",()=>addDays(today(),-27)],["Last 3 months",()=>addDays(today(),-91)],["This year",()=>today().slice(0,4)+"-01-01"],["Last 12 months",()=>addDays(today(),-364)]];
-    const go=el("button",{class:"btn",type:"button",text:"Make the report",onclick:async()=>{
+    const go=el("button",{class:"btn",type:"button",text:"Make the pack",onclick:async()=>{
       if(!from.value||!to.value||to.value<from.value||to.value>today()){ toast("Check the dates."); return; } if(from.value<addDays(today(),-399)){ toast("Pick up to 13 months at a time."); return; } go.disabled=true; out.textContent="Getting the records…";
       try{ if(from.value<dayKey(daysAgo(34))&&!Hub.covers(from.value)&&!await Hub.history(from.value)){ out.textContent=""; return; }
-        const r=await make({from:from.value,to:to.value,full:full.checked,docs:docs.checked,alg:alg.checked,say:t=>{out.textContent=t;}}); if(!r.days){ out.textContent="There are no records between those dates."; return; }
+        const eho=docs.checked?await EhoPage.about():null; if(docs.checked&&!eho){ out.textContent=""; return; }
+        const r=await make({from:from.value,to:to.value,full:full.checked,eho:eho,alg:alg.checked,say:t=>{out.textContent=t;}}); if(!r.days){ out.textContent="There are no records between those dates."; return; }
         const url=URL.createObjectURL(r.blob), f=new File([r.blob],r.name,{type:"application/pdf"}), share=matchMedia("(pointer:coarse)").matches&&navigator.canShare&&navigator.canShare({files:[f]});
         out.replaceChildren(r.pages+" pages, "+r.days+" days. ",el("a",{class:"btn",href:url,download:r.name,text:"Download the PDF"})," ",share?el("button",{class:"btn ghost",type:"button",text:"Share or save",onclick:()=>navigator.share({files:[f]}).catch(()=>{})}):""); out.querySelector("a").focus();
-      }catch(e){ console.error(e); out.textContent="Couldn’t make the report. Try fewer days."; } finally{ go.disabled=false; } }});
-    openDlg("Report for an inspector",[el("p",{class:"muted",text:"A PDF with a page for each day: checklists, every temperature, deliveries, problems and who signed. Gaps and late entries are shown as they are."}),
+      }catch(e){ console.error(e); out.textContent="Couldn’t make the pack. Try fewer days."; } finally{ go.disabled=false; } }});
+    openDlg("Make an inspection pack",[el("p",{class:"muted",text:"Pick any dates, up to 13 months. You get a PDF with a page for each day: checklists, every temperature, deliveries, problems and who signed. Gaps and late entries are shown as they are."}),
       el("div",{class:"chips"},quick.map(([t,f])=>el("button",{class:"chip pick",type:"button",text:t,onclick:()=>{ from.value=f(); to.value=today(); out.textContent=""; }}))),el("div",{class:"two"},field("From",from),field("To",to)),
-      el("label",{class:"c"},full,"Add every checklist question and answer (longer)"),el("label",{class:"c"},docs,"Add documents and training dates"),el("label",{class:"c"},alg,"Add the allergen list"),out],[go,el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})]);
+      el("label",{class:"c"},full,"Add every checklist question and answer (longer)"),el("label",{class:"c"},docs,"Add the food safety plan, documents, training, suppliers and probe checks"),el("label",{class:"c"},alg,"Add the allergen list"),out],[go,el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})]);
   }
   return {dlg,make};
 })();

@@ -143,5 +143,5 @@ const Tweak=(()=>{
   function note(r){ const n=r&&mayAnswer()?waiting().filter(x=>x.item===r.id).length:0; return n?el("div",{class:"banner"},el("p",{text:n===1?"A change to this has been suggested.":n+" changes to this have been suggested."}),btnTo("Look at "+(n===1?"it":"them"),()=>RecipePage.read(r))):null; }
   function openNews(){ const L=news(); if(!L.length) return; const r=L[0].item&&recById(L[0].item); if(L[0].kind!=="new"&&r) recipeCard(r); else Simple.trying(); }
   const tagFor=r=>waiting().some(x=>x.item===r.id)?el("span",{class:"tag plain",text:"Change waiting"}):null;
-  return {box,card,note,row,trying,waiting,mayAnswer,news,openNews,tagFor,forget:()=>{ draft=null; }};
+  return {parse,box,card,note,row,trying,waiting,mayAnswer,news,openNews,tagFor,forget:()=>{ draft=null; }};
 })();
