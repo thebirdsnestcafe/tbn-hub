@@ -7,6 +7,8 @@ const Calc=(()=>{
   const box=(mode,more)=>el("input",Object.assign({type:"text",inputmode:mode||"decimal",autocomplete:"off"},more));
   const partOf=v=>v[0]==="r"?recById(v.slice(2)):v[0]==="i"?ingById(v.slice(2)):null, list=a=>[...new Set(a)].join(", ").replace(/, ([^,]*)$/," and $1");
   const unitOf=v=>{ const o=partOf(v); return !o?"":v[0]==="r"?o.yieldUnit||"portion":o.base==="each"&&slices(o)?"slices":o.base; };
+  /* Staff time is for directors. The server never sends anyone else the hourly figure. */
+  const mayStaff=()=>lvl()>=2;
   const mayKeep=()=>mayBuild()&&!S.me.look;
 
   function build(){
@@ -50,7 +52,7 @@ const Calc=(()=>{
       rows.forEach(r=>r.show()); const got=rows.map(r=>r.read()).filter(Boolean), lines=got.filter(g=>g.line).map(g=>g.line), waits=got.filter(g=>g.wait).map(g=>g.wait), holes=got.map(g=>g.hole).filter(Boolean);
       const val=(n,lo,hi,t,bad)=>{ if(!n.value.trim()) return null; const v=num(n.value); if(v==null||v<lo||v>hi) bad.push(t); return v; }, bad=[];
       const n=num(makes.value); if(!(n>0)) bad.push("Say how many portions it makes.");
-      const pk=val(pack,0,1e4,"Type the packaging cost in numbers.",bad)||0, mi=val(mins,0,1e5,"Type the minutes in numbers.",bad)||0, ra=val(rate,0,200,"Type the hourly figure in pounds.",bad)||0, wa=val(waste,0,50,"Wastage needs to be between 0 and 50.",bad), ta=val(target,1,95,"The profit target needs to be between 1 and 95.",bad), pr=val(price,0.01,1e4,"Type the price in pounds.",bad);
+      const pk=val(pack,0,1e4,"Type the packaging cost in numbers.",bad)||0, mi=mayStaff()&&val(mins,0,1e5,"Type the minutes in numbers.",bad)||0, ra=mayStaff()&&val(rate,0,200,"Type the hourly figure in pounds.",bad)||0, wa=val(waste,0,50,"Wastage needs to be between 0 and 50.",bad), ta=val(target,1,95,"The profit target needs to be between 1 and 95.",bad), pr=val(price,0.01,1e4,"Type the price in pounds.",bad);
       const rateOk=ra>0&&!bad.some(b=>/hourly/.test(b)); rateSay.textContent=mi>0&&!ra?"Type what an hour of staff time costs and it’ll be counted.":"Use one round figure for everyone, with holiday pay and National Insurance in it."; keepRate.hidden=!(S.me.prices&&mayKeep()&&rateOk&&ra!==S.settings.calcRate); keepRate.textContent="Save "+money(ra)+" as our hourly figure";
       const show=lines.length>0&&!bad.length; [tiles,near,sums,say].forEach(x=>{ x.hidden=!show; }); empty.hidden=lines.length>0||bad.length>0; make.hidden=!lines.length||bad.length>0||!mayKeep(); now=null;
       const notes=bad.concat(holes.length?["This isn’t the full cost. There’s no price for "+list(holes)+", so the real cost is higher and the profit is lower."]:[],waits.length?["Not counted yet: "+list(waits)+"."]:[]); warn.hidden=!notes.length; warn.textContent=notes.join(" ");
@@ -81,7 +83,7 @@ const Calc=(()=>{
       el("div",null,
         el("section",{class:"card pad1"},el("div",{class:"cardh"},el("h3",{text:"What goes in it?"})),el("div",{class:"in stack"},el("p",{class:"small muted",text:"Type it like “250g chicken breast”, then pick the match. Cups and lids that are in HQ can go in here too."}),linesBox,el("div",{class:"bar"},another),field("How many portions does that make?",makes),say)),
         el("section",{class:"card pad1"},el("div",{class:"cardh"},el("h3",{text:"Anything else? (optional)"})),el("div",{class:"in stack"},field("Packaging for one portion, £ before VAT",pack),
-          el("div",{class:"two"},field("Minutes of staff time for all of it",mins),field("Staff cost an hour, £",rate)),rateSay,mayKeep()&&keepRate, /* left out, not hidden, for a view-only sign-in: look.js greys out every box beside a hidden Save button */
+          mayStaff()&&el("div",{class:"two"},field("Minutes of staff time for all of it",mins),field("Staff cost an hour, £",rate)),mayStaff()&&rateSay,mayKeep()&&keepRate, /* left out, not hidden, for a view-only sign-in: look.js greys out every box beside a hidden Save button */
           el("div",{class:"two"},field("Wastage, %",waste),field("Profit target, %",target)),vatW))),
       el("div",null,el("section",{class:"card pad1 answer"},el("div",{class:"cardh"},el("h3",{text:"The answer"})),el("div",{class:"in stack"},empty,warn,tiles,near,field("Try your own price, £"+(vatOn()?" with VAT if there is any":""),price),sums,
         el("div",{class:"bar"},make,el("button",{class:"btn quiet",type:"button",text:"Start again",onclick:()=>confirmDlg("Start again?","Everything typed here goes. Your recipes aren’t touched.","Start again",()=>{ kept=null; closeDlg(); render(); })}))))));

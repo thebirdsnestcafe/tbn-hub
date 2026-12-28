@@ -545,3 +545,25 @@ a.btn{text-decoration:none}
 /* ---- cost calculator ---- */
 .calc .xcost{margin:.1rem 0 .5rem} .calc .xcost[hidden],.calc .stats[hidden]{display:none} .calc .stats{margin:0;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem} .calc .stat .tv{font-size:clamp(1.15rem,5vw,1.5rem)} .calc .answer p{margin:0}
 @media (min-width:62rem){.calc .answer{position:sticky;top:5.5rem}}
+
+/* Checks calendar and problems */
+.kgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.4rem}
+.kc{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:.1rem;min-height:5.6rem;min-width:0;padding:.45rem .55rem;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);text-align:left}
+.kc .kn{font-weight:700} .kc .km{font-size:1.25rem;line-height:1.2;font-weight:700} .kc .kw{font-size:.85rem}
+.kc.k-done{background:var(--ok-bg)} .kc.k-done .km{color:var(--ok)} .kc.k-part{background:var(--yolk-bg)} .kc.k-part .km{color:var(--yolk-ink)} .kc.k-none{background:var(--fail-bg)} .kc.k-none .km{color:var(--fail)}
+.kc.k-shut,.kc.k-before,.kc.k-next{background:none;color:var(--muted)} .kc.k-shut{background:var(--sunk)} .kc.k-now{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)} .kc.k-now .km{color:var(--accent)}
+.kp{position:absolute;top:.4rem;right:.4rem;padding:0 .45rem;border:1px solid var(--fail);border-radius:999px;background:var(--surface);color:var(--fail);font:700 .8rem/1.35rem var(--body)} .kp.open{background:var(--fail);color:var(--surface)} .kpn{display:none}
+.ksum{margin:.4rem 0 .8rem} .klegend{display:flex;flex-wrap:wrap;gap:.5rem 1.1rem;margin:.8rem 0 1.2rem} .klegend>span{display:inline-flex;align-items:center;gap:.4rem} .klegend i{font-style:normal;position:static} .klegend i.kc{display:inline-grid;place-items:center;min-height:0;width:1.5rem;height:1.5rem;padding:0;border-radius:6px;font-weight:700} .klegend .k-done{color:var(--ok)} .klegend .k-part{color:var(--yolk-ink)} .klegend .k-none{color:var(--fail)}
+.kday>summary{padding:.7rem 1.1rem;list-style:none} .kday>summary::-webkit-details-marker{display:none} .kday>summary::after{content:"⌄";color:var(--muted)} .kday[open]>summary::after{content:"⌃"} .kday>summary .grow{flex:1;min-width:9rem} .kmiss{margin:.2rem 0 0;padding-left:1.2rem}
+.prob .small{margin-top:.15rem} .prob .fixed{color:var(--ok)} .klate{border-color:var(--fail)} .klate h3{color:var(--fail)} .banner.quiet{background:var(--sunk);color:var(--ink)}
+@media (min-width:60rem){.kc:has(.kp) .kp{top:.45rem} .kpn{display:inline;margin-left:.25rem}}
+@media (max-width:43.74rem){.kgrid{gap:.25rem} .kc{min-height:3.9rem;padding:.25rem;align-items:center;text-align:center} .kc .kw{display:none} .kp{top:-.25rem;right:-.15rem;padding:0 .4rem}}
+.cardh select{width:auto;max-width:100%;margin-left:auto} .backbtn+.backbtn{margin-left:.5rem}
+.kp.note{border-color:var(--yolk);color:var(--yolk-ink);background:var(--yolk-bg)}
+
+/* the notification bell */
+.bell{position:relative;flex:none;display:grid;place-items:center;width:2.75rem;height:2.75rem;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--surface);color:var(--ink)} .bell[hidden],.belln[hidden]{display:none}
+.bell .ic{width:1.4rem;height:1.4rem;background:currentColor;-webkit-mask:var(--bell) center/contain no-repeat;mask:var(--bell) center/contain no-repeat;--bell:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.8%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M6 10a6 6 0 0 1 12 0c0 5 2 6.500 2 6.500H4S6 15 6 10z%22/%3E%3Cpath d=%22M10 19.500a2.200 2.200 0 0 0 4 0%22/%3E%3C/svg%3E")}
+.belln{position:absolute;top:-.3rem;right:-.3rem;min-width:1.3rem;padding:0 .3rem;border-radius:999px;background:var(--accent);color:var(--accent-ink);font:700 .75rem/1.3rem var(--body);text-align:center}
+.belllist{display:grid;gap:1rem} .belldot{flex:none;width:.6rem;height:.6rem;border-radius:50%} .belldot.on{background:var(--accent)} .bellnew{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media (min-width:43.75rem){dialog:has(.belllist){width:27rem;margin:4.5rem 1.2rem auto auto;max-height:calc(100dvh - 6rem)} dialog:has(.belllist) .dlg{max-height:calc(100dvh - 6rem)}}

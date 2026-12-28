@@ -173,5 +173,5 @@ const Fam=(()=>{
   function remind(){ if(!on()) return; const now=time(Date.now()), from=time(Date.now()-6e5), k=today(); dayOf(k).forEach(o=>{ const key=o.d.id+k+o.d.time; if(!o.d.remind||o.done||!has(o,S.me.id)||o.d.time>now||(from<now&&o.d.time<from)||told.has(key)) return; told.add(key); toast("Reminder: "+o.d.text);
     try{ if("Notification" in window&&Notification.permission==="granted"&&navigator.serviceWorker) navigator.serviceWorker.ready.then(r=>r.showNotification("Home rota",{body:"Something at "+o.d.time,icon:"icon-180.png",tag:key})); }catch(e){} }); } /* the pop-up can show on a locked screen, so it doesn't say what */
   setInterval(remind,3e4);
-  return {hush:hush,card:card,view:view,quick:quick,on:on,first:()=>on()&&!!S.me.fam.first,read:read,remind:remind,reset:()=>{ filter=""; at=null; addTo=""; }};
+  return {hush:hush,card:card,view:view,quick:quick,on:on,asked:()=>on()?asked():[],first:()=>on()&&!!S.me.fam.first,read:read,remind:remind,reset:()=>{ filter=""; at=null; addTo=""; }};
 })();

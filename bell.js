@@ -1,0 +1,72 @@
+"use strict";
+/* ---- The notification bell ----
+   Only things somebody needs to do something about, or an answer they are waiting for. Pressing one opens the page it is about. Nothing is approved from here.
+   The list is made from what the server has already sent this person, so it can't show anything their own pages don't.
+   Things to deal with stay until they are done. The number is only what has arrived since the bell was last opened. */
+const Bell=(()=>{
+  const DAY=864e5, KEEP=14*DAY, FEW=3, first=n=>String(n||"Someone").split(" ")[0], cut=(t,n)=>{ t=String(t||""); return t.length>n?t.slice(0,n-1).trimEnd()+"…":t; };
+  const start=k=>{ const [y,m,d]=k.split("-").map(Number); return new Date(y,m-1,d).getTime(); }, at8=k=>start(k)+8*36e5, looks=()=>!!S.me.look;
+  const newest=L=>Math.max(...L.map(x=>x.at||0));
+  let local={id:"",at:0}; const key=()=>(S.practice?"p|"+(S.as||""):"")+S.me.id, seen=()=>Math.max(S.me.bell||0,local.id===key()?local.at:0);
+
+  function items(){
+    if(!S.me||S.gate) return []; const out=[], now=Date.now(), boss2=lvl()>=2, has=p=>NAV.some(g=>g[2].some(t=>t[0]===p&&mayOpen(t)));
+    const put=(need,ats,text,sub,open,dated)=>out.push({need:need,at:Math.max(...ats),ats:ats,text:text,sub:sub||"",open:open,dated:!!dated}); /* dated: its own date is already in the words */
+    /* a few are listed one by one, more than that become one line */
+    const each=(need,all,one,many,open,dated)=>{ const L=all.filter(x=>(x.at||0)<=now); if(!L.length) return; if(L.length>FEW) put(need,L.map(x=>x.at||0),many(L.length),"",open,dated); else L.forEach(x=>{ const [t,s,f]=one(x); put(need,[x.at||0],t,s,f||open,dated); }); };
+    const page=(g,t)=>()=>go(g,t);
+
+    /* ---------- waiting for an answer ---------- */
+    if(boss2){
+      each(1,openReqs().map(r=>{ const at=newest((r.replies||[]).concat({at:r.at})); return Object.assign(r,{again:at>r.at,at:at}); }),r=>[first(r.by)+(r.again?" has replied about a request":" has asked for something"),(r.urgent?"Urgent. ":"")+cut(r.text,90)],n=>n+" requests need an answer",page("home","requests"));
+      if(typeof Ideas!=="undefined"&&(S.me.hols||looks())) each(1,Object.values(S.ideas||{}).filter(i=>i.status==="new"),i=>[first(i.by)+" has suggested an idea",cut(i.text,90)],n=>n+" ideas need an answer",page("home","ideas"));
+      if(typeof Tweak!=="undefined"&&(Tweak.mayAnswer()||looks())) each(1,Tweak.waiting(),x=>{ const r=x.item&&recById(x.item); return [first(x.by)+(x.kind==="new"?" has sent a new dish":" has suggested a dish change"),cut(x.name,90),r?()=>{ go("menu","recipes"); RecipePage.read(r); }:null]; },n=>n+" dish changes need an answer",page("menu","recipes"));
+    }
+    if(TIMEOFF&&boss()) each(1,askedLeave(),l=>[first(l.name)+" has asked for time off",shortDate(l.from)+(l.to!==l.from?" to "+shortDate(l.to):"")],n=>n+" time off requests need an answer",page("team","leave"));
+    if(lvl()>=1) each(1,boss2&&looks()?Alg.waiting():Alg.mine(),w=>["An allergen change needs signing off",cut(w.name,90)],n=>n+" allergen changes need signing off",()=>go("kitchen","allergens","signoffs"));
+    if(typeof Fam!=="undefined"&&Fam.asked) each(1,Fam.asked().map(o=>({at:o.ask.at})),()=>["You’ve been asked to do something on the home rota",""],n=>"You’ve been asked to do "+n+" things on the home rota",page("home","family")); /* no details: the bell can be opened on a shared tablet */
+
+    /* ---------- days not signed off ---------- */
+    if(boss()){
+      const s=S.settings, shut=Array.isArray(s.shutDays)?s.shutDays:[], open=k=>openOn(k)&&!shut.includes(k)&&(!s.alertsFrom||k>=s.alertsFrom)&&!dayClosed(k), from=dayKey(daysAgo(7)), y=dayKey(daysAgo(1)), week=[1,2,3,4,5,6,7].map(n=>dayKey(daysAgo(n)));
+      /* once alerts have a start date this matches the urgent email, so a day with nothing written down counts too. Without one, only days HQ was used. */
+      const L=(s.alertsFrom?week:daysBetween(from,y)).filter(open).map(k=>({k:k,at:at8(addDays(k,1))}));
+      if(open(today())){ const at=start(today())+((s.closeBy||18)+1)*36e5; if(at<=now) L.push({k:today(),at:at}); }
+      each(1,L,x=>[x.k===today()?"Today hasn’t been signed off":keyDate(x.k).toLocaleDateString("en-GB",{weekday:"long"})+" wasn’t signed off",niceDate(x.k),()=>ck({page:"day",day:x.k,close:true})],n=>n+" days haven’t been signed off",()=>Simple.on()?Simple.week(""):go("kitchen","today"),true);
+
+      /* ---------- certificates and documents ---------- */
+      const ends=(name,date,every)=>{ const c=certState(date); if(c!=="fail"&&c!=="warn") return null; return {at:c==="fail"?start(date):start(addDays(date,-60)),bad:c==="fail",t:name+(every?(c==="fail"?" was due":" is due"):(c==="fail"?" has run out":" runs out soon")),s:niceDate(date)}; };
+      const D=fileList().filter(f=>!f.missing).map(f=>{ const x=ends(cut(f.name,70),f.expires,f.every); if(x) x.at=Math.max(x.at,f.at||0); return x; }); /* one added late is new when it was saved */ 
+      if(has("files")){ each(1,D.filter(x=>x&&x.bad),x=>[x.t,x.s],n=>n+" documents have run out or are overdue",page("biz","files"),true); each(1,D.filter(x=>x&&!x.bad),x=>[x.t,x.s],n=>n+" documents run out in the next 60 days",page("biz","files"),true); }
+      if(boss2){ const C=S.team.flatMap(m=>[["foodHygiene","food hygiene certificate"],["allergen","allergen training"]].map(([f,t])=>ends(first(m.name)+"’s "+t,(S.staff[m.id]||{})[f],false))).filter(Boolean); each(1,C,x=>[x.t,x.s],n=>n+" staff certificates have run out or will soon",page("hr","people"),true); }
+    }
+
+    /* ---------- for you ---------- */
+    each(0,todos().filter(t=>!t.done&&t.byId!==S.me.id&&t.area!=="home"&&mineToo(t)&&t.at>now-KEEP&&!(t.lastDone>=t.at)),t=>["New job: "+cut(t.text,90),t.due?"For "+niceDate(t.due):""],n=>n+" new jobs for you",()=>{ S.tv="lists"; S.area=""; go("home","todos"); }); /* the view that shows every job, whatever day it is for */
+    each(0,Object.values(S.posts||{}).filter(p=>(!p.until||p.until>=today())&&!(p.seen||{})[S.me.id]&&(!looks()||p.at>now-KEEP)),p=>["New notice: "+cut(p.title,90),"From "+first(p.by)],n=>n+" notices to read",page("home","board"));
+    if(!boss2){
+      each(0,reqs().filter(r=>r.byId===S.me.id&&["yes","no","done","back"].includes(r.status)).map(r=>Object.assign(r,{asked:r.at,at:r.decidedAt||newest((r.replies||[]).concat({at:r.at}))})),r=>[r.status==="back"?"A question about your request":"Your request has an answer",cut(r.text,90)],n=>n+" of your requests have an answer",page("home","requests"));
+      if(typeof Tweak!=="undefined") each(0,Tweak.news().map(x=>Object.assign({},x,{at:x.decidedAt})),x=>["Your dish change has an answer",cut(x.name,90),()=>{ const r=x.item&&recById(x.item); r&&x.kind!=="new"?recipeCard(r):Tweak.openNews(); }],n=>n+" of your dish changes have an answer",()=>Tweak.openNews());
+    }
+    if(typeof Ideas!=="undefined") each(0,Ideas.news().map(i=>Object.assign({},i,{at:i.decidedAt})),i=>["Your idea has an answer",cut(i.text,90)],n=>n+" of your ideas have an answer",page("home","ideas"));
+    if(TIMEOFF) each(0,Object.values(S.leave).filter(l=>l.whoId===S.me.id&&(l.status==="ok"||l.status==="no")&&l.to>=today()&&l.decidedAt>now-KEEP).map(l=>Object.assign({},l,{at:l.decidedAt})),l=>["Your time off was "+(l.status==="ok"?"approved":"turned down"),shortDate(l.from)+(l.to!==l.from?" to "+shortDate(l.to):"")],n=>n+" answers about your time off",page("team","leave"));
+    return out.sort((a,b)=>b.at-a.at);
+  }
+
+  const when=at=>{ const k=dayKey(new Date(at)); return k===today()?time(at):k===dayKey(daysAgo(1))?"Yesterday":shortDate(k); };
+  function open(){
+    const L=items(), was=seen(), row=x=>el("button",{class:"row",type:"button",onclick:()=>{ closeDlg(); x.open(); }},el("span",{class:"belldot"+(x.at>was?" on":""),"aria-hidden":"true"}),el("span",{class:"grow"},el("span",{class:"label",text:x.text}),el("div",{class:"small muted",text:[x.sub,!x.dated&&when(x.at)].filter(Boolean).join(" · ")}),x.at>was&&el("span",{class:"bellnew",text:"New"})),el("span",{class:"chev","aria-hidden":"true",text:"›"}));
+    const need=L.filter(x=>x.need), rest=L.filter(x=>!x.need), part=(t,P)=>P.length>0&&el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:t})),P.map(row));
+    openDlg("Notifications",[el("div",{class:"belllist"},part(looks()?"Needs sorting":"Needs you",need),part("For you",rest),!L.length&&el("div",{class:"sheet"},emptyRow("You’re up to date.")))],[el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})]);
+    if(!L.length) return; const top=newest(L); if(top<=was) return; local={id:key(),at:top}; draw();
+    if(!S.practice&&!S.offline) Hub.save([{op:"bellSeen",at:top}]);
+  }
+  function draw(){
+    const b=$("bellBtn"); b.hidden=!S.me||!!S.gate; if(b.hidden) return; const was=seen(), n=items().reduce((k,x)=>k+x.ats.filter(at=>at>was).length,0), c=b.lastElementChild;
+    c.hidden=!n; c.textContent=n>9?"9+":String(n); b.setAttribute("aria-label",n?"Notifications, "+n+" new":"Notifications"); b.title="Notifications";
+  }
+  $("bellBtn").addEventListener("click",()=>guard(open));
+  /* for the lock after a few quiet minutes, so a list left open doesn't keep someone signed in */
+  const shut=()=>{ if(!$("dlg").open||!document.querySelector("#dlg .belllist")) return false; closeDlg(); return true; };
+  return {draw:()=>{ try{ draw(); }catch(e){ console.error(e); } },open,items,shut};
+})();

@@ -29,9 +29,9 @@ const CLOCK=window.TBN_CLOCK===true;
 const TIMEOFF=window.TBN_TIMEOFF===true;
 const NAV=[
  ["home","Home",[["home","Home","TCMD"],["family","Home rota","f"],["todos","To-do list","TCMD"],["requests","Requests","CMD"],["ideas","Suggest","TCMD"],["social","Social media","D"],["board","Noticeboard","TCMD"]]],
- ["kitchen","Kitchen",[["today","Daily checks",ALL],["prep","Prep",ALL],["allergens","Allergens",ALL],["log","Log book",ALL],["gear","Equipment log","CMD"],["plan","Food safety plan","p"]]],
+ ["kitchen","Kitchen",[["today","Daily checks",ALL],["prep","Prep",ALL],["allergens","Allergens",ALL],["log","Problems",ALL],["calendar","Checks calendar","CMD"],["gear","Equipment log","CMD"],["plan","Food safety plan","p"]]],
  ["stock","Stock",[["count","Count",ALL],["waste","Waste",ALL],["sunday","Weekly order","CMD"],["orders","Low stock","CMD"],["suppliers","Suppliers","CMD"]]],
- ["menu","Menu",[["onmenu","On the menu","CMD"],["menugp","Menu profit","$"],["calc","Cost calculator","D"],["recipes","Recipes","CMD"],["subs","Sub-recipes","CMD"],["ingredients","Ingredients","CMD"],["prices","Prices","$"],["bills","Invoices","D"],["tocheck","To check","CMD"]]],
+ ["menu","Menu",[["onmenu","On the menu","CMD"],["menugp","Menu profit","$"],["calc","Cost calculator","$"],["recipes","Recipes","CMD"],["subs","Sub-recipes","CMD"],["ingredients","Ingredients","CMD"],["prices","Prices","$"],["bills","Invoices","D"],["tocheck","To check","CMD"]]],
  ["team","Team",[["rota","Rota","D"],["roles","Roles and tasks","D"],["holiday","Holiday","o"],["leave","Time off",TIMEOFF?ALL:"x"],["times","Timesheets",CLOCK?"MD":"x"]]],
  ["hr","HR",[["people","Staff profiles","D"],["hrhome","HR","h"],["training","Training","h"],["starters","New starters","h"],["sheets","Check sheets","h"],["hrdocs","HR documents","h"]]],
  ["biz","Business",[["overview","Overview","D"],["sales","Sales","D"],["cash","Cash up","c"],["weekrep","Week report","D"],["tips","Tips","D"],["records","EHO inspection","CMD"],["files","Documents","CMD"],["setup","Set-up","D"]]]];
@@ -1037,17 +1037,6 @@ function logDlg(){
 function openActions(){ const out=[]; for(const k in S.days){ const en=(S.days[k]||{}).entries||{}; for(const id in en){ const e=en[id]; if(e&&e.resolved===false) out.push({day:k,id:id,e:e}); } } return out.sort((a,b)=>b.e.at-a.e.at); }
 function markSorted(a){ if(!needWho(()=>markSorted(a))) return; const t=el("textarea",{maxlength:"400"});
   openDlg("Mark as sorted",[el("p",{text:a.e.label}),field("What was done? (you can leave this blank)",t)],[el("button",{class:"btn",type:"button",text:"It’s sorted",onclick:async()=>{ if(await save([{op:"resolve",day:a.day,key:a.id,note:t.value.trim()}])){ closeDlg(); toast("Marked as sorted"); } }}),cancelBtn()]); }
-function viewLog(){
-  const out=[el("h2",{text:"Log book"}),el("p",{class:"muted",text:"For equipment faults, pests, accidents, complaints and training. Deliveries and cooling are with the day’s checks."}),el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Add to the log book",onclick:logDlg}))];
-  const open=openActions();
-  if(open.length) out.push(el("h3",{text:"Still to sort",style:"margin:1.2rem 0 .4rem"}),el("div",{class:"sheet"},open.map(a=>el("div",{class:"row",style:"flex-wrap:wrap"},el("div",{class:"grow"},el("div",{text:a.e.label}),
-    el("div",{class:"small",text:"So far: "+(a.e.action||"nothing recorded")}),el("div",{class:"small muted",text:(a.e.by||"Someone")+", "+shortDate(a.day)})),el("button",{class:"btn",type:"button",text:"Mark as sorted",onclick:()=>markSorted(a)})))));
-  const rows=[]; for(let i=0;i<14;i++){ const k=dayKey(daysAgo(i)); entriesOf(k).forEach(e=>{ if(e.kind==="log") rows.push([k,e]); }); }
-  out.push(el("h3",{text:"Last 14 days",style:"margin:1.2rem 0 .4rem"}),el("div",{class:"sheet"},rows.length?rows.sort((a,b)=>b[1].at-a[1].at).map(([k,e])=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:e.label+(e.value!=null?" · "+deg(e.value):"")}),
-    e.action&&el("div",{class:"small",text:"Action: "+e.action}),el("div",{class:"small muted",text:(e.by||"Someone")+", "+shortDate(k)+" "+time(e.at)})),el("span",{class:"tag "+(e.resolved===false?"warn":e.status==="fail"?"fail":"ok"),text:e.resolved===false?"Open":e.status==="fail"?"Problem":"Logged"})))
-    :emptyRow("Nothing logged yet.")));
-  return out;
-}
 function reportText(n){
   const QN={ok:"Yes",fail:"No",na:"Not applicable"}, L=["The Bird’s Nest Café: food safety records, last "+n+" days. Made "+longDate(today())+"."];
   for(let i=0;i<n;i++){ const k=dayKey(daysAgo(i)), en=entriesOf(k).filter(e=>!["clock","prep","waste"].includes(e.kind)), so=dayClosed(k), dl=Object.values(S.deliveries).filter(d=>dayKey(new Date(d.at))===k); if(!en.length&&!so&&!dl.length){ L.push("\n"+longDate(k)+"\nNothing recorded."); continue; }
@@ -1386,7 +1375,7 @@ function viewRequests(){
     el("div",{class:"sheet"},L.length?L.map(reqRow):emptyRow(S.cat==="old"?"Nothing here yet.":dirs?"Nobody is waiting for you.":"You haven’t asked for anything.")),dirs&&S.cat!=="old"&&askedLeave().length?[el("h3",{text:"Time off"}),el("div",{class:"sheet"},askedLeave().map(leaveRow))]:null,el("p",{class:"small muted",text:dirs?"Managers and chefs only ever see their own requests.":"Only you"+(S.team.filter(m=>m.role==="Director").length===1?" and ":", ")+bosses()+" can see these."})];
 }
 
-const openOn=k=>((S.settings.openDays||[]).length?S.settings.openDays:[2,3,4,5,6]).includes(wday(k)%7);
+const openOn=k=>!Cal.shut(k)&&Cal.openDays(k).includes(wday(k)%7);
 const weekOrders=()=>{ const y=addDays(today(),-1); return Object.values(S.orders).filter(o=>o.date>=y); }; /* Monday's order, or one sent early on Sunday */
 const lastOpen=()=>{ let k=addDays(today(),-1); for(let i=0;i<6&&!openOn(k)&&!S.sales[k];i++) k=addDays(k,-1); return k; };
 /* ---------- sales on the directors' home page ---------- */
@@ -1506,7 +1495,7 @@ function homeTeam(){
 function viewHome(){
   if(lvl()>=2&&Day.on()) return Day.page();
   const h=new Date().getHours(), v={D:homeDirector,M:homeManager,C:homeChef,T:homeTeam}[role()]();
-  return [el("div",{class:"hello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),el("div",{class:"muted",text:longDate(today())}),lvl()>=2&&el("p",{class:"dayline",text:Fam.first()?"At the café: "+dayLine().replace(/^N/,"n"):dayLine()}),Quote.home()),Fam.first()&&Fam.card(),lvl()>=2&&Day.bar(),...More.unread(),...v];
+  return [el("div",{class:"hello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),el("div",{class:"muted",text:longDate(today())}),lvl()>=2&&el("p",{class:"dayline",text:Fam.first()?"At the café: "+dayLine().replace(/^N/,"n"):dayLine()}),Quote.home()),Fam.first()&&Fam.card(),lvl()>=2&&Day.bar(),lvl()>=2&&Cal.late(),...More.unread(),...v];
 }
 function viewOverview(){
   if(!figs()) return [el("h2",{text:"The last 7 days"}),hiddenNote(),el("h2",{text:"Needs your attention"}),alertRows(alerts())];
@@ -1592,7 +1581,7 @@ function viewSetup(){
 }
 
 /* ---------- shell ---------- */
-const VIEWS={hrhome:()=>Hr.home(),starters:()=>Hr.starters(),home:viewHome,family:()=>Fam.view(),todos:viewTodos,requests:viewRequests,ideas:()=>Ideas.view(),social:()=>Social.view(),weekrep:()=>Week.report(),today:viewToday,prep:()=>Prep.view(),bills:()=>Bills.view(),onmenu:viewOnMenu,roles:viewRoles,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:viewLog,leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,calc:()=>Calc.view(),recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,hrdocs:()=>Hr.docs(),training:()=>Hr.training(),sheets:()=>Hr.sheets(),board:()=>More.board(),gear:()=>More.gear(),plan:()=>More.plan(),tips:()=>More.tips(),holiday:()=>Holiday.view(),overview:viewOverview,sales:viewSales,records:viewRecords,files:()=>Docs.view(),setup:viewSetup};
+const VIEWS={hrhome:()=>Hr.home(),starters:()=>Hr.starters(),home:viewHome,family:()=>Fam.view(),todos:viewTodos,requests:viewRequests,ideas:()=>Ideas.view(),social:()=>Social.view(),weekrep:()=>Week.report(),today:viewToday,prep:()=>Prep.view(),bills:()=>Bills.view(),onmenu:viewOnMenu,roles:viewRoles,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:()=>Cal.problems(),calendar:()=>Cal.view(),leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,calc:()=>Calc.view(),recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,hrdocs:()=>Hr.docs(),training:()=>Hr.training(),sheets:()=>Hr.sheets(),board:()=>More.board(),gear:()=>More.gear(),plan:()=>More.plan(),tips:()=>More.tips(),holiday:()=>Holiday.view(),overview:viewOverview,sales:viewSales,records:viewRecords,files:()=>Docs.view(),setup:viewSetup};
 function go(group,tab,cat){ guard(()=>{ if(tab==="today") S.ck=cat==="temps"?{page:"list",day:today(),list:"temps"}:{page:"week"}; go2(group,tab,tab==="today"?"":cat); }); }
 function go2(group,tab,cat){S.group=group; S.tab=tab; S.q=""; S.cat=cat||""; S.sup=""; render(); window.scrollTo(0,0);}
 function render(soft){
@@ -1614,7 +1603,7 @@ function render(soft){
   if(!w&&!S.gate&&!Simple.on()) out.push(el("p",{class:"banner",text:"Tap “Who’s logging?” and pick your name to tick checks or see more."}));
   if(w&&!S.gate) out.push(Look.line(),Hr.kept());
   const eye=$("figBtn"), dir=!!w&&!S.gate&&lvl()>=2; eye.hidden=!dir; eye.setAttribute("aria-label",S.figs?"Hide figures":"Show figures"); eye.title=S.figs?"Hide figures":"Show figures"; eye.lastElementChild.textContent=S.figs?"Hide figures":"Show figures"; eye.classList.toggle("on",!!S.figs); document.body.dataset.figs=figs()?"":"off";
-  document.body.dataset.gate=S.gate||""; document.body.dataset.practice=S.practice?"on":""; Try.bar();
+  document.body.dataset.gate=S.gate||""; document.body.dataset.practice=S.practice?"on":""; Try.bar(); if(typeof Bell!=="undefined") Bell.draw();
   const v=S.gate?viewGate():RecipePage.view()||Simple.view()||VIEWS[S.tab]();
   const y=window.scrollY; const unfolded=[...document.querySelectorAll("#main details[data-k]")].map(d=>[d.dataset.k,d.open]); $("main").replaceChildren(...[out,v].flat(4).filter(Boolean)); window.scrollTo(0,y);
   document.querySelectorAll("#main details[data-k]").forEach(d=>{ const o=unfolded.find(x=>x[0]===d.dataset.k); if(o) d.open=o[1]; }); /* what was folded open stays open */
@@ -1624,7 +1613,7 @@ const goHome=()=>{ Day.reset(); if(Simple.on()&&S.me) Simple.home(); else go(S.m
 $("homeBtn").addEventListener("click",goHome);
 $("figBtn").addEventListener("click",()=>showFigs(!S.figs));
 let lastTouch=Date.now(); ["pointerdown","keydown"].forEach(ev=>document.addEventListener(ev,()=>{lastTouch=Date.now();},true));
-setInterval(()=>{ const w=who(); if(w&&Date.now()-lastTouch>(w.lvl>0?5:10)*60*1000&&(Hr.leave()||!$("dlg").open)&&!RecipePage.busy()){ if(S.draft) saveDraft(true); S.sig=null; Hub.lock(); render(); } },30000);
+setInterval(()=>{ const w=who(); if(w&&Date.now()-lastTouch>(w.lvl>0?5:10)*60*1000&&(Hr.leave()||Bell.shut()||!$("dlg").open)&&!RecipePage.busy()){ if(S.draft) saveDraft(true); S.sig=null; Hub.lock(); render(); } },30000);
 $("dlg").addEventListener("click",e=>{ if(e.target===$("dlg")) closeDlg(); });
 window.addEventListener("beforeprint",()=>{ const d=$("dlg").querySelector(".dlg"), r=RecipePage.paper(); $("print").replaceChildren(...($("dlg").open&&d?[d.cloneNode(true)]:r?[el("div",{class:"dlg"},r.cloneNode(true))]:[])); });
 window.addEventListener("afterprint",()=>$("print").replaceChildren());
@@ -1707,7 +1696,7 @@ const Hub=(()=>{
     running=false; status(); if(S.gate==="loading") sync(); render(true); /* a load that came back while something was saving was thrown away, so ask again */
   }
   function status(){ const b=$("saving"); if(b) b.hidden=!running; }
-  async function history(since){ const r=await ask({do:"history",since:since}); if(!r) return false; older={since:since,days:r.days,deliveries:r.deliveries||{}}; S.days=Object.assign({},r.days,S.days); S.deliveries=Object.assign({},older.deliveries,S.deliveries); return true; }
+  async function history(since,over){ /* over: days before this one are swapped for the new copy, not kept */ const r=await ask({do:"history",since:since}); if(!r) return false; older={since:since,days:r.days,deliveries:r.deliveries||{}}; S.days=Object.assign({},r.days,over?Object.fromEntries(Object.entries(S.days).filter(([k])=>k>=over)):S.days); S.deliveries=Object.assign({},older.deliveries,S.deliveries); return true; }
   async function hello(){
     if(!window.TBN_API){ S.gate="noapi"; render(); return; }
     try{ const r=await post({do:"hello"}); online(true); if(!r.ok) return problem(r); if(!r.ready) S.gate="setup"; else if(!r.device) S.gate="pair"; else { S.gate="loading"; render(); await sync(); if(live().length) run(); return; } render(); }
