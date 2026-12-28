@@ -3,9 +3,9 @@
    All 14 always show, in the same order. Press one and it asks: contains, or may contain. What the ingredients already say is filled in, and can be raised here but never brought down.
    One nobody has answered says so. It never reads as "not in it" unless the page knows that.
    at(k): {v, floor, why, none}. v is what has been said by hand ("yes", "may" or ""), floor is what can't be brought down here, why is where that comes from, none is what to say when there is nothing.
-   set(k,v): someone has answered. Leave it out and the 14 are only for looking at. */
+   set(k,v): someone has answered. Leave it out and the 14 are only for looking at. Then "Contains" is a red warning, as it is in the list: green with a tick means finished everywhere else in HQ. */
 function algPick(at,set){
-  const RANK={"":0,may:1,yes:2}, WORD={yes:"Contains",may:"May contain"}, SIGN={yes:"✓",may:"M"}; let open="";
+  const RANK={"":0,may:1,yes:2}, WORD={yes:"Contains",may:"May contain"}, SIGN={yes:set?"✓":"!",may:"M"}; let open="";
   const say=(k,v)=>{ open=""; set(k,v); draw(); const t=tiles.find(x=>x.k===k); if(t) t.top.focus({preventScroll:true}); };
   const tiles=ALLERGENS.map(([k,name])=>{
     const mark=el("span",{class:"algm","aria-hidden":"true"}), word=el("b"), why=el("span",{class:"small muted"}), body=[mark,el("span",null,el("span",{text:name}),word,why)], more=el("div",{class:"algo",role:"group","aria-label":name});
@@ -18,7 +18,7 @@ function algPick(at,set){
     const b=(x,text,to)=>el("button",{type:"button",class:"chip pick","aria-pressed":String(!!x&&v===x),text:text,onclick:()=>say(t.k,to)});
     t.more.replaceChildren(b("yes","Contains","yes"),b("may","May contain",floor==="may"?"":"may"),...(v&&floor===""?[b("","Clear","")]:[]),...(floor==="may"?[el("span",{class:"small muted",text:v==="yes"?"Press “May contain” to put it back.":"This is already set. Only press “Contains” if it really is an ingredient."})]:[]));
   }); }
-  draw(); return {node:el("div",{class:"algs"},tiles.map(t=>t.node)),draw};
+  draw(); return {node:el("div",{class:"algs"+(set?"":" see")},tiles.map(t=>t.node)),draw};
 }
 /* Where each allergen in some lines comes from: {yes:{milk:["Butter"]}, may:{nuts:["Flour"]}} */
 function algFrom(lines){

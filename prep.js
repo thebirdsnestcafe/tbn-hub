@@ -2,6 +2,7 @@
 /* ---- The prep sheet: one for each day, marked on screen or printed and written on. What is on it comes from the Google Sheet, never from this file. ---- */
 const Prep=(()=>{
   let day=null, part="dishes", changing=false; /* the day being looked at, or null for today */
+  const unsent=new Map(); /* notes that were refused, so the words aren’t lost */
   let opened=new Set(), whose=""; /* the sections open now. Everyone starts with them all closed */
   const AHEAD=7, KEY="pr_s-", ROWS=36, isMark=k=>String(k).startsWith(KEY), sheet=()=>S.prepSheet, at=()=>day&&day!==today()?day:today(), past=()=>at()<today();
   const markOf=(k,id)=>{ const d=S.days[k], e=d&&d.entries&&d.entries[KEY+id]; return e&&!e.removed?e:null; }, stateOf=(k,id)=>{ const e=markOf(k,id); return e&&["todo","done"].includes(e.list)?e.list:""; };
@@ -12,18 +13,19 @@ const Prep=(()=>{
 
   /* ---------- marking ---------- */
   const redraw=()=>{ const a=document.activeElement; if(a&&a!==document.body&&a.closest("#main")) a.blur(); };
-  function tap(k,i){
-    if(!needWho(()=>tap(k,i))) return; redraw(); /* leaving a box saves what was typed in it first */
-    const s=stateOf(k,i.id), e=markOf(k,i.id)||{}, next=s===""?"todo":s==="todo"?"done":"off";
-    logEntry(KEY+i.id,{kind:"prep",label:i.t,list:next,done:next==="done",qty:next==="off"?"":e.qty||""},{day:sameDay(k)});
+  /* seen is what this line shows on this screen. It goes with each save, so the server can tell when somebody else has changed it since */
+  function tap(k,i,seen){
+    if(!needWho(()=>tap(k,i,seen))) return; redraw(); /* leaving a box saves what was typed in it first */
+    const was={list:seen.list||"off",qty:seen.qty}, next=seen.list===""?"todo":seen.list==="todo"?"done":"off";
+    logEntry(KEY+i.id,{kind:"prep",label:i.t,list:next,done:next==="done",qty:next==="off"?"":seen.qty,was:was},{day:sameDay(k)});
   }
   /* Typing is saved without redrawing the page, so the next tap still lands */
   function typed(k,id,data){ const d=S.days[k]=S.days[k]||{day:k,entries:{}}, was=d.entries[KEY+id], w=who(), now=Date.now(); d.entries[KEY+id]=Object.assign({},data,{by:w.name,byId:w.id,at:now});
-    save([{op:"entry",key:KEY+id,day:sameDay(k),data:data,at:now}]).then(ok=>{ if(ok) return; const x=(S.days[k]||{}).entries; if(x){ if(was) x[KEY+id]=was; else delete x[KEY+id]; } render(true); }); }
+    return save([{op:"entry",key:KEY+id,day:sameDay(k),data:data,at:now}]).then(ok=>{ if(ok) return true; const x=(S.days[k]||{}).entries; if(x){ if(was) x[KEY+id]=was; else delete x[KEY+id]; } render("bg"); return false; }); }
   function line(k,which,i){
-    const s=stateOf(k,i.id), e=markOf(k,i.id)||{}, word=WORD[which][s], qty=s&&!past()?el("input",{class:"pqty",type:"text",maxlength:"60",value:e.qty||"",placeholder:which==="shops"?"How many":"How much, or a note","aria-label":(which==="shops"?"How many: ":"Note for ")+i.t,autocomplete:"off"}):null;
-    if(qty) qty.addEventListener("change",()=>{ const q=qty.value.trim(), c=markOf(k,i.id)||{}; if(q!==(c.qty||"")&&who()) typed(k,i.id,{kind:"prep",label:i.t,list:c.list||"todo",done:c.list==="done",qty:q}); });
-    return el("div",{class:"pline "+s},el("button",{class:"ptap",type:"button",disabled:past(),"aria-label":i.t+(word?", "+word.toLowerCase():", not marked"),onclick:()=>tap(k,i)},el("span",{class:"tick","aria-hidden":"true",text:s==="done"?"✓":s==="todo"?"•":""}),el("span",{class:"grow"},i.t),word&&el("span",{class:"tag "+(s==="done"?"ok":"warn"),text:word})),
+    const s=stateOf(k,i.id), e=markOf(k,i.id)||{}, seen={list:s,qty:s?e.qty||"":""}, word=WORD[which][s], qty=s&&!past()?el("input",{class:"pqty",type:"text",maxlength:"60",value:e.qty||"",placeholder:which==="shops"?"How many":"How much, or a note","aria-label":(which==="shops"?"How many: ":"Note for ")+i.t,autocomplete:"off"}):null;
+    if(qty) qty.addEventListener("change",()=>{ const q=qty.value.trim(), was={list:seen.list,qty:seen.qty}; if(q!==seen.qty&&who()){ seen.qty=q; typed(k,i.id,{kind:"prep",label:i.t,list:s,done:s==="done",qty:q,was:was}); } });
+    return el("div",{class:"pline "+s},el("button",{class:"ptap",type:"button",disabled:past(),"aria-label":i.t+(word?", "+word.toLowerCase():", not marked"),onclick:()=>tap(k,i,seen)},el("span",{class:"tick","aria-hidden":"true",text:s==="done"?"✓":s==="todo"?"•":""}),el("span",{class:"grow"},i.t),word&&el("span",{class:"tag "+(s==="done"?"ok":"warn"),text:word})),
       qty||(e.qty&&s?el("p",{class:"small muted pnote",text:e.qty}):null),s==="done"&&e.by?el("p",{class:"small muted pnote",text:word+" by "+e.by+(e.at?" at "+time(e.at):"")}):null);
   }
 
@@ -45,7 +47,7 @@ const Prep=(()=>{
   const folds=()=>sheet()?sheet()[part].filter(g=>g.items.length):[], allOpen=()=>folds().every(g=>opened.has(g.id));
   function allBtn(){ const b=$("prepAll"); if(b) b.textContent=allOpen()?"Close all":"Open all"; }
   function view(){
-    const me=S.me?S.me.id:""; if(me!==whose){ whose=me; opened=new Set(); }
+    const me=S.me?S.me.id:""; if(me!==whose){ whose=me; opened=new Set(); unsent.clear(); }
     const k=at(), sh=sheet(), out=[el("div",{class:"head"},el("h2",{text:"Prep"}),sh&&!changing?el("div",{class:"bar"},btnTo("Print",()=>paper(k)),mayChange()&&btnTo("Change the sheet",()=>{ redraw(); changing=true; render(); })):null)];
     if(!who()) return [...out,el("p",{class:"muted",text:"Sign in to see the prep sheet."}),el("div",{class:"bar"},btnTo("Sign in",()=>pickWho(),true)),...viewPrep()];
     if(!sh) return [...out,el("div",{class:"sheet"},el("div",{class:"empty",text:"The prep sheet isn’t set up yet."})),...viewPrep()];
@@ -57,8 +59,10 @@ const Prep=(()=>{
     if(!changing) out.push(el("div",{class:"pall"},el("p",{class:"muted phow",text:past()?"This day has gone, so it can’t be changed.":"Press a name to open it. "+(part==="shops"?"Tap once if it needs ordering, again when it’s ordered, and again to clear it.":"Tap once if it needs doing, again when it’s done, and again to clear it.")}),folds().length?el("button",{class:"btn ghost",id:"prepAll",type:"button",text:allOpen()?"Close all":"Open all",onclick:()=>{ const on=!allOpen(); folds().forEach(g=>on?opened.add(g.id):opened.delete(g.id)); redraw(); render(); }}):null));
     let grid=el("div",{class:"pgrid2"}); const push=()=>{ if(grid.childNodes.length) out.push(grid); grid=el("div",{class:"pgrid2"}); };
     sh[part].forEach(g=>{ if(!g.head){ grid.append(group(k,part,g)); return; } push(); if(g.items.length||changing) grid.append(group(k,part,g)); else out.push(el("h3",{class:"phead3",text:g.name})); }); push();
-    if(!changing&&part==="dishes"){ const n=markOf(k,"note"), t=el("textarea",{rows:"3",maxlength:"500",disabled:past()}); t.value=n?n.action||"":"";
-      t.addEventListener("change",()=>{ if(who()) typed(k,"note",{kind:"prep",label:"Notes for the day",type:"note",action:t.value.trim()}); }); out.push(el("div",{class:"pnotes"},field("Notes for the day",t))); if(k===today()) out.push(...viewPrep()); }
+    if(!changing&&part==="dishes"){ const n=markOf(k,"note"), kept=unsent.get(k), t=el("textarea",{rows:"3",maxlength:"2000",disabled:past()}); let seen=kept?kept.was:n?n.action||"":""; t.value=kept?kept.t:seen;
+      t.addEventListener("change",async()=>{ const mine=t.value.trim(), was=seen; if(!who()||mine===was) return; seen=mine; unsent.delete(k);
+        if(!await typed(k,"note",{kind:"prep",label:"Notes for the day",type:"note",action:mine,was:{action:was}})){ seen=was; unsent.set(k,{t:mine,was:was}); render("bg"); return; }
+        const now=markOf(k,"note"); if(now&&(now.action||"")!==mine&&!now.was) toast("Somebody else changed the notes too, so both are kept."); }); out.push(el("div",{class:"pnotes"},field("Notes for the day",t),kept&&el("p",{class:"banner",text:"This hasn’t saved. Change it and try again."}))); if(k===today()) out.push(...viewPrep()); }
     return out;
   }
 

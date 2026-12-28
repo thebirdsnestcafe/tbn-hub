@@ -32,7 +32,7 @@ const Bank=(()=>{
       el("div",{class:"bankt"},el("div",{class:"bankbox"},el("div",{class:"small",text:"Take to the bank"}),total,match,say),el("div",{class:"bankexp"},el("span",{text:"Daily cash ups say"}),el("b",{text:D.days.length?gbp(D.sum):"nothing yet"})),D.gaps.length?el("p",{class:"small muted",text:gapWords(D.gaps)}):null,dayList)),
       field("Note (optional)",note)],
       [el("button",{class:"btn",type:"button",text:"Save the count",onclick:async()=>{ const t=draw(); if(!t.ok){ toast("Type whole numbers only."); return; } if(!t.sum){ toast("Type how many notes you’ve counted first."); return; } if(await save([{op:"bankSave",id:w,v:ver,data:{counts:t.counts,note:note.value.trim()}}])){ draft=null; closeDlg(); toast("Count saved"); } }}),
-       old&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove this count?",span(w),"Remove",async()=>{ if(await save([{op:"bankDel",id:w,v:ver}])){ draft=null; toast("Removed"); } })}),cancelBtn()],true);
+       old&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove this count?",span(w),"Remove",async()=>{ if(await save([{op:"bankDel",id:w,v:ver}])){ draft=null; toast("Removed"); } })}),cancelBtn()],true); $("dlg").dataset.kept="1";
     I.n[2000].focus();
   }
   function done(w){ const b=S.banking[w], D=due(w), on=el("input",{type:"date",value:today(),max:today(),min:w});

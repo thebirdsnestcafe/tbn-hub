@@ -2,12 +2,18 @@
    Cooking and hot holding are never "left": they are only written down when that food is made. */
 var DayGaps=(function(){
   var NAMES={open:"Opening checks",close:"Closing checks",clean:"Cleaning checks",deep:"Kitchen deep clean",temps:"Fridge and freezer temperatures",cool:"Food still cooling",fix:"No fix written down",delivery:"Delivery not finished"};
-  var TEMPS=2, some=function(L){ return L.slice(0,4).join(", ")+(L.length>4?" and "+(L.length-4)+" more":""); };
+  var TEMPS=2, APART=2*36e5, some=function(L){ return L.slice(0,4).join(", ")+(L.length>4?" and "+(L.length-4)+" more":""); };
+  /* How many times round a fridge has been checked. A second look within two hours, such as after a warm reading, is the same round, so the afternoon one is still asked for. */
+  function rounds(times){ var n=0, from=null; times.slice().sort(function(a,b){return a-b;}).forEach(function(t){ if(from===null||t-from>=APART){ n++; from=t; } }); return n; }
+  function tempRounds(en){ var at={}, n={}, k; for(k in en) if(en[k]&&en[k].kind==="temp") (at[en[k].unit]=at[en[k].unit]||[]).push(en[k].at||0); for(k in at) n[k]=rounds(at[k]); return n; }
+  /* The fridges to check. If every one is marked as not in use they are all still owed, so a day with nothing checked is never called finished. */
+  function inUse(units,en){ var on=(units||[]).filter(function(u){ return !en["n_"+u.id]; }); return on.length?on:units||[]; }
   /* x: {en: that day's records by key, lists: {open:[ids],close:[ids],clean:[ids],deep:[ids]}, units:[{id,name}], deepDone: a deep clean in the last week, deliveries:[{id,supplier,done}]} */
   function left(x){
     var out=[], en=x.en||{}, k, e, add=function(kind,say,id){ out.push({k:kind,t:NAMES[kind],say:say,id:id||""}); };
     ["open","temps","clean","deep","close"].forEach(function(l){
-      if(l==="temps"){ var n={}, short; for(k in en) if(en[k]&&en[k].kind==="temp") n[en[k].unit]=(n[en[k].unit]||0)+1;
+      if(l==="temps"){ var n=tempRounds(en), short, off=(x.units||[]).length>0&&(x.units||[]).every(function(u){ return en["n_"+u.id]; });
+        if(off){ if(x.units.some(function(u){ return (n[u.id]||0)<TEMPS; })) add(l,"Every fridge and freezer is marked as not in use"); return; }
         short=(x.units||[]).filter(function(u){ return !en["n_"+u.id]&&(n[u.id]||0)<TEMPS; }).map(function(u){ return u.name+" ("+(n[u.id]||0)+" of "+TEMPS+")"; }); if(short.length) add(l,Object.keys(n).length?some(short):"Not started"); return; }
       var ids=(x.lists||{})[l]||[], todo=ids.filter(function(id){ return !en["c_"+id]; }).length; if(!todo||(l==="deep"&&x.deepDone)) return;
       add(l,l==="deep"?"Not done in the last week":todo===ids.length?"Not started":todo+" of "+ids.length+" not answered"); });
@@ -18,13 +24,21 @@ var DayGaps=(function(){
   }
   /* How far through the day everyone is. Each question, each of the two temperatures, each food cooling and each delivery is one step. It only says 100 when nothing at all is left. */
   function progress(x){
-    var done=0, total=0, en=x.en||{}, k, n={}, add=function(d,t){ done+=d; total+=t; };
+    var done=0, total=0, en=x.en||{}, k, n=tempRounds(en), add=function(d,t){ done+=d; total+=t; };
     ["open","clean","close"].forEach(function(l){ var ids=(x.lists||{})[l]||[]; add(ids.filter(function(id){ return en["c_"+id]; }).length,ids.length); });
     var deep=(x.lists||{}).deep||[]; if(deep.length) add(x.deepDone||deep.every(function(id){ return en["c_"+id]; })?1:0,1);
-    for(k in en){ if(!en[k]) continue; if(en[k].kind==="temp") n[en[k].unit]=(n[en[k].unit]||0)+1; if(en[k].kind==="cool"&&en[k].type==="start") add(en["cf_"+k.slice(3)]?1:0,1); }
-    (x.units||[]).forEach(function(u){ if(!en["n_"+u.id]) add(Math.min(TEMPS,n[u.id]||0),TEMPS); });
+    for(k in en){ if(!en[k]) continue; if(en[k].kind==="cool"&&en[k].type==="start") add(en["cf_"+k.slice(3)]?1:0,1); }
+    inUse(x.units,en).forEach(function(u){ add(Math.min(TEMPS,n[u.id]||0),TEMPS); });
     (x.deliveries||[]).forEach(function(d){ add(d.done?1:0,1); });
     var L=left(x); return {left:L,done:done,total:total,pct:L.length?Math.min(99,Math.floor(100*done/(total||1))):100};
   }
-  return {left:left,progress:progress};
+  /* A reason has to be words. "." or "n/a" tells nobody anything. */
+  function says(t){ var w=String(t||"").toLowerCase().replace(/[^\p{L}]/gu,""); return w.length>2&&!/^(na)+$/.test(w)&&!/^(.)\1*$/.test(w)&&["none","nothing","notapplicable","test","asdf","tbc","dunno","idontknow"].indexOf(w)<0; }
+  /* Readings outside the safe limit that day, and how many problems were reported. Signing off can still say nothing went wrong, but has to say why. */
+  function odd(en){
+    var bad=[], slow=[], told=0, k, e; for(k in en||{}){ e=en[k]; if(!e) continue; if(e.kind==="problem"||(e.kind==="log"&&["maintenance","pest","accident","complaint"].indexOf(e.type)>=0)){ told++; continue; } if(e.status!=="fail") continue;
+      if(e.kind==="cool") slow.push(e.label); else if(["temp","probe"].indexOf(e.kind)>=0) bad.push(e.label+(typeof e.value==="number"?" "+e.value+"°C":"")); }
+    return [bad.length?"outside the safe limit: "+some(bad):"",slow.length?"not cooled safely: "+some(slow):"",told?told+(told===1?" problem":" problems")+" reported":""].filter(Boolean).join(". ");
+  }
+  return {left:left,progress:progress,rounds:rounds,inUse:inUse,APART:APART,says:says,odd:odd};
 })();

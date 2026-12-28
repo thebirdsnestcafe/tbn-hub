@@ -55,7 +55,7 @@ const Simple=(()=>{
   const names=ids=>[...new Set(ids)].map(nameOf).join(", ").replace(/, ([^,]*)$/," and $1"), whose=t=>t+(/s$/.test(t)?"’":"’s");
   /* The kitchen's part of the cleaning and closing checks is headed "Kitchen (names)", with everyone it belongs to, in or not. Anyone else's part is just their names, or "" when it's anyone's. */
   const heading=(l,X)=>{ const o=[...new Set(X.flatMap(x=>owners(l,x)))], rank=id=>COOKS.indexOf(S.team.find(m=>m.id===id).role); return ["clean","close"].includes(l)&&o.length&&o.every(id=>rank(id)>=0)?"Kitchen ("+[...new Set(o.sort((a,b)=>rank(a)-rank(b)).map(nameOf))].join(", ")+")":names(here(o)); }, partOf=t=>/^Kitchen \(/.test(t)?t:whose(t)+" part";
-  const items=(l,k)=>ckItems(l).filter(x=>QLISTS.includes(l)||!enOf(k)["n_"+x.id]), did=(l,x,k,n)=>QLISTS.includes(l)?!!enOf(k)["c_"+x.id]:ckDone(l,x,k)>=(n||ckNeed(l));
+  const items=(l,k)=>l==="temps"?DayGaps.inUse(ckItems(l),enOf(k)):ckItems(l).filter(x=>QLISTS.includes(l)||!enOf(k)["n_"+x.id]), did=(l,x,k,n)=>QLISTS.includes(l)?!!enOf(k)["c_"+x.id]:ckDone(l,x,k)>=(n||ckNeed(l));
   /* How far along one person's part of a list is. mineToo false gives the part that belongs to other people. */
   function part(l,k,me){ const X=items(l,k).filter(x=>mine(l,x)===me), n=X.filter(x=>did(l,x,k)).length, any=n>0||X.some(x=>did(l,x,k,1)); const week=l==="deep"?ckState(l,k).week:""; let last=null;
     X.forEach(x=>(QLISTS.includes(l)?[enOf(k)["c_"+x.id]]:readings(l,x.id,k)).forEach(e=>{ if(e&&(!last||e.at>last.at)) last=e; })); return {n,total:X.length,full:!!week||n===X.length,any,week,last,who:heading(l,X)}; }
@@ -64,23 +64,29 @@ const Simple=(()=>{
   const DO={open:["Do the opening checks","Before the first customer"],temps:["Take the fridge and freezer temperatures",""],clean:["Do the cleaning checks","Once the cleaning is done"],deep:["Fill in the kitchen deep clean","Due once a week. Say what was deep cleaned"],close:["Do the closing checks","Before you lock up"]};
   const ORDER=["open","temps","clean","deep","close"]; /* the order the day happens in */
   const LATER=14; /* from 2pm the end-of-day jobs come up */
+  /* Food still cooling, the one that has been going longest first. It has 90 minutes, so with half an hour left it comes before every other job. */
+  const COOLFOR=90, SOON=30;
+  function cooling(k){ const C=ckItems("cool").flatMap(x=>readings("cool",x.id,k).filter(e=>!e.fin)).sort((a,b)=>a.at-b.at); if(!C.length||!mineFood("cool")) return null; const left=COOLFOR-Math.floor((Date.now()-C[0].at)/60000);
+    return {left,box:{title:"Add the finish temperature",sub:C[0].label+": "+(left>0?left+" minute"+(left===1?"":"s")+" left":"should have finished cooling by now")+(C.length>1?". "+foods(C.length)+" still cooling":""),go:()=>openList(k,"cool")}}; }
   function next(k,L){
     const has=l=>L.includes(l)&&part(l,k,true).total>0, full=l=>!has(l)||part(l,k,true).full, units=items("temps",k).filter(x=>mine("temps",x)), none=units.filter(x=>!did("temps",x,k,1)).length, box=(l,sub)=>({title:DO[l][0],sub:sub||DO[l][1],go:()=>openList(k,l)});
     if(dayClosed(k)) return {done:true,art:"art-bowl",title:"Today is closed",sub:"Closed by "+dayClosed(k).by+". Thank you."};
+    const hot=cooling(k); if(hot&&hot.left<=SOON) return hot.box;
     if(!full("open")) return box("open");
     if(has("temps")&&none) return box("temps",none===units.length?"First time today":none+" still to do");
     const end=["temps","clean","deep","close"].find(l=>!full(l));
+    if(hot&&(!end||new Date().getHours()<LATER)) return hot.box;
     if(end&&new Date().getHours()<LATER) return {done:true,title:L.some(l=>part(l,k,true).any)?"All done for now":"Nothing to do yet",sub:"Next: "+(end==="temps"?"the second fridge and freezer temperatures":CK[end].toLowerCase())+", later today."};
     if(end) return box(end,end==="temps"?"Second time today":"");
-    if(ckItems("cool").length&&mineFood("cool")){ const c=ckState("cool",k); if(c.any&&!c.full) return {title:"Add the finish temperature",sub:foods(c.total-c.done)+" still cooling",go:()=>openList(k,"cool")}; }
     const left=L.filter(l=>!EXTRA.includes(l)&&!part(l,k,false).full);
     if(left.length) return {done:true,art:"art-ok",title:"Your jobs are done",sub:left.map(l=>part(l,k,false).who).filter((n,i,a)=>n&&a.indexOf(n)===i).join(", ")+" still to finish: "+left.map(l=>CK[l].toLowerCase()).join(", ")+"."};
+    const half=SignOff.halves().find(d=>d.day===k); if(half) return {title:"Finish the delivery check",sub:half.supplier+": "+half.say,go:()=>ck({page:"delivery",id:half.id})};
     return lvl()>=1&&mine("day")?{title:"Close the day",sub:"Every check is done. Sign to finish.",go:()=>ck({page:"day",day:k,close:true})}:{done:true,art:"thumb",title:"All checks done",sub:(names(here(owners("day")))||"A manager or chef")+" closes the day."};
   }
   /* Each fridge needs two readings, so say which time round it is */
-  function rounds(k){ const U=items("temps",k).filter(x=>mine("temps",x)), n=t=>U.filter(x=>did("temps",x,k,t)).length; return n(1)<U.length?"First time: "+n(1)+" of "+U.length+" done":n(2)?"Second time: "+n(2)+" of "+U.length+" done":"First time done, second time later"; }
+  function rounds(k,me){ const U=items("temps",k).filter(x=>mine("temps",x)===me), n=t=>U.filter(x=>did("temps",x,k,t)).length; return n(1)<U.length?"First time: "+n(1)+" of "+U.length+" done":n(2)?"Second time: "+n(2)+" of "+U.length+" done":"First time done, second time later"; }
   function myRow(l,k){ const p=part(l,k,true), o=part(l,k,false), by=p.last?" by "+p.last.by.split(" ")[0]:"";
-    return ckRow(dotOf(p.full,p.any,later(l,k)),plain(l),[p.week?deepSay(p.week):p.full?"Finished"+by:!p.any?later(l,k)?"Later today":"Not started":l==="temps"?rounds(k):p.n+" of "+p.total+" done",o.total>0&&partOf(o.who)+": "+(o.full?"finished":o.n+" of "+o.total)].filter(Boolean).join(" · "),()=>openList(k,l)); }
+    return ckRow(dotOf(p.full,p.any,later(l,k)),plain(l),[p.week?deepSay(p.week):p.full?"Finished"+by:!p.any?later(l,k)?"Later today":"Not started":l==="temps"?rounds(k,true):p.n+" of "+p.total+" done",o.total>0&&partOf(o.who)+": "+(o.full?"finished":o.n+" of "+o.total)].filter(Boolean).join(" · "),()=>openList(k,l)); }
   /* Food probe, cooling and hot holding checks happen whenever food is made. They sit in the day's list, but they are grey and don't count until something is written down, and only a cooling with no finish is ever "next".
      Whoever they belong to gets them in a box near the top as well. */
   const plain=l=>FOOD[l]?FOOD[l][0]:CK[l];
@@ -88,7 +94,9 @@ const Simple=(()=>{
   const mineFood=l=>mine(l)||ckItems(l).some(x=>mine(l,x));
   const foodRow=(l,k)=>{ const s=ckState(l,k); return ckRow(foodDot(s),plain(l),foodSay(s),()=>openList(k,l)); };
   const theirFood=(l,k)=>{ const s=ckState(l,k); return ckRow(foodDot(s),plain(l),names(here([...new Set(owners(l).concat(ckItems(l).flatMap(x=>owners(l,x))))]))+" · "+(s.any?foodSay(s):"none yet today"),()=>openList(k,l)); };
-  const theirRow=(l,k)=>{ const o=part(l,k,false); return ckRow(dotOf(o.full,o.any,later(l,k)),plain(l),o.who+" · "+(o.week?"done for the week, "+shortDate(o.week):o.full?"finished":o.any?o.n+" of "+o.total+" done":later(l,k)?"later today":"not started"),()=>openList(k,l)); };
+  /* Who really did it, when that isn’t whose job it is */
+  const lastBy=o=>{ const n=o.last?(o.last.by||"").split(" ")[0]:""; return n&&!o.who.split(/[ ,()]+/).includes(n)?" by "+n:""; }, low=t=>t.charAt(0).toLowerCase()+t.slice(1);
+  const theirRow=(l,k)=>{ const o=part(l,k,false); return ckRow(dotOf(o.full,o.any,later(l,k)),plain(l),o.who+" · "+(o.week?"done for the week, "+shortDate(o.week):o.full?"finished"+lastBy(o):o.any?l==="temps"?low(rounds(k,false)):o.n+" of "+o.total+" done":later(l,k)?"later today":"not started"),()=>openList(k,l)); };
   /* The end-of-day jobs, before they are due */
   const later=(l,k)=>["clean","deep","close"].includes(l)&&k===today()&&new Date().getHours()<LATER;
   /* The cards both pages share: the food box, your checks and everyone else's */
@@ -112,7 +120,7 @@ const Simple=(()=>{
     const past=lvl()>=1?daysBetween(dayKey(daysAgo(7)),dayKey(daysAgo(1))).filter(d=>!dayClosed(d)).length:0, off=TIMEOFF&&lvl()>=1&&boss()?askedLeave().length:0, told=find("requests")?reqs().filter(r=>["yes","no","done","back"].includes(r.status)).length:0, heard=Ideas.news().length, jobs=todos().filter(t=>mineToo(t)&&!t.done&&t.due&&t.due<=k).length;
     const also=[...Learn.todo(),past&&["warn",past===1?"One day in the last week isn’t closed":past+" days in the last week aren’t closed",week],Tweak.news().length>0&&["warn",(S.me.priceNames||"A director")+" has answered your dish change",Tweak.openNews],told&&["warn",told===1?"You have an answer to a request":"You have answers to "+told+" requests",()=>go("home","requests")],heard&&["warn",heard===1?"You have an answer to an idea":"You have answers to "+heard+" ideas",()=>go("home","ideas")],off&&["warn",off===1?"Someone has asked for time off":off+" people have asked for time off",()=>go("team","leave")],...Counts.asked().map(l=>["warn",l.ask.by.split(" ")[0]+" has asked for the "+l.name,()=>Counts.open(l.id)]),jobs&&["warn",jobs===1?"You have 1 job today":"You have "+jobs+" jobs today",()=>go("home","todos")]].filter(Boolean);
     return [el("div",{class:"hello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),shift&&el("div",{class:"muted",text:"You’re on "+shift.s.s+" to "+shift.s.e+"."}),Quote.home()),Quote.joke(),
-      dayBar(k),Cal.late(),pointer("now"),...More.unread(),
+      dayBar(k),Cal.late(),SignOff.half(),pointer("now"),...More.unread(),
       n.done?el("div",{class:"nextup done"},inside):el("button",{class:"nextup",type:"button",onclick:n.go},inside),
       ...checkCards(k),Urgent.card(),
       acts.length>0&&section("Needs sorting",acts.length,actionRows(),""),
@@ -144,6 +152,7 @@ const Simple=(()=>{
         open&&lvl()>=1&&ckRow(dotOf(false,false),"Close this day","Once everything that can be filled in is done",()=>ck({page:"day",day:k,close:true})),
         so&&lvl()>=1&&ckRow(dotOf(true,true),"How the day was closed","By "+so.by+(SignOff.note(so)?" · left a note":""),()=>ck({page:"day",day:k,close:true})),
         open&&more.length>0&&el("div",{class:"cardf"},more.map(l=>btnTo("Add: "+plain(l).toLowerCase(),()=>openList(k,l))))),
+      goneOf(k).length>0&&section("Readings that were removed",goneOf(k).length,goneOf(k).map(e=>goneRow(e,e.label))),
       wrong.length>0&&section("What went wrong",wrong.length,wrong.map(e=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{class:"label",text:e.label+(e.value!=null?", "+deg(e.value):"")}),e.reason&&el("div",{class:"small",text:"What was wrong: "+e.reason}),e.action&&el("div",{class:"small",text:"What was done or needs doing: "+e.action}),el("div",{class:"small muted",text:stamp(e.by,e.at)+(e.resolvedBy?" · sorted by "+e.resolvedBy:"")}))))),
       came.length>0&&section("Deliveries",came.length,came.map(d=>ckRow(dotOf(d.done,true),d.supplier,stamp(d.by,d.at),()=>ck({page:"delivery",id:d.id}))))].filter(Boolean);
   }

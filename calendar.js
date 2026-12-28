@@ -47,7 +47,9 @@ const Cal=(()=>{
       if(e.kind==="check") p.title=(CK[e.list]||(e.list==="week"?"Weekly job":e.list==="month"?"Monthly job":"Check"))+": "+e.label;
       if(e.kind==="probe"||e.kind==="cool") p.title=e.label+" "+(e.kind==="cool"?"cooled to":(PROBE_TYPES[e.type]||"").toLowerCase()+" at")+" "+deg(e.value)+(e.kind==="cool"&&e.qty?" in "+e.qty:"");
       if(follow&&e.resolved===false) p.open=true; else if(e.resolvedAt){ p.fixedBy=e.resolvedBy; p.fixedAt=e.resolvedAt; } else p.atOnce=true;
-      out.push(p); } });
+      out.push(p); }
+      /* a bad reading that was taken off is still something that happened */
+      const off=(days[k]||{}).gone||{}; for(const key in off){ const e=off[key]; if(e.status==="fail") out.push({day:k,key:key,e:e,by:e.by,at:e.at,title:e.label+" at "+deg(e.value),wrong:"",did:e.action||"",sorted:"",days:[k],fixedAt:e.offAt||0,fixedBy:e.offBy,back:"Reading removed",gone:true}); } });
     /* A fridge that reads too warm stays on the list until it reads right again, or isn't in use. Readings in a row are one problem. */
     for(const u in runs){ let run=null; const unit=S.units.find(x=>x.id===u);
       runs[u].sort((a,b)=>a.at-b.at).forEach(p=>{
@@ -73,8 +75,8 @@ const Cal=(()=>{
     const act=!p.open||look()?null:p.wait?btnTo("Take its temperature",()=>openList(today(),"temps")):p.gear?lvl()>=1&&btnTo("Open the equipment log",()=>go("kitchen","gear")):btnTo("Mark as sorted",()=>markSorted({day:p.day,id:p.key,e:p.e}));
     return el("div",{class:"row prob"+(p.open?" open":""),style:"flex-wrap:wrap"},el("div",{class:"grow"},el("div",{class:"label",text:p.title}),p.e?lvTag(p.e):null,
       say("What was wrong",p.wrong),say(p.open&&!p.wait?"Needs doing":p.sorted?"What needed doing":"What was done",p.did),say("What was done",p.sorted),more&&el("div",{class:"small",text:more}),
-      el("div",{class:"small muted",text:"Logged by "+stamp(p.by,p.at)}),fixed&&el("div",{class:"small fixed"},el("span",{"aria-hidden":"true",text:"✓ "}),fixed)),
-      el("span",{class:"tag "+(p.open?"fail":p.note?"warn":"ok"),text:p.note?"Noted at sign-off":p.open?p.wait?"Not back in range yet":"Still to fix":"Fixed"}),act,!plain&&lvl()>=1&&p.day>=firstDay()&&(p.day>=first35()||Hub.covers(p.day))&&el("button",{class:"btn quiet",type:"button",text:"See that day",onclick:()=>go("kitchen","calendar",p.day)}));
+      el("div",{class:"small muted",text:"Logged by "+stamp(p.by,p.at)}),fixed&&el("div",{class:"small "+(p.gone?"muted":"fixed")},!p.gone&&el("span",{"aria-hidden":"true",text:"✓ "}),fixed)),
+      el("span",{class:"tag "+(p.open?"fail":p.note||p.gone?"warn":"ok"),text:p.note?"Noted at sign-off":p.open?p.wait?"Not back in range yet":"Still to fix":p.gone?"Removed":"Fixed"}),act,!plain&&lvl()>=1&&p.day>=firstDay()&&(p.day>=first35()||Hub.covers(p.day))&&el("button",{class:"btn quiet",type:"button",text:"See that day",onclick:()=>go("kitchen","calendar",p.day)}));
   }
   /* The Food Standards Agency's 4-weekly review asks for a note when the same thing goes wrong three times or more */
   function often(P){ const from=dayKey(daysAgo(27)), M={}; P.forEach(p=>{ if(!p.same) return; const n=p.unit?p.days.filter(d=>d>=from).length:p.day>=from?1:0; if(n){ const m=M[p.same]=M[p.same]||{n:0,p:p}; m.n+=n; } });
@@ -135,11 +137,11 @@ const Cal=(()=>{
     const mark=on=>save([{op:"shutDay",day:k,on:on}]).then(r=>{ if(r) toast(on?"Marked as closed":"Marked as open"); }), left=so&&!so.missed?[]:SignOff.left(k);
     const tell={done:["good","Every check was done."],part:["","Some checks weren’t finished: "+gapsOf(k)+"."],none:["","Nothing was written down on this day."],now:["","Today isn’t finished yet."],shut:["quiet",any?"HQ has this as a closed day, but some checks were done. If you were open, some may be missing.":"We were closed on this day."],before:["quiet","This is before HQ was in use."],next:["quiet","This day hasn’t come yet."]}[s];
     if(s==="shut"&&k>today()) tell[1]="We’re closed on this day.";
-    const check=l=>{ const E=byList(l), ids=E.map(e=>e.key), miss=so&&!so.missed?[]:QLISTS.includes(l)?ckItems(l).filter(x=>!ids.includes("c_"+x.id)):[]; if(!E.length&&!(any&&(!so||so.missed)&&DAILY.includes(l)&&ckItems(l).length)) return null;
+    const check=l=>{ const E=byList(l), ids=E.map(e=>e.key), miss=so&&!so.missed?[]:QLISTS.includes(l)?ckItems(l).filter(x=>!ids.includes("c_"+x.id)):[]; const G=goneOf(k).filter(e=>l==="temps"?e.kind==="temp":l==="cook"?e.kind==="probe"&&["cook","reheat"].includes(e.type):l==="hothold"?e.kind==="probe"&&e.type==="hot":l==="cool"&&e.kind==="cool"); if(!E.length&&!G.length&&!(any&&(!so||so.missed)&&DAILY.includes(l)&&ckItems(l).length)) return null;
       const wk=l==="deep"&&!E.length?deepOn(k):"", gap=left.find(x=>x.k===l), bad=E.filter(e=>e.status==="fail").length, names=[...new Set(E.map(e=>e.by).filter(Boolean))].join(", ");
       const line=e=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:e.label+(e.kind==="probe"?", "+(PROBE_TYPES[e.type]||"").toLowerCase():e.kind==="cool"?e.type==="finish"?", cooled"+(e.qty?" in "+e.qty:""):", started cooling":"")}),e.reason&&el("div",{class:"small",text:e.reason}),e.action&&el("div",{class:"small",text:(e.kind==="check"?"Needs doing: ":"What was done: ")+e.action}),el("div",{class:"small muted",text:stamp(e.by,e.at)+addedLate(e,k)})),e.kind==="off"?null:e.value!=null?el("span",{class:"tag "+(e.status||"ok"),text:deg(e.value)}):el("span",{class:"tag "+YN[e.status||"ok"][0],text:YN[e.status||"ok"][1]}));
       return el("details",{class:"card kday","data-k":"cal"+k+l},el("summary",null,dotOf(!gap&&(E.length>0||!!wk),E.length>0),el("span",{class:"grow"},el("span",{class:"label",text:CK[l]}),el("div",{class:"small muted",text:[wk?deepSay(wk):gap?gap.say:E.length?"Finished":"Nothing written down",names].filter(Boolean).join(" · ")})),bad>0&&el("span",{class:"tag fail",text:plural(bad,"problem")})),
-        E.map(line),miss.length>0&&!wk&&el("div",{class:"row"},el("div",{class:"grow"},el("div",{class:"small muted",text:"Not answered"}),el("ul",{class:"kmiss"},miss.map(x=>el("li",{text:x.text})))))); };
+        E.map(line),G.map(e=>el("div",{class:"row"},goneRow(e,e.label))),miss.length>0&&!wk&&el("div",{class:"row"},el("div",{class:"grow"},el("div",{class:"small muted",text:"Not answered"}),el("ul",{class:"kmiss"},miss.map(x=>el("li",{text:x.text})))))); };
     const per=en.filter(e=>e.kind==="check"&&isPeriodic(e.list)), came=list(S.deliveries).filter(d=>at(d.at)===k).sort((a,b)=>a.at-b.at);
     return top.concat([el("p",{class:"banner "+tell[0]},el("b",{text:(WORD[s]||"Still to come")+". "}),tell[1],
         so?" Signed off by "+stamp(so.by,so.at)+".":any&&k<today()?" It was never signed off.":""),
@@ -154,7 +156,7 @@ const Cal=(()=>{
 
   /* ---------- running late ----------
      Uses the two times under Set-up, Email alerts, so this and the emails always agree. */
-  function lateLists(){ const k=today(), h=new Date().getHours(), s=S.settings; if(!S.me||!openOn(k)||dayClosed(k)) return []; const L=SignOff.left(k), has=l=>L.some(x=>x.k===l), by=s.openBy||10, end=s.closeBy||18, cold=ckItems("temps").some(u=>u.type!=="hot"&&!enOf(k)["n_"+u.id]&&!readings("temps",u.id,k).length);
+  function lateLists(){ const k=today(), h=new Date().getHours(), s=S.settings; if(!S.me||!openOn(k)||dayClosed(k)) return []; const L=SignOff.left(k), has=l=>L.some(x=>x.k===l), by=s.openBy||10, end=s.closeBy||18, cold=DayGaps.inUse(ckItems("temps"),enOf(k)).some(u=>u.type!=="hot"&&!readings("temps",u.id,k).length);
     return [h>=by&&has("open")&&["open",by],h>=by&&cold&&["temps",by],h>=end&&has("close")&&["close",end]].filter(Boolean); }
   function late(){ const L=lateLists(); return L.length?el("section",{class:"card klate","aria-label":"Running late"},el("div",{class:"cardh"},el("h3",{text:"Running late"})),L.map(([l,h])=>ckRow(el("span",{class:"cdot fail","aria-hidden":"true"}),CK[l],"Due by "+pad(h)+":00",()=>openList(today(),l)))):null; }
 

@@ -5,11 +5,12 @@
 const EhoPage=(()=>{
   let info=null, forWho="", asking=false, url=null, failed=false; const key=()=>(S.me?S.me.id:"")+"/"+(S.practice?1:0)+"/"+(S.as||"");
   const drop=()=>{ if(url) URL.revokeObjectURL(url); url=null; }, vals=o=>Object.keys(o||{}).map(id=>Object.assign({id:id},o[id])), size=b=>b>1048576?(b/1048576).toFixed(1)+" MB":Math.max(1,Math.round(b/1024))+" KB";
-  async function load(){ const k=key(), r=await Hub.ask({do:"eho"}); if(k!==key()) return null; failed=!r; if(r){ info=r; forWho=k; } return r; }
+  async function load(q){ const k=key(), r=await Hub.ask(Object.assign({do:"eho"},q)); if(k!==key()) return null; failed=!r; if(r){ info=r; forWho=k; } return r; }
   /* Everything the list and the PDF are worked out from */
   function facts(){ const closed={}; Object.values(S.signoffs).forEach(s=>{ if(s.kind==="day") closed[s.day]=1; }); const recent={}; for(const k in S.days) if(k>=dayKey(daysAgo(35))) recent[k]=S.days[k];
     return {today:today(),plan:vals(S.plan),files:info.docs||fileList(),gear:vals(S.gear),suppliers:Inspect.suppliers(Object.values(S.suppliers),S.ingredients),team:S.team,training:info.training,dishes:allergenItems(),unclosed:Inspect.unsigned(recent,closed,addDays(today(),-28),today()),open:Inspect.open(recent)}; }
-  async function about(){ return await load()?facts():null; }
+  /* for the PDF: the facts, and what was removed or opened again between those dates */
+  async function about(from,to){ const r=await load({from:from,to:to}); return r?{facts:facts(),trail:r.trail}:null; }
   const month=m=>keyDate(m+"-01").toLocaleDateString("en-GB",{month:"long",year:"numeric"});
 
   async function openFile(f){

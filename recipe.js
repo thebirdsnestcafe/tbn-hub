@@ -155,7 +155,7 @@ const RecipePage=(()=>{
       const lost=rows.find(r=>!r.x&&!r.sel.value&&(r.sel.typed()||num(r.q.value)>0)); if(lost) return stop(lost.sel.typed()?"Pick “"+lost.sel.typed()+"” from the list, or clear that line.":"Say what that amount is for, or clear the line.",lost.sel.box);
       const blank=rows.find(r=>!r.x&&r.sel.value&&!(num(r.q.value)>0)); if(blank) return stop("Type an amount in numbers for "+blank.sel.label()+".",blank.q);
       if(!(num(portions.value)>0)) return stop(type.value==="prep"?"Say how much one batch makes.":"Say how many portions it makes.",portions);
-      const prep=type.value==="prep";
+      const prep=type.value==="prep"; if(badFig([price,"menu price"],[waste,"wastage"],[tgt,"profit target"],[par,"number to have ready"])) return false;
       const data={name:name.value.trim(),type:type.value,section:section.value.trim(),portions:num(portions.value)||1,yieldUnit:prep?yunit.value:"portion",
         price:prep?0:(num(price.value)||0),zeroVat:zero.checked,onMenu:!prep&&live.value==="on",status:live.value==="dev"?"Developing":d.status==="Developing"?"":d.status||"",wastage:num(waste.value),targetGP:num(tgt.value),lines:collect(),also:hand.list("yes"),alsoMay:hand.list("may"),method:method.value.trim(),plating:plating.value.trim(),
         spice:prep?"":spice.value,allergenNote:algNote.value.trim(),menuName:prep?"":mname.value.trim(),storage:storage.value.trim(),shelf:shelf.value.trim(),tillName:till.value.trim(),prepPar:num(par.value)||0};

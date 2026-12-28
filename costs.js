@@ -21,7 +21,9 @@ const CostSums=(()=>{
   /* What a week's planned pay really costs. gov.uk and Pensions Regulator rates for 2026/27. */
   const PAY={year:"2026/27",till:"2027-04-05",ni:.15,niFrom:96,pen:.03,penFrom:120,penTo:967,penAt:192,hol:.1207};
   function payWeek(pays){ const o={pay:0,hol:0,ni:0,pen:0}; pays.forEach(p=>{ const h=p*PAY.hol, all=p+h; o.pay+=p; o.hol+=h; o.ni+=Math.max(0,all-PAY.niFrom)*PAY.ni; if(all>=PAY.penAt) o.pen+=(Math.min(all,PAY.penTo)-PAY.penFrom)*PAY.pen; }); o.all=o.pay+o.hol+o.ni+o.pen; return o; }
-  return {TIMES,PAY,known,share,yearly,work,left,payWeek};
+  /* A cost as a share of a year's sales before VAT, and as pounds a year. Null when the year's sales aren't known. */
+  function shareOf(r,sales){ const s=sales>0?sales:null, p=!known(r)?null:share(r)?r.amount/100:s?yearly(r)/s:null; return {part:p,year:!known(r)?null:share(r)?(s?r.amount/100*s:null):yearly(r)}; }
+  return {TIMES,shareOf,PAY,known,share,yearly,work,left,payWeek};
 })();
 if(typeof module!=="undefined") module.exports=CostSums;
 
@@ -34,6 +36,8 @@ const Costs=(()=>{
   /* How much of the takings is VAT: from HQ's own sales once there are enough days, and from the saved figure until then. */
   function vatShare(){ let g=0,n=0,d=0; for(const k in S.sales){ const s=S.sales[k]; if(s.gross>0&&s.net>0&&k<=today()){ g+=s.gross; n+=s.net; d++; } } return d>=MIN_DAYS?{of:(g-n)/g*100,from:"the VAT, from your sales in HQ. The days, from "+(facts().from||"nowhere saved")}:facts().vatOf!=null?{of:facts().vatOf,from:facts().from||""}:{of:null,from:""}; }
   const sums=()=>CostSums.work(rows(),facts().days,vatShare().of);
+  /* one decimal place, and never "0%" for something that is paid */
+  const ofSales=p=>p>0&&p<.0005?"under 0.1%":(Math.round(p*1000)/10).toFixed(1)+"%";
   const down=()=>S.hrDown?el("p",{class:"banner",text:"The costs can’t be reached just now. "+S.hrDown}):null;
   const LACK={food:"food costs",staff:"staff costs",run:"running costs"}, list=L=>L.length<2?L.join(""):L.slice(0,-1).join(", ")+" and "+L[L.length-1];
   /* Until every big cost is in, the real figure can only be higher, and the page says so. */
@@ -94,16 +98,16 @@ const Costs=(()=>{
        r.id&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove “"+r.name+"”?",r.big?"It’s one of the big ones, so break-even would come out lower than it really is. If you don’t know the figure, change it to Missing instead.":"It stops counting straight away.","Remove",async()=>{ if(await save([{op:"costDel",id:r.id,v:r.v}])) toast("Removed"); })}),cancelBtn()]);
   }
   function editFacts(){
-    if(looking()) return; const f=facts(), days=el("input",{type:"text",inputmode:"numeric",maxlength:"3",value:f.days?String(f.days):""}), vat=el("input",{type:"text",inputmode:"decimal",maxlength:"6",value:f.vatOf!=null?String(f.vatOf):""}), from=el("input",{type:"text",maxlength:"200",value:f.from||""});
-    openDlg("Edit open days and VAT",[el("div",{class:"stack costbox"},field("Days you open in a year",days),field("Out of every £100 you take, how much is VAT? £",vat),el("p",{class:"small muted",text:"HQ works the VAT out from its own sales once it has "+MIN_DAYS+" days of them."}),field("Where the figures came from",from))],[el("button",{class:"btn",type:"button",text:"Save",onclick:async()=>{ const d=Number(days.value), v=vat.value.trim()===""?NaN:Number(vat.value); if(!(d>0)||!(v>=0)){ toast("Type both numbers."); return; } if(await save([{op:"costFacts",v:((S.costs||{}).facts||{}).v||0,data:{days:d,vatOf:v,from:from.value}}])){ closeDlg(); toast("Saved"); } }}),cancelBtn()]);
+    if(looking()) return; const f=facts(), days=el("input",{type:"text",inputmode:"numeric",maxlength:"3",value:f.days?String(f.days):""}), vat=el("input",{type:"text",inputmode:"decimal",maxlength:"6",value:f.vatOf!=null?String(f.vatOf):""}), sales=el("input",{type:"text",inputmode:"decimal",maxlength:"14",value:f.sales?String(f.sales):""}), from=el("input",{type:"text",maxlength:"200",value:f.from||""});
+    openDlg("Edit yearly figures",[el("div",{class:"stack costbox"},field("Days you open in a year",days),field("Out of every £100 you take, how much is VAT? £",vat),el("p",{class:"small muted",text:"HQ works the VAT out from its own sales once it has "+MIN_DAYS+" days of them."}),field("Sales in a year, before VAT, £ (optional)",sales),field("Where the figures came from",from))],[el("button",{class:"btn",type:"button",text:"Save",onclick:async()=>{ const d=Number(days.value), v=vat.value.trim()===""?NaN:Number(vat.value); if(!(d>0)||!(v>=0)){ toast("Type the open days and the VAT."); return; } const y=sales.value.trim()===""?null:Number(sales.value.replace(/[£,\s]/g,"")); if(y!==null&&!(y>0)){ toast("Type a year’s sales as a number, or leave it empty."); return; } if(await save([{op:"costFacts",v:((S.costs||{}).facts||{}).v||0,data:{days:d,vatOf:v,sales:y,from:from.value}}])){ closeDlg(); toast("Saved"); } }}),cancelBtn()]);
   }
   function row(r){
-    const t=STATES[r.state]||STATES.missing, y=CostSums.yearly(r), money2=v=>pounds(v).replace(".00",""), said=!CostSums.known(r)?"":CostSums.share(r)?r.amount+"% of sales":r.every==="month"&&!r.vat?"":money2(r.amount)+" "+AFTER[r.every]+(r.vat?" with VAT":""), src=[said,r.from,r.asOf&&niceDate(r.asOf)].filter(Boolean).join(" · ");
-    const kids=[el("span",{class:"grow"},el("span",{text:r.name}),src&&el("div",{class:"small muted",text:src}),r.note&&el("div",{class:"small muted",text:r.note})),el("span",{class:"tag "+t[0],text:t[1]}),el("span",{class:"num",text:r.state==="none"?"£0":!CostSums.known(r)?"–":CostSums.share(r)?r.amount+"%":gbp(y/12)})];
+    const t=STATES[r.state]||STATES.missing, z=CostSums.shareOf(r,facts().sales), money2=v=>pounds(v).replace(".00",""), said=!CostSums.known(r)?"":CostSums.share(r)?r.amount+"% of sales":r.every==="month"&&!r.vat?"":money2(r.amount)+" "+AFTER[r.every]+(r.vat?" with VAT":""), src=[said,r.from,r.asOf&&niceDate(r.asOf)].filter(Boolean).join(" · ");
+    const kids=[el("span",{class:"grow"},el("span",{text:r.name}),src&&el("div",{class:"small muted",text:src}),r.note&&el("div",{class:"small muted",text:r.note})),el("span",{class:"tag "+t[0],text:t[1]}),el("span",{class:"num"},r.state==="none"?"£0":!CostSums.known(r)?"–":z.year===null?ofSales(z.part):gbp(z.year/12),z.year!==null&&z.part!==null&&el("span",{class:"small muted share",text:ofSales(z.part)}))];
     return looking()?el("div",{class:"row"},kids):el("button",{class:"row",type:"button",onclick:()=>edit(r)},kids);
   }
   function groupCard(g,name,all,w){
-    const L=all.filter(r=>r.group===g).sort((a,b)=>(b.state==="missing")-(a.state==="missing")||CostSums.share(b)-CostSums.share(a)||CostSums.yearly(b)-CostSums.yearly(a)||a.name.localeCompare(b.name)), tot=[w.part[g]>0&&r2(w.part[g]*100)+"% of sales",w.year[g]>0&&gbp(w.year[g]/12)+" a month"].filter(Boolean).join(" + ");
+    const L=all.filter(r=>r.group===g).sort((a,b)=>(b.state==="missing")-(a.state==="missing")||(facts().sales>0?0:CostSums.share(b)-CostSums.share(a))||(CostSums.shareOf(b,facts().sales).year||0)-(CostSums.shareOf(a,facts().sales).year||0)||a.name.localeCompare(b.name)), n=facts().sales, any=w.part[g]>0||w.year[g]>0, tot=!any?"":n>0?gbp((w.year[g]+w.part[g]*n)/12)+" a month · "+ofSales(w.part[g]+w.year[g]/n)+" of sales":[w.part[g]>0&&r2(w.part[g]*100)+"% of sales",w.year[g]>0&&gbp(w.year[g]/12)+" a month"].filter(Boolean).join(" + ");
     return el("section",{class:"card costs"},el("div",{class:"cardh"},el("h3",{text:name}),tot&&el("span",{class:"num muted",text:tot})),L.length?L.map(row):emptyRow("Nothing added yet."),g==="staff"?el("div",{class:"in"},rotaLine(w)):g==="food"?foodLine():null);
   }
   /* ---- what sold ---- */
@@ -119,9 +123,9 @@ const Costs=(()=>{
     el("p",{text:"Costs you claim VAT back on are counted without it. A year is "+(facts().days||"an unknown number of")+" open days"+(vatShare().of!=null?", and "+pounds(vatShare().of)+" of every £100 you take is VAT":"")+(facts().from?". Those come from: "+facts().from:"")+"."}),el("p",{text:"The week is a year divided by 52. You don’t open the same number of days every week, so the daily figure times your days won’t match it exactly."}),el("p",{text:"Not counted: wear on equipment, money owed, and paying back what you’ve borrowed, unless it’s on the list."})));
 
   function view(){
-    const head=el("div",{class:"head"},el("h2",{text:"Costs and profit"}),el("div",{class:"bar"},!looking()&&btnTo("Add a cost",()=>edit(),true),!looking()&&btnTo("Edit open days and VAT",editFacts))), guide=el("p",{class:"muted",text:"A rough guide to help you plan. It isn’t your accounts. Only directors see it."});
+    const head=el("div",{class:"head"},el("h2",{text:"Costs and profit"}),el("div",{class:"bar"},!looking()&&btnTo("Add a cost",()=>edit(),true),!looking()&&btnTo("Edit yearly figures",editFacts))), guide=el("p",{class:"muted",text:"A rough guide to help you plan. It isn’t your accounts. Only directors see it."});
     if(!figs()) return [head,guide,hiddenNote("Costs and sales are hidden.")]; if(S.hrDown) return [head,guide,down()];
-    const all=rows(), w=sums(); return [head,guide,evenCard(w),profitCard(w),tryCard(w),el("h2",{text:"What you pay out"}),el("p",{class:"muted",text:"The amounts on the right are for a month, before VAT."}),GROUPS.map(([g,n])=>groupCard(g,n,all,w)),soldCard(),how(w)];
+    const all=rows(), w=sums(); return [head,guide,evenCard(w),profitCard(w),tryCard(w),el("h2",{text:"What you pay out"}),el("p",{class:"muted costs",text:"The amounts on the right are for a month, before VAT."+(facts().sales>0?" The percentages are each cost’s share of a year’s sales before VAT, "+gbp(facts().sales)+(facts().salesFrom?" ("+facts().salesFrom+")":"")+".":looking()?"":" To see each one as a share of sales, add a year’s sales under “Edit yearly figures”.")}),GROUPS.map(([g,n])=>groupCard(g,n,all,w)),soldCard(),how(w)];
   }
   /* The short version on the Overview page */
   function card(){ if(S.hrDown||!rows().length) return null; const w=sums(); return el("section",{class:"card costs"},el("div",{class:"cardh"},el("h3",{text:"To break even"}),w.even&&stateTag(w)),el("div",{class:"in"},w.even?el("p",null,el("b",{text:least(w)+amount(w.even.week)+" a week"}),w.even.day?" or "+amount(w.even.day)+" each open day":"",w.even.week.gross===null?", before VAT.":", VAT included."):el("p",{text:"Not known yet: some big costs are missing."}),el("div",{class:"bar"},btnTo("Costs and profit",()=>go("biz","costs"))))); }

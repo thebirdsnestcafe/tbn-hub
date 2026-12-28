@@ -135,21 +135,41 @@ async function save(ops,quiet){
 /* Ticks and readings show straight away, then save in the background. */
 async function logEntry(key,entry,o){
   o=o||{}; const day=o.day||today(), at=o.at||Date.now(), w=who(), d=S.days[day]=S.days[day]||{day:day,entries:{}}, before=d.entries[key];
-  if(entry===null) delete d.entries[key]; else d.entries[key]=Object.assign({},entry,{by:w.name,byId:w.id,at:at});
+  if(entry===null) takeOff(d,key,w.name,Date.now()); else d.entries[key]=Object.assign({},entry,{by:w.name,byId:w.id,at:at});
   render(true);
   if(await save([{op:"entry",key:key,day:day!==today()||o.day?day:undefined,typed:o.typed,data:entry,at:at}])) return true;
-  const now=(S.days[day]=S.days[day]||{day:day,entries:{}}).entries; if(before) now[key]=before; else delete now[key]; render(true); return false;
+  const now=(S.days[day]=S.days[day]||{day:day,entries:{}}).entries; if(before){ now[key]=before; delete (S.days[day].gone||{})[key]; } else delete now[key]; render(true); return false;
 }
+/* A reading that is taken off moves to the day’s "gone" list, so it still shows, crossed out. The server does the same. Nothing in there ever counts. */
+function takeOff(d,key,by,at){ const e=d.entries[key]; delete d.entries[key]; if(e&&["temp","probe","cool"].includes(e.kind)) (d.gone=d.gone||{})[key]=Object.assign({},e,{offBy:by,offAt:at}); }
+const goneOf=day=>Object.entries((S.days[day]||{}).gone||{}).map(([k,e])=>Object.assign({key:k},e)).sort((a,b)=>a.at-b.at);
+const goneSay=e=>"Recorded by "+(e.by||"someone")+" at "+time(e.at)+". Removed"+(e.offBy?" by "+e.offBy+", "+(dayKey(new Date(e.offAt))!==dayKey(new Date(e.at))?shortDate(dayKey(new Date(e.offAt)))+" ":"")+time(e.offAt):"")+"."+(e.status==="fail"?" It was outside the safe limit.":"");
+const goneRow=(e,name)=>el("div",{class:"rd gone"},el("div",{class:"grow"},el("div",null,name?name+" ":"",el("s",{class:"deg",text:deg(e.value)}),e.kind==="cool"?e.type==="finish"?" finish temperature":" start temperature":""),e.action&&el("div",{class:"small",text:"Action: "+e.action}),el("div",{class:"small muted",text:goneSay(e)})));
 async function saveDoc(col,id,data,merge){ const r=await save([{op:merge&&merge.exists?"merge":"set",col:col,id:id||undefined,v:merge&&merge.exists?merge.v||0:undefined,data:data}]); return r?(r[0].id||true):false; }
 async function delDoc(col,id){ return !!await save([{op:"del",col:col,id:id}]); }
 
 /* ---------- dialogs ---------- */
 function openDlg(title,body,actions,wide){
-  const d=$("dlg"); d.classList.toggle("wide",!!wide); delete d.dataset.home; d.replaceChildren(el("div",{class:"dlg"},el("h2",{text:title}),Try.strip(),body,el("div",{class:"bar"},actions)));
-  if(!d.open) d.showModal();
+  const d=$("dlg"); d.classList.toggle("wide",!!wide); delete d.dataset.home; delete d.dataset.kept; d.replaceChildren(el("div",{class:"dlg"},el("h2",{text:title}),Try.strip(),body,el("div",{class:"bar"},actions)));
+  Typed.start(title); if(!d.open) d.showModal();
   d.querySelectorAll(".dlg>.bar .btn").forEach(b=>b.addEventListener("click",()=>{ Hub.busyBtn=b; },true));
 }
-function closeDlg(){const d=$("dlg"); if(d.open) d.close();}
+function closeDlg(){const d=$("dlg"); Typed.reset(); if(d.open) d.close();}
+/* A tap beside a box, Escape or a phone's Back closes it. If something has been typed or picked in it, HQ asks first. PINs and searches don't count. */
+const Typed=(()=>{
+  let on=false, was=""; const start=t=>{ if(!$("dlg").open||t!==was) reset(); was=t; }, /* a box that redraws itself is still the same box */ ask=()=>$("sureDlg"), reset=()=>{ on=false; if(ask().open) ask().close(); }, dirty=()=>on&&$("dlg").open&&!$("dlg").dataset.kept/* it keeps what was typed for next time */&&!!$("dlg").querySelector(".dlg>.bar .btn:not(.quiet):not(.ghost):not([hidden])");
+  const mark=e=>{ const t=e.target; if(t.matches&&!t.matches("[type=password],[type=search],[readonly],[role=searchbox]")&&!(t.parentNode&&t.parentNode.querySelector(".pinshow"))) on=true; };
+  ["input","change"].forEach(ev=>$("dlg").addEventListener(ev,mark)); $("dlg").addEventListener("click",e=>{ if(e.target.closest("[aria-pressed]:not(.pinshow)")) on=true; });
+  function leave(){
+    if(!dirty()) return closeDlg(); if(ask().open) return;
+    ask().replaceChildren(el("div",{class:"dlg"},el("h2",{text:"Close without saving?"}),el("p",{text:"What you’ve put in here will be lost."}),el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Keep going",onclick:()=>ask().close()}),el("button",{class:"btn quiet",type:"button",text:"Close it",onclick:()=>{ ask().close(); closeDlg(); }})))); ask().showModal();
+  }
+  $("dlg").addEventListener("keydown",e=>{ if(e.key==="Escape"&&!e.defaultPrevented&&dirty()){ e.preventDefault(); leave(); } });
+  $("dlg").addEventListener("cancel",e=>{ if(e.target===$("dlg")&&dirty()){ e.preventDefault(); leave(); } });
+  return {start,reset,dirty,leave};
+})();
+/* A figure box somebody has typed words in. Blank is fine. Says so, and puts them back in the box, so it never saves as nothing. */
+function badFig(...L){ for(const [n,what] of L){ const v=n.value.trim(), x=num(v); if(!v||n.disabled||(x!==null&&x>=0)) continue; toast("Type the "+what+" as a number, such as 4.50."); n.focus(); return true; } return false; }
 const cancelBtn=()=>el("button",{class:"btn quiet",type:"button",onclick:closeDlg,text:"Cancel"});
 const field=(label,node)=>el("label",{class:"f"},el("span",{text:label}),node);
 /* A file box you can also drop files onto. While one is open, a file dropped anywhere on the page goes into it, so a near miss never opens the file instead. */
@@ -307,6 +327,7 @@ function ingDlg(ing,queue,fresh){
    [el("button",{class:"btn",type:"button",text:queue&&queue.length?"Save and do the next one":"Save ingredient",onclick:async()=>{
       if(!name.value.trim()){toast("Give it a name."); return;}
       if(algOk.checked&&!segFull(st)){toast("Answer all 14 allergens before you tick the label box."); return;}
+      if(badFig([size,"pack size"],[cost,"pack price"],[par,"top-up level"])) return;
       const [base,f]=PACK_UNITS[unit.value]; const q=num(size.value)||0, c=num(cost.value)||0, p=num(par.value)||0;
       const data={name:name.value.trim(),supplier:sup.value.trim(),category:cat.value.trim(),pack:pack.value.trim(),base:base,packCost:c,
         contains:segOut(st,"yes"),may:segOut(st,"may"),no:segOut(st,"no"),use:use.checked,review:review.checked,algOk:algOk.checked,labelAgain:algOk.checked,algV:A.v,notes:notes.value.trim()};
@@ -379,7 +400,7 @@ function personDlg(m,back){
     el("p",{class:"small muted",text:"Team see the checks, allergens and stock count. Kitchen assistants have all that plus Prep and Waste. Chefs read the recipes, add orders and records, and choose what’s on the menu. Managers have all that plus the rota, time off and hours. Only directors see sales, costs, wages and profit, unless you allow more under Business, then Set-up."}),
     field("Hourly pay in £",rate),el("div",{class:"two"},field("Food hygiene certificate runs out",fh),field("Allergen training runs out",al))],
    [el("button",{class:"btn",type:"button",text:"Save person",onclick:async()=>{
-      if(!name.value.trim()){toast("Type a name."); return;}
+      if(!name.value.trim()){toast("Type a name."); return;} if(badFig([rate,"hourly pay"])) return;
       if(!await save([{op:"person",id:m&&m.id||undefined,data:{name:name.value.trim(),role:role.value,look:!lookBox.hidden&&look.value!=="",asks:!lookBox.hidden&&look.value==="asks",title:title.value.trim(),under:under.value,newPin:pin.value.trim(),staff:{rate:num(rate.value)||0,foodHygiene:fh.value||"",allergen:al.value||"",notes:st.notes||""}}}])) return;
       closeDlg(); toast("Saved"); if(back) back();
    }}),m&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+m.name+"?","They can’t sign in any more, and past records keep the name. Their staff file moves to “People who’ve left” until you delete it.","Remove",()=>delDoc("team",m.id))}),cancelBtn()]);
@@ -396,7 +417,7 @@ function shiftDlg(wk,m,idx){
 function salesDayDlg(){
   const date=el("input",{type:"date",value:today()}), net=el("input",{type:"text",inputmode:"decimal"}), covers=el("input",{type:"text",inputmode:"numeric"});
   openDlg("Add a day’s sales",[field("Day",date),field("Sales in £, before VAT",net),field("Customers served (optional)",covers)],
-   [el("button",{class:"btn",type:"button",text:"Save sales",onclick:async()=>{ const n=num(net.value); if(!date.value||n===null){toast("Fill in the day and the sales."); return;}
+   [el("button",{class:"btn",type:"button",text:"Save sales",onclick:async()=>{ const n=num(net.value); if(!date.value||n===null){toast("Fill in the day and the sales."); return;} if(badFig([covers,"number of customers"])) return;
       if(await save([{op:"sales",day:date.value,net:n,covers:num(covers.value)||0}])){closeDlg(); toast("Sales saved");} }}),cancelBtn()]);
 }
 function parseCSV(t){
@@ -784,10 +805,10 @@ const ckNeed=list=>list==="temps"?2:1;
 /* A reading keeps the time it was taken. If it only reached HQ on a later day, say so, so it never looks as if it was written down at the time. */
 const addedLate=(e,day)=>e.received&&e.received.slice(0,10)>day?" · written down later, "+niceDate(e.received.slice(0,10))+" at "+e.received.slice(11,16):"";
 /* The readings for one fridge or one food on one day */
-function readings(list,id,day){ const out=[], en=enOf(day); for(const k in en){ const e=en[k]; if(!e||e.unit!==id) continue;
+function readings(list,id,day,from){ const out=[], en=from||enOf(day); for(const k in en){ const e=en[k]; if(!e||e.unit!==id) continue;
     if(list==="temps"?e.kind==="temp":list==="cook"?e.kind==="probe"&&(e.type==="cook"||e.type==="reheat"):list==="hothold"?e.kind==="probe"&&e.type==="hot":e.kind==="cool"&&e.type==="start") out.push(Object.assign({key:k,fin:list==="cool"?en["cf_"+k.slice(3)]:null},e)); }
   return out.sort((a,b)=>a.at-b.at); }
-const ckDone=(list,x,day)=>{ const r=readings(list,x.id,day); return list==="cool"?r.filter(e=>e.fin).length:r.length; };
+const ckDone=(list,x,day)=>{ const r=readings(list,x.id,day); return list==="cool"?r.filter(e=>e.fin).length:list==="temps"?DayGaps.rounds(r.map(e=>e.at)):r.length; };
 /* Cooking, cooling and hot holding are only owed when food is made, so a day with none isn't a missed check. Only the foods written down count, and each cooling needs its finish. */
 const FOODWHEN={cook:"you cook or reheat food",cool:"you cool food down",hothold:"you keep food hot"}, foods=n=>n+(n===1?" food":" foods");
 const foodSay=(s,past)=>!s.any?past?"None written down":"None yet today. Only needed when "+FOODWHEN[s.list]:s.list==="cool"?s.full?foods(s.total)+" cooled":(s.total-s.done)+" still cooling. Add the finish temperature":foods(s.total)+(s.list==="cook"?" probed":" checked");
@@ -798,7 +819,7 @@ const DEEP_DAYS=7;
 function deepOn(day,back){ for(let n=0;n<=(back||DEEP_DAYS-1);n++){ const k=addDays(day,-n); if(ckItems("deep").some(x=>{ const e=enOf(k)["c_"+x.id]; return e&&(e.status||"ok")==="ok"; })) return k; } return ""; }
 const deepSay=k=>"Done for the week, "+shortDate(k);
 function ckState(list,day){
-  const en=enOf(day), all=ckItems(list), its=QLISTS.includes(list)?all:all.filter(x=>!en["n_"+x.id]); let done=0, last=null, any=all.length>its.length;
+  const en=enOf(day), all=ckItems(list), its=QLISTS.includes(list)?all:list==="temps"?DayGaps.inUse(all,en):all.filter(x=>!en["n_"+x.id]); let done=0, last=null, any=all.length>its.length;
   const see=e=>{ if(e){ any=true; if(!last||e.at>last.at) last=e; } };
   if(EXTRA.includes(list)){ const fed=all.map(x=>readings(list,x.id,day)).filter(r=>r.length); fed.forEach(r=>r.forEach(e=>{see(e); see(e.fin);})); any=fed.length>0; done=fed.filter(r=>r.every(e=>list!=="cool"||e.fin)).length; return {list,done,total:fed.length,last,any,week:"",full:any&&done===fed.length}; }
   its.forEach(x=>{ if(QLISTS.includes(list)){ if(en["c_"+x.id]){ done++; see(en["c_"+x.id]); } } else { readings(list,x.id,day).forEach(e=>{see(e); see(e.fin);}); if(ckDone(list,x,day)>=ckNeed(list)) done++; } });
@@ -874,16 +895,28 @@ function qCard(q,a,set,locked,needText){
 const draftStore=()=>{ try{ S.draft?Dev.setItem("tbn-draft",JSON.stringify(S.draft)):Dev.removeItem("tbn-draft"); }catch(e){} };
 try{ const d=JSON.parse(Dev.getItem("tbn-draft")||"null"); if(d&&d.key&&d.a&&d.at>Date.now()-7*864e5) S.draft=d; }catch(e){}
 const draftFor=key=>S.draft&&S.draft.key===key?S.draft.a:{};
-function answer(key,info,id,v,redraw){ if(!needWho(()=>answer(key,info,id,v,redraw))) return; if(!S.draft||S.draft.key!==key) S.draft=Object.assign({key:key,a:{}},info); S.draft.at=Date.now(); S.draft.a[id]=v; draftStore(); if(redraw) render(); }
+function answer(key,info,id,v,redraw){ if(!needWho(()=>answer(key,info,id,v,redraw))) return; if(S.draft&&othersDraft()){ const again=()=>answer(key,info,id,v,redraw); return askDraft(S.draft.key===key?again:async()=>{ if(await saveDraft(true)) again(); }); } if(!S.draft||S.draft.key!==key) S.draft=Object.assign({key:key,a:{}},info); S.draft.at=Date.now(); S.draft.a[id]=v; if(S.me) S.draft.by={id:S.me.id,name:S.me.name}; draftStore(); if(redraw) render(); }
+/* Answers somebody else left without saving. They'd go down under the wrong name, so whoever is here now has to say what to do with them first. */
+const othersDraft=()=>{ const d=S.draft; return !!(d&&d.by&&S.me&&d.by.id!==S.me.id); };
+function askDraft(then){
+  const d=S.draft, n=Object.keys(d.a).length, who1=d.by.name.split(" ")[0];
+  openDlg(who1+" didn’t save",el("p",{text:who1+" filled in "+n+(n===1?" answer":" answers")+(d.list?" on "+((Simple.on()?Simple.nameOf(d.list):CK[d.list])||"a checklist"):" on a delivery")+" and didn’t press Save. Only keep "+(n===1?"it":"them")+" if you’ve checked "+(n===1?"it":"them")+" yourself, because "+(n===1?"it goes":"they go")+" down under your name."}),[
+    el("button",{class:"btn",type:"button",text:"I’ve checked, keep "+(n===1?"it":"them"),onclick:()=>{ d.by={id:S.me.id,name:S.me.name}; draftStore(); closeDlg(); render(true); if(then) then(); }}),
+    el("button",{class:"btn quiet",type:"button",text:"Clear "+(n===1?"it":"them"),onclick:()=>{ S.draft=null; draftStore(); closeDlg(); render(true); }})]);
+}
 function questions(list,key,info,saved,locked){
   const mine=draftFor(key);
   return el("div",{class:"qs"},ckItems(list).map(q=>qCard(q,mine[q.id]||saved(q.id),(v,redraw)=>answer(key,info,q.id,v,redraw),locked,list==="deep")));
 }
 const saveBtn=()=>S.draft?el("button",{class:"btn savefab",type:"button",text:"Save",onclick:()=>saveDraft()}):null;
 const badAnswer=(d,id,v)=>v.s==="fail"&&(!v.d.trim()||!v.x.trim())?"For each “No”, say what’s wrong and what needs doing.":d.list==="deep"&&v.s==="ok"&&!v.d.trim()?"Say what was deep cleaned.":"";
-async function saveDraft(quiet){
-  const d=S.draft; if(!d) return true; if(!who()){ if(!quiet) needWho(()=>saveDraft()); return false; }
+/* Answers in the draft that would take the place of one somebody else has already given */
+function otherSay(d){ if(d.delivery||!who()) return ""; const en=enOf(d.day), E=Object.keys(d.a).filter(id=>!badAnswer(d,id,d.a[id])).map(id=>[d.a[id],en["c_"+id]]).filter(([v,e])=>e&&e.byId!==who().id&&(e.status||"ok")!==v.s).map(x=>x[1]); if(!E.length) return "";
+  const by=[...new Set(E.map(e=>(e.by||"someone").split(" ")[0]))].join(", "); return (E.length===1?"One of these was":E.length+" of these were")+" already answered by "+by+". Your answer and your name will take "+(E.length===1?"its":"their")+" place."; }
+async function saveDraft(quiet,sure){
+  const d=S.draft; if(!d) return true; if(!who()){ if(!quiet) needWho(()=>saveDraft()); return false; } if(othersDraft()){ if(!quiet) askDraft(()=>saveDraft()); return false; }
   const bad=Object.keys(d.a).map(id=>badAnswer(d,id,d.a[id])).find(Boolean); if(bad&&!quiet){ toast(bad); return false; }
+  if(!quiet&&!sure&&otherSay(d)){ confirmDlg("Change someone else’s answer?",otherSay(d),"Change it",()=>{ closeDlg(); saveDraft(false,true); }); return false; }
   const good=Object.keys(d.a).filter(id=>!badAnswer(d,id,d.a[id])), rest={}; Object.keys(d.a).forEach(id=>{ if(!good.includes(id)) rest[id]=d.a[id]; });
   S.draft=Object.keys(rest).length?Object.assign({},d,{a:rest}):null; draftStore(); if(!good.length) return true; let ok;
   if(d.delivery) ok=await save([{op:"delivery",id:d.delivery,data:{answers:good.map(id=>({id:id,s:d.a[id].s,d:d.a[id].d.trim(),x:d.a[id].x.trim()}))}}]);
@@ -900,7 +933,8 @@ async function saveDraft(quiet){
 function guard(fn){
   if(RecipePage.on()) return RecipePage.leave(fn);
   if(!S.draft||S.tab!=="today"||!["list","delivery"].includes(S.ck.page)) return fn();
-  openDlg("Unsaved changes",el("p",{text:"Would you like to save your changes?"}),[
+  if(othersDraft()) return fn(); /* left where they are, for that person to save */
+  openDlg("Unsaved changes",[el("p",{text:"Would you like to save your changes?"}),otherSay(S.draft)&&el("p",{class:"banner",text:otherSay(S.draft)})],[
     el("button",{class:"btn",type:"button",text:"Save changes",onclick:async()=>{ const d=S.draft, bad=Object.keys(d.a).map(id=>badAnswer(d,id,d.a[id])).find(Boolean); if(bad){closeDlg(); toast(bad); return;} closeDlg(); const p=saveDraft(true); toast("Checklist saved"); fn(); await p; }}),
     el("button",{class:"btn quiet",type:"button",text:"Don’t save",onclick:()=>{ S.draft=null; draftStore(); closeDlg(); fn(); }}),cancelBtn()]);
 }
@@ -911,16 +945,23 @@ function listPage(c){
     return [top,list==="deep"&&Deep.top(),questions(list,day+"/"+list,{day:day,list:list},saved,locked),saveBtn()]; }
   const food=EXTRA.includes(list), its=ckItems(list), on=its.filter(x=>!en["n_"+x.id]).length, need=ckNeed(list);
   const sw=(checked,label,fn)=>el("label",{class:"sw"},el("input",{type:"checkbox",role:"switch",checked:checked,disabled:locked,"aria-label":label,onchange:fn}),el("span"));
-  const flip=(xs,off)=>{ if(!needWho(()=>flip(xs,off))){ render(); return; } xs.forEach(x=>logEntry("n_"+x.id,off?{kind:"off",list:list,unit:x.id,label:(x.name||x.text)+(list==="temps"?": not in use":": not done today"),status:"ok"}:null,{day:day})); };
+  const flip=(xs,off,why)=>{ if(!needWho(()=>flip(xs,off,why))){ render(); return; } if(off&&why===undefined){ render(); return offDlg(xs,xs.length===on&&on>1,w=>flip(xs,true,w)); } xs.forEach(x=>logEntry("n_"+x.id,off?{kind:"off",list:list,unit:x.id,label:(x.name||x.text)+(list==="temps"?": not in use":": not done today"),reason:why,status:"ok"}:null,{day:day})); };
   return [top,its.length>1&&!food?el("div",{class:"allin"},el("span",{class:"muted",text:"All included"}),sw(on===its.length,"All included",()=>flip(on===its.length?its.filter(x=>!readings(list,x.id,day).length):its.filter(x=>en["n_"+x.id]),on===its.length))):null,
     el("div",{class:"qs"},its.map(x=>{ const off=!food&&!!en["n_"+x.id], r=readings(list,x.id,day), n=ckDone(list,x,day), name=x.name||x.text, id=day+list+x.id, open=S.ckOpen.has(id)&&!off;
       return el("div",{class:"unit"+(off?" off":"")},el("div",{class:"unith"},el("button",{class:"grow",type:"button","aria-expanded":String(open),onclick:()=>{ if(off) return; S.ckOpen.has(id)?S.ckOpen.delete(id):S.ckOpen.add(id); render(); }},el("span",{class:"uname",text:(list!=="temps"?"":x.type==="freezer"?"❄ ":"")+name}),off?el("span",{class:"tag plain",text:list==="temps"?"Not in use":"Not today"}):food?r.length?el("span",{class:"badge "+(n===r.length?"ok":"fail"),text:n+"/"+r.length}):el("span",{class:"tag plain",text:"None"+(day===today()?" yet":"")}):el("span",{class:"badge "+(n>=need?"ok":"fail"),text:Math.min(n,need)+"/"+need})),
           !food&&sw(!off,name+" included",()=>flip([x],!off)),el("span",{class:"chev","aria-hidden":"true",text:off?"":open?"⌃":"⌄"})),
-        open&&el("div",{class:"unitb"},r.map(e=>readingRow(list,x,e,day,locked)),Array.from({length:Math.max(0,need-r.length)},()=>el("p",{class:"notyet",text:"Not yet added"})),
+        off&&el("p",{class:"small muted offwhy",text:(en["n_"+x.id].reason?en["n_"+x.id].reason+" · ":"")+stamp(en["n_"+x.id].by,en["n_"+x.id].at)}),
+        open&&el("div",{class:"unitb"},r.map(e=>readingRow(list,x,e,day,locked)),goneOf(day).filter(e=>e.unit===x.id&&(list==="cool"?e.kind==="cool":readings(list,x.id,day,{x:e}).length)).map(e=>goneRow(e)),Array.from({length:Math.max(0,need-n)},(z,i)=>el("p",{class:"notyet",text:"Not yet added"+(list==="temps"&&n===1&&day===today()?". The second check counts from "+time(r[0].at+DayGaps.APART)+", two hours after the first":"")})),
           !locked&&el("button",{class:"btn",type:"button",text:"Add new temp",onclick:()=>readingDlg(list,x,day)}))); }))];
 }
+/* A fridge that isn't running. It takes it off everyone's list for the day, so it asks first and keeps why. */
+function offDlg(xs,all,done){
+  const why=el("input",{type:"text",maxlength:"200"}), many=xs.length>1;
+  openDlg(all?"Mark every one as not in use?":many?"Mark "+xs.length+" as not in use?":"Is "+(xs[0].name||xs[0].text)+" not in use today?",[el("p",{text:"Nobody will be asked for "+(many?"their temperatures":"its temperature")+" today. Your name and the reason go on the record."}),all&&el("p",{class:"banner",text:"Only do this if none of them are running. The day still won’t count as finished, and whoever signs it off has to say why."}),field("Why "+(many?"aren’t they":"isn’t it")+" in use?",why)],
+   [el("button",{class:"btn",type:"button",text:"Mark as not in use",onclick:()=>{ if(!/[a-z]{2}/i.test(why.value)){ toast("Say why."); return; } closeDlg(); done(why.value.trim()); }}),cancelBtn()]); why.focus();
+}
 function readingRow(list,x,e,day,locked){
-  const bin=(k,what)=>!locked&&who()&&(e.byId===who().id||lvl()>=1)&&el("button",{class:"bin",type:"button","aria-label":"Remove "+what,text:"✕",onclick:()=>confirmDlg("Remove this reading?","It stays in the record of changes with your name.","Remove",()=>logEntry(k,null,{day:day}))});
+  const bin=(k,what)=>!locked&&who()&&(e.byId===who().id||lvl()>=1)&&el("button",{class:"bin",type:"button","aria-label":"Remove "+what,text:"✕",onclick:()=>confirmDlg("Remove this reading?","It stays on the day’s record, crossed out, with your name.","Remove",()=>logEntry(k,null,{day:day}))});
   const col=st=>el("span",{class:"deg "+st});
   const line=(v,st,at,extra)=>{const b=col(st); b.textContent=deg(v); return el("div",null,b," at "+time(at)+(extra?" · "+extra:""));};
   if(list==="cool"){ const f=e.fin; return el("div",{class:"rd"},el("div",{class:"grow"},el("div",{text:"Start: "+deg(e.value)+" at "+time(e.at)}),f?line(f.value,f.status,f.at,"finished in "+(f.qty||Math.round((f.at-e.at)/60000)+" minutes")):!locked&&el("button",{class:"btn ghost",type:"button",text:"Add finish temp",onclick:()=>readingDlg(list,x,day,e)}),f&&f.action&&el("div",{class:"small",text:"Action: "+f.action}),el("div",{class:"small muted",text:stamp((f||e).by,(f||e).at)+addedLate(f||e,day)})),f?bin("cf_"+e.key.slice(3),"finish temperature"):bin(e.key,"start temperature")); }
@@ -990,6 +1031,7 @@ function signForm(q,kind,start,missed,more){
   const id=kind+"-"+start; if(!S.sig||S.sig.id!==id) S.sig={id:id,ans:"",det:"",d:""}; const g=S.sig, bad=kind==="day"?"yes":"no";
   const card=el("div",{class:"q"},el("h3",{text:q}),el("div",{class:"yn",role:"group","aria-label":q},Object.keys(ANS).map(k=>el("button",{type:"button",class:k===bad?"a-fail":"a-ok","aria-pressed":String(g.ans===k),text:ANS[k],onclick:()=>{g.ans=k; render();}}))));
   if(g.ans===bad){ const t=el("textarea",{maxlength:"800",oninput:e=>{g.det=e.target.value;}}); t.value=g.det; card.append(field("What happened, and what’s being done?",t)); }
+  if(g.ans&&g.ans!==bad&&more&&more.extra) card.append(...more.extra());
   const pad=el("div",{class:"pad"}); pad.innerHTML='<svg viewBox="0 0 300 110" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'; const svg=pad.firstChild, path=svg.firstChild; if(g.d!=="name") path.setAttribute("d",g.d); let last=null;
   const pt=e=>{const r=svg.getBoundingClientRect(); return [Math.max(0,Math.min(300,Math.round((e.clientX-r.left)/r.width*300))),Math.max(0,Math.min(110,Math.round((e.clientY-r.top)/r.height*110)))];};
   svg.addEventListener("pointerdown",e=>{ e.preventDefault(); if(g.d==="name") g.d=""; S.signing=true; svg.setPointerCapture(e.pointerId); last=pt(e); g.d+=(g.d?" ":"")+"M"+last.join(" ")+" L"+last.join(" "); path.setAttribute("d",g.d); hint.hidden=true; });
@@ -999,7 +1041,7 @@ function signForm(q,kind,start,missed,more){
   return [card,pad,el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:kind==="day"?"Close the day":"Sign off this review",onclick:async()=>{
       if(kind==="month"){ const gap=reviewGap(); if(gap){ toast("Still to answer: "+gap.text.slice(0,70)+(gap.text.length>70?"…":"")); return; } }
       const miss=more&&more.check(); if(miss){ toast(miss); return; }
-      if(!g.ans){toast("Answer the question first."); return;} if(g.ans===bad&&!g.det.trim()){toast("Say what happened and what’s being done."); return;} if(!g.d){toast("Sign in the box first."); return;}
+      if(!g.ans){toast("Answer the question first."); return;} if(g.ans===bad&&!DayGaps.says(g.det)){toast("Say what happened and what’s being done."); return;} if(!g.d){toast("Sign in the box first."); return;}
       if(await save([{op:"close",kind:kind,day:start,data:{answer:g.ans,details:g.ans===bad?g.det.trim():"",signature:g.d,missed:missed||0,answers:kind==="month"?checkList().filter(c=>c.list==="mq").map(c=>Object.assign({id:c.id},S.rev.a[c.id])):more?more.answers():undefined}}])){ S.sig=null; if(more) more.done(); if(kind==="month"){ S.rev=null; revStore(); } toast(kind==="day"?"Day closed":"Review signed off"); render(); } else if(more) more.failed(); }}),
     el("button",{class:"btn ghost",type:"button",text:"Use my name instead",onclick:()=>{g.d="name"; render();}}),el("button",{class:"btn quiet",type:"button",text:"Clear",onclick:()=>{g.d=""; render();}}))];
 }
@@ -1054,10 +1096,11 @@ function reportText(n){
     const late=e=>dayKey(new Date(e.at))!==k?", added "+shortDate(dayKey(new Date(e.at)))+" "+time(e.at):", "+time(e.at);
     QLISTS.forEach(l=>{ const a=en.filter(e=>e.kind==="check"&&e.list===l); if(!a.length) return; L.push("  "+CK[l]+":"); a.forEach(e=>L.push("    "+QN[e.status||"ok"]+": "+e.label+(e.reason?" ["+e.reason+"]":"")+(e.action?". Needs doing: "+e.action+(e.resolved?" (sorted)":" (still open)"):"")+" ("+e.by+late(e)+")")); });
     en.forEach(e=>{ if(e.kind==="check"){ if(isPeriodic(e.list)) L.push("  "+(e.list==="week"?"Weekly":"Monthly")+" check: "+e.label+" ("+e.by+", "+time(e.at)+")"); }
-      else if(e.kind==="off") L.push("  "+e.label+" ("+e.by+")");
+      else if(e.kind==="off") L.push("  "+e.label+(e.reason?" ["+e.reason+"]":"")+" ("+e.by+")");
       else if(e.kind==="cool") L.push("  "+time(e.at)+" "+e.label+": "+(e.type==="finish"?"cooled to "+deg(e.value)+" in "+e.qty+" "+STATUS_WORD[e.status||"ok"]:"started cooling at "+deg(e.value))+(e.action?". Action: "+e.action:"")+" ("+e.by+")");
       else if(e.kind==="temp"||e.kind==="probe") L.push("  "+time(e.at)+" "+e.label+(e.kind==="probe"?" ("+PROBE_TYPES[e.type]+(e.qty?", "+e.qty:"")+")":"")+": "+deg(e.value)+" "+STATUS_WORD[e.status||"ok"]+(e.action?". Action: "+e.action:"")+" ("+e.by+")");
       else if(e.kind==="problem"||e.kind==="log") L.push("  "+time(e.at)+" "+e.label+(e.value!=null?" "+deg(e.value):"")+(e.reason?" ["+e.reason+"]":"")+(e.action?". Action: "+e.action:"")+(e.resolved===false?". Still open":"")+" ("+e.by+")"); });
+    goneOf(k).forEach(e=>L.push("  Removed afterwards: "+e.label+", "+deg(e.value)+". "+goneSay(e)));
     dl.forEach(d=>{ L.push("  Delivery from "+d.supplier+", "+time(d.at)+(d.done?"":", check not finished")+" ("+d.by+"):"); (d.answers||[]).forEach(a=>L.push("    "+QN[a.s]+": "+a.t+(a.d?" ["+a.d+"]":""))); }); }
   Object.values(S.signoffs).filter(x=>x.kind!=="day"&&x.day>=dayKey(daysAgo(n+31))).forEach(x=>L.push("\n"+(x.kind==="week"?"Weekly":"Monthly")+" review, "+revName(x.kind,x.day)+": signed by "+x.by+". All issues resolved? "+ANS[x.answer]+"."+(x.details?" "+x.details:"")+(x.answers||[]).map(a=>"\n    "+(a.a?ANS[a.a]+": ":"")+a.t+(a.d?" ["+a.d+"]":"")).join("")));
   return L.join("\n");
@@ -1103,17 +1146,22 @@ function viewTimes(){
     el("p",{class:"muted",text:r2(tot)+" hours"+(pays?", "+cash(pay)+" before tax and holiday pay.":".")}),el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:pays?"Copy for payroll":"Copy the hours",onclick:()=>copyText(text)}))];
 }
 /* cash-up */
-function cashDlg(c){
-  if(!needWho(()=>cashDlg(c))) return; const d=c||{day:today()};
+function cashDlg(c,on){ /* c: a day already cashed up. on: the day for a new one */
+  if(!needWho(()=>cashDlg(c,on))) return; const d=c||{day:on||today()};
   const day=el("input",{type:"date",value:d.day}), mk=v=>el("input",{type:"text",inputmode:"decimal",value:v!=null?String(v):""});
-  const tc=mk(d.tillCash), td=mk(d.tillCard), cnt=mk(d.counted), fl=mk(d.float!=null?d.float:(S.settings.float||"")), notes=el("input",{type:"text",maxlength:"200",value:d.notes||""}), note=el("textarea",{rows:"3",maxlength:"600",placeholder:"Like: really busy at 11:30, sent someone home at 2pm"}), res=el("p",{class:"banner"});
+  const tc=mk(d.tillCash), td=mk(d.tillCard), cnt=mk(d.counted), fl=mk(d.float!=null?d.float:(S.settings.float||"")), notes=el("input",{type:"text",maxlength:"200",value:d.notes||""}), note=el("textarea",{rows:"3",maxlength:"600",placeholder:"Like: really busy at 11:30, sent someone home at 2pm"}), res=el("p",{class:"banner"}), clash=el("div",{class:"banner",role:"status",hidden:true});
   note.value=d.dayNote||"";
   const calc=()=>{ const a=num(tc.value)||0, b=num(cnt.value), f=num(fl.value)||0; if(b===null){res.textContent="Type what’s in the drawer to see the difference."; return null;} const diff=r2(b-f-a);
     res.textContent="Cash to bank: "+money(b-f)+". "+(Math.abs(diff)<0.005?"The drawer matches the till.":"The drawer is "+money(Math.abs(diff))+(diff>0?" over.":" short.")); return diff; };
   [tc,cnt,fl].forEach(i=>i.addEventListener("input",calc)); calc();
-  openDlg("Cash up",[field("Day",day),el("div",{class:"two"},field("Till says: cash sales, £",tc),lvl()>=2&&field("Till says: card sales, £",td)),el("div",{class:"two"},field("Cash counted in the drawer, £",cnt),field("Float left in, £",fl)),res,field("Anything about the cash (optional)",notes),field("How was the day? (optional)",note),el("p",{class:"small muted",text:"Managers and directors can read both notes."})],
-   [el("button",{class:"btn",type:"button",text:"Save cash-up",onclick:async()=>{ const diff=calc(); if(!day.value||diff===null){toast("Fill in the day and the cash counted."); return;}
-      if(await saveDoc("cashups",day.value,{day:day.value,tillCash:num(tc.value)||0,...(lvl()>=2?{tillCard:num(td.value)}:{}),counted:num(cnt.value),float:num(fl.value)||0,diff:diff,notes:notes.value.trim(),dayNote:note.value.trim(),by:who().name,at:Date.now()})){closeDlg(); toast("Cash-up saved");} }}),
+  /* Another day's figures are never written over: a day that's done has to be opened first, and one day's figures are never saved under another */
+  let typed=false; [tc,td,cnt,fl,notes,note].forEach(i=>i.addEventListener("input",()=>{ typed=true; look(); }));
+  function look(){ const k=day.value, x=S.cashups[k], off=!!k&&(c?k!==c.day:!!x); clash.hidden=!off; if(!off) return false;
+    clash.replaceChildren(el("div",{text:(x?shortDate(k)+" is already cashed up, by "+(x.by||"someone")+".":"These figures are for "+shortDate(c.day)+".")+(typed?" What you’ve typed here won’t be kept if you open "+shortDate(k)+".":"")}),btnTo(x?"Open "+shortDate(k):"Start "+shortDate(k),()=>x?cashDlg(x):cashDlg(null,k))); return true; }
+  day.addEventListener("input",look); look();
+  openDlg("Cash up",[field("Day",day),clash,el("div",{class:"two"},field("Till says: cash sales, £",tc),lvl()>=2&&field("Till says: card sales, £",td)),el("div",{class:"two"},field("Cash counted in the drawer, £",cnt),field("Float left in, £",fl)),res,field("Anything about the cash (optional)",notes),field("How was the day? (optional)",note),el("p",{class:"small muted",text:"Managers and directors can read both notes."})],
+   [el("button",{class:"btn",type:"button",text:"Save cash-up",onclick:async()=>{ const diff=calc(); if(!day.value||diff===null){toast("Fill in the day and the cash counted."); return;} if(look()){toast(S.cashups[day.value]?"That day is already cashed up. Open it to change it.":"Start that day first."); return;} if(num(cnt.value)<0||num(fl.value)<0){toast("The cash counted and the float can’t be less than zero."); return;}
+      if(await save([{op:"set",col:"cashups",id:day.value,was:c?c.at||0:null,data:{day:day.value,tillCash:num(tc.value)||0,...(lvl()>=2?{tillCard:num(td.value)}:{}),counted:num(cnt.value),float:num(fl.value)||0,diff:diff,notes:notes.value.trim(),dayNote:note.value.trim(),by:who().name,at:Date.now()}}])){closeDlg(); toast("Cash-up saved");} }}),
     c&&lvl()>=2&&el("button",{class:"btn quiet",type:"button",text:"Delete",onclick:()=>confirmDlg("Delete this cash-up?","","Delete",()=>delDoc("cashups",c.day))}),cancelBtn()]);
 }
 function viewCash(){
@@ -1191,7 +1239,7 @@ function menuEngineering(){
 /* What needs doing, for whoever is signed in. Each line: how urgent, the words, and the page that sorts it. */
 function alerts(){
   const a=[], n=(x,one,many)=>x+" "+(x===1?one:many), add=(cls,t,grp,tab,cat)=>a.push([cls,t,grp&&(()=>go(grp,tab,cat))]);
-  const ents=entriesOf(today()), cold=S.units.filter(u=>u.type!=="hot"&&!ents.some(e=>e.unit===u.id)).length;
+  const ents=entriesOf(today()), cold=DayGaps.inUse(S.units,enOf(today())).filter(u=>u.type!=="hot"&&!ents.some(e=>e.unit===u.id&&e.kind==="temp")).length;
   if(cold&&openOn(today())) add("warn",n(cold,"fridge or freezer has","fridges and freezers have")+" no temperature logged today.","kitchen","today","temps");
   const oa=openActions().length; if(oa) add("fail",n(oa,"action is","actions are")+" waiting to be sorted.","kitchen","today");
   const od=daysBetween(dayKey(daysAgo(7)),dayKey(daysAgo(1))).filter(k=>!dayClosed(k)).length; if(od) add("warn",n(od,"day","days")+" in the last week "+(od===1?"hasn’t":"haven’t")+" been closed.","kitchen","today");
@@ -1441,8 +1489,8 @@ function salesCard(){
 
 /* ---------- home pages ---------- */
 const tile=(label,value,note,go2,cls)=>el("button",{class:"tile"+(cls?" "+cls:""),type:"button",onclick:go2},el("span",{class:"small muted",text:label}),el("span",{class:"tv"+(/\d/.test(value)?"":" none"),text:value}),note&&el("span",{class:"small muted",text:note}));
-function homeChecks(){ const k=today(), L=listsFor(k), st=L.map(l=>ckState(l,k)), n=st.filter(s=>s.full).length, so=dayClosed(k), all=n===L.length;
-  return el("button",{class:"hero",type:"button",onclick:()=>openDay(k)},so?Art.img("art-bowl"):!openOn(k)&&!st.some(x=>x.any)?Art.img("art-bench"):all&&L.length?thumb():egg(st.reduce((t,s)=>t+(s.total?s.done/s.total:1),0)/Math.max(1,L.length)),el("span",null,el("span",{class:"big",text:so?"Today is closed":!openOn(k)&&!st.some(x=>x.any)?"Not an open day":all?"All checks done":n+" of "+L.length+" checklists done"}),el("span",{class:"muted",text:so?"Closed by "+so.by+" at "+time(so.at)+".":all?"Good vibes only. "+(lvl()>=1?"Tap to close the day.":""):"Tap to carry on with today’s checks."}))); }
+function homeChecks(){ const k=today(), L=listsFor(k), st=L.map(l=>ckState(l,k)), n=st.filter(s=>s.full).length, so=dayClosed(k), all=n===L.length, half=all&&!so&&SignOff.halves().find(d=>d.day===k);
+  return el("button",{class:"hero",type:"button",onclick:()=>openDay(k)},so?Art.img("art-bowl"):!openOn(k)&&!st.some(x=>x.any)?Art.img("art-bench"):all&&L.length&&!half?thumb():egg(st.reduce((t,s)=>t+(s.total?s.done/s.total:1),0)/Math.max(1,L.length)),el("span",null,el("span",{class:"big",text:so?"Today is closed":!openOn(k)&&!st.some(x=>x.any)?"Not an open day":half?"Delivery check not finished":all?"All checks done":n+" of "+L.length+" checklists done"}),el("span",{class:"muted",text:so?"Closed by "+so.by+" at "+time(so.at)+".":half?half.supplier+": "+half.say+".":all?"Good vibes only. "+(lvl()>=1?"Tap to close the day.":""):"Tap to carry on with today’s checks."}))); }
 function homeOn(){ const r=rotaFor(new Date()), inNow=CLOCK?S.team.filter(m=>clockedIn(m.id)):[];
   return el("div",{class:"sheet"},r.length?r.map(x=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:x.m.name}),shiftAreas(x.s)&&el("div",{class:"small muted",text:shiftAreas(x.s)})),CLOCK&&clockedIn(x.m.id)&&el("span",{class:"tag ok",text:"In now"}),el("span",{class:"num",text:x.s.s+" to "+x.s.e}))):emptyRow("Nobody is on the rota today."),
     inNow.filter(m=>!r.some(x=>x.m.id===m.id)).map(m=>el("div",{class:"row"},el("div",{class:"grow",text:m.name}),el("span",{class:"tag ok",text:"In now, not on the rota"})))); }
@@ -1506,7 +1554,7 @@ function homeTeam(){
 function viewHome(){
   if(lvl()>=2&&Day.on()) return Day.page();
   const h=new Date().getHours(), v={D:homeDirector,M:homeManager,C:homeChef,K:homeTeam,T:homeTeam}[role()]();
-  return [el("div",{class:"hello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),el("div",{class:"muted",text:longDate(today())}),lvl()>=2&&el("p",{class:"dayline",text:Fam.first()?"At the café: "+dayLine().replace(/^N/,"n"):dayLine()}),Quote.home()),Quote.joke(),Fam.first()&&Fam.card(),lvl()>=2&&Day.bar(),lvl()>=2&&Cal.late(),...More.unread(),...v];
+  return [el("div",{class:"hello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),el("div",{class:"muted",text:longDate(today())}),lvl()>=2&&el("p",{class:"dayline",text:Fam.first()?"At the café: "+dayLine().replace(/^N/,"n"):dayLine()}),Quote.home()),Quote.joke(),Fam.first()&&Fam.card(),lvl()>=2&&Day.bar(),lvl()>=2&&Cal.late(),lvl()>=2&&SignOff.half(),...More.unread(),...v];
 }
 function viewOverview(){
   if(!figs()) return [el("h2",{text:"The last 7 days"}),hiddenNote(),el("h2",{text:"Needs your attention"}),alertRows(alerts())];
@@ -1555,7 +1603,7 @@ function viewSetup(){
   const out=[];
   const gp=el("input",{type:"text",inputmode:"numeric",value:String(S.settings.targetGP||70)}), lt=el("input",{type:"text",inputmode:"numeric",value:String(S.settings.labourTarget||30)}), wst=el("input",{type:"text",inputmode:"decimal",value:String(S.settings.wastage!=null?S.settings.wastage:5)}), vat=el("input",{type:"checkbox",checked:vatOn()});
   out.push(el("h2",{text:"Targets"}),el("div",{class:"two"},field("Gross profit target, %",gp),field("Wages target, % of sales",lt)),field("Wastage allowance added to recipe costs, %",wst),el("label",{class:"c"},vat,"We’re VAT registered"),
-    el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Save targets",onclick:async()=>{ if(await saveDoc("settings","main",{targetGP:Math.min(95,Math.max(1,num(gp.value)||70)),labourTarget:Math.min(95,Math.max(1,num(lt.value)||30)),wastage:Math.min(50,Math.max(0,num(wst.value)==null?5:num(wst.value))),vat:vat.checked})) toast("Targets saved"); }})));
+    el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Save targets",onclick:async()=>{ if(badFig([gp,"profit target"],[lt,"wages target"],[wst,"wastage"])) return; if(await saveDoc("settings","main",{targetGP:Math.min(95,Math.max(1,num(gp.value)||70)),labourTarget:Math.min(95,Math.max(1,num(lt.value)||30)),wastage:Math.min(50,Math.max(0,num(wst.value)==null?5:num(wst.value))),vat:vat.checked})) toast("Targets saved"); }})));
   const cc=el("input",{type:"checkbox",checked:S.settings.chefCosts!==false});
   out.push(el("h2",{text:"Who sees money"}),el("p",{class:"muted",text:"Sales, wages and profit are for directors only. Managers count the cash drawer each day but never see card sales."}),
     el("label",{class:"c"},cc,"Chefs can see what ingredients and dishes cost, and menu prices"),
@@ -1608,7 +1656,8 @@ function render(soft){
   const w=who(); $("whoBtn").replaceChildren(...(w?[el("span",{class:"av","aria-hidden":"true",text:w.name.split(/\s+/).map(p=>p[0]).slice(0,2).join("")}),el("b",null,w.name.split(" ")[0],el("span",{class:"rest",text:w.name.slice(w.name.split(" ")[0].length)})),Look.tag()].filter(Boolean):["Who’s logging?"]));
   const out=[];
   if(S.offline) out.push(el("p",{class:"banner",text:Hub.waiting()?"No connection. "+Hub.waiting()+" change"+(Hub.waiting()>1?"s are":" is")+" waiting to save. Keep HQ open.":"No connection. What you see may be out of date."}));
-  const held=Hub.held(); if(held.length&&!S.gate) out.push(el("p",{class:"banner"},held.length+" record"+(held.length>1?"s":"")+" by "+[...new Set(held.map(q=>q.by.name))].join(" and ")+" didn’t save. They need to sign in again on this device to finish. ",w&&w.lvl>=1&&el("button",{class:"btn ghost",type:"button",text:"Throw them away",onclick:()=>confirmDlg("Throw these records away?",held.map(q=>q.by.name+": "+((q.op.data&&q.op.data.label)||"a check")).join(", "),"Throw away",()=>Hub.discard())})));
+  if(Hub.lost().length&&!S.gate) out.push(el("p",{class:"banner"},Hub.lost().join(" ")+" Put it in again if it’s still needed. ",el("button",{class:"btn ghost",type:"button",text:"OK",onclick:Hub.found})));
+  const held=Hub.held(); if(held.length&&!S.gate) out.push(el("p",{class:"banner"},held.length+" record"+(held.length>1?"s":"")+" by "+[...new Set(held.map(q=>q.by.name))].join(" and ")+" didn’t save. They need to sign in again on this device to finish. ",w&&w.lvl>=1&&el("button",{class:"btn ghost",type:"button",text:"Throw them away",onclick:()=>confirmDlg("Throw these records away?",held.map(q=>q.by.name+": "+Hub.word(q)).join(", "),"Throw away",()=>Hub.discard())})));
   if(w&&!S.gate&&!RecipePage.on()&&(w.lvl>=2||S.tab!=="today")&&(!w.look||Fam.on())) out.push(el("button",{class:"fab",type:"button","aria-label":w.look?"Add to the home rota":w.lvl>=2?"Add something":"Quick add a job",title:w.look?"Add to the home rota":w.lvl>=2?"Add something":"Add a job",text:"+",onclick:Look.on()?()=>Fam.quick():addSomething}));
   if(!w&&!S.gate&&!Simple.on()) out.push(el("p",{class:"banner",text:"Tap “Who’s logging?” and pick your name to tick checks or see more."}));
   if(w&&!S.gate) out.push(Look.line(),Hr.kept());
@@ -1624,8 +1673,9 @@ const goHome=()=>{ Day.reset(); if(Simple.on()&&S.me) Simple.home(); else go(S.m
 $("homeBtn").addEventListener("click",goHome);
 $("figBtn").addEventListener("click",()=>showFigs(!S.figs));
 let lastTouch=Date.now(); ["pointerdown","keydown"].forEach(ev=>document.addEventListener(ev,()=>{lastTouch=Date.now();},true));
-setInterval(()=>{ const w=who(); if(w&&Date.now()-lastTouch>(w.lvl>0||S.view?5:10)*60*1000&&(Hr.leave()||Bell.shut()||Colours.shut()||Who.shut()||Costs.leave()||!$("dlg").open)&&!RecipePage.busy()){ if(S.draft&&!S.view) saveDraft(true); S.sig=null; Hub.lock(); render(); } },30000);
-$("dlg").addEventListener("click",e=>{ if(e.target===$("dlg")) closeDlg(); });
+setInterval(()=>{ const w=who(), idle=Date.now()-lastTouch, most=(w&&w.lvl>0||S.view?5:10)*60*1000; /* an open box never stops it. One with something typed in it gets twice as long */
+  if(w&&idle>most&&(Hr.leave()||!Typed.dirty()||idle>2*most)&&!RecipePage.busy()){ closeDlg(); if(S.draft&&!S.view&&!otherSay(S.draft)) saveDraft(true); S.sig=null; Hub.lock(); render(); } },30000);
+$("dlg").addEventListener("click",e=>{ if(e.target===$("dlg")) Typed.leave(); });
 window.addEventListener("beforeprint",()=>{ const d=$("dlg").querySelector(".dlg"), r=RecipePage.paper(); $("print").replaceChildren(...($("dlg").open&&d?[d.cloneNode(true)]:r?[el("div",{class:"dlg"},r.cloneNode(true))]:[])); });
 window.addEventListener("afterprint",()=>$("print").replaceChildren());
 /* ---------- talking to the Google Sheet ---------- */
@@ -1642,10 +1692,11 @@ const Hub=(()=>{
     finally{ clearTimeout(t); }
   }
   /* Checks and readings wait on this device until they are saved, even if HQ is closed. Nothing about money is kept, and nor is a sign-in that could show it. */
-  const keep=q=>q.op.op==="entry"&&!q.p.practice, now=()=>({practice:!!S.practice,as:S.as||null,view:S.view?S.view.id:null}), sameP=(a,b)=>a.practice===b.practice&&a.as===b.as&&a.view===b.view; /* practice records are never kept, so they can never be saved to the real HQ later */
-  const keepQ=()=>store.set("tbn-waiting",queue.some(keep)?JSON.stringify(queue.filter(keep).map(q=>({op:q.op,by:q.by,session:q.by.lvl?null:q.session}))):null);
-  try{ JSON.parse(store.get("tbn-waiting")||"[]").forEach(q=>queue.push(Object.assign(q,{p:{practice:false,as:null,view:null},res:()=>{}}))); }catch(e){}
-  const live=()=>queue.filter(q=>q.session);
+  const KEEP={entry:"A check",delivery:"A delivery",close:"Signing off",resolve:"Marking a problem as sorted",countSend:"A stock count",todoDone:"Ticking a job",todoStep:"Ticking a job"}, keep=q=>Object.hasOwn(KEEP,q.op.op)&&!q.p.practice&&!q.p.view, now=()=>({practice:!!S.practice,as:S.as||null,view:S.view?S.view.id:null}), sameP=(a,b)=>a.practice===b.practice&&a.as===b.as&&a.view===b.view; /* practice records are never kept, so they can never be saved to the real HQ later */
+  const keepQ=()=>store.set("tbn-waiting",queue.some(keep)?JSON.stringify(queue.filter(keep).map(q=>({op:q.op,by:q.by,b:q.b,session:q.by.lvl?null:q.session}))):null);
+  let lost=[]; const late=q=>r=>{ if(r&&r.ok===false&&r.message){ lost.push(KEEP[q.op.op]+" by "+q.by.name+" didn’t save. "+r.message); render("bg"); } }; /* nobody is waiting on the answer any more, so it has to be said on the page */
+  try{ JSON.parse(store.get("tbn-waiting")||"[]").forEach(q=>queue.push(Object.assign(q,{p:{practice:false,as:null,view:null},res:late(q)}))); }catch(e){}
+  const live=()=>queue.filter(q=>q.session); const noNet=()=>{ const L=live(); return "No connection. "+(!L.length?"Try again in a moment.":L.every(keep)?"It will save when the connection is back.":"Keep HQ open and it will save when the connection is back."); };
   function take(r){
     if(!r.data) return;
     if(r.me&&S.me){ if(r.me.role!==S.me.role||r.me.costs!==S.me.costs||r.me.cash!==S.me.cash) forget(); if(!r.me.fam) S.family={}; S.me=r.me; }
@@ -1655,18 +1706,18 @@ const Hub=(()=>{
     if(r.data.settings){ S.settings=r.data.settings.main||{}; S.prepSheet=r.data.settings.prepsheet||null; S.costImport=r.data.settings.costingImport||null; }
     S.imap=new Map(S.ingredients.map(i=>[i.id,i])); S.rmap=new Map(S.recipes.map(x=>[x.id,x])); calcCache=new Map();
     /* put back anything still waiting to save, so a tick never flickers off */
-    queue.forEach(q=>{ if(q.op.op!=="entry"||!sameP(q.p,now())) return; const k=q.op.day||dayKey(new Date(q.op.at)), d=S.days[k]=S.days[k]||{day:k,entries:{}}; if(q.op.data===null) delete d.entries[q.op.key]; else d.entries[q.op.key]=Object.assign({},q.op.data,{by:q.by.name,byId:q.by.id,at:q.op.at}); });
+    queue.forEach(q=>{ if(q.op.op!=="entry"||!sameP(q.p,now())) return; const k=q.op.day||dayKey(new Date(q.op.at)), d=S.days[k]=S.days[k]||{day:k,entries:{}}; if(q.op.data===null) takeOff(d,q.op.key,q.by.name,q.op.at||Date.now()); else d.entries[q.op.key]=Object.assign({},q.op.data,{by:q.by.name,byId:q.by.id,at:q.op.at}); });
   }
   function forget(){ revs=null; older=null; S.inv=null; S.invTried=false; ["files","todos","requests","tweaks","ideas","counts","deliveries","orders","suppliers","cashups","staff","sales","costs","feedback","hr","hrlog","menutests","menudone","training","people","posts","gear","tips","hols","mails","family","plan","waits"].forEach(c=>{S[c]={};}); S.banking=null; S.bankWk=null; if(typeof Costs!=="undefined") Costs.forget(); S.costImport=null; S.prepSheet=null; if(typeof Fam!=="undefined") Fam.reset(); S.backup=null; S.hrDown=""; S.hrUrl=""; if(typeof Hr!=="undefined") Hr.leave(); if(typeof Away!=="undefined") Away.forget(); if(typeof Learn!=="undefined") Learn.forget(); }
   function online(ok){ if(S.offline===!ok) return; S.offline=!ok; render("bg"); }
   function problem(r){ /* true if it was dealt with */
     if(r.ok) return false;
-    if(r.code==="device"){ device=null; store.set("tbn-device",null); session=null; S.me=null; ViewAs.set(null); forget(); S.gate="pair"; closeDlg(); render(); }
+    if(r.code==="device"){ device=null; store.set("tbn-device",null); session=null; S.me=null; S.avoid.clear(); ViewAs.set(null); forget(); S.gate="pair"; closeDlg(); render(); }
     else if(r.code==="practice"&&S.as){ swap(true); toast("That person isn’t in the practice set any more, so you’re back as yourself."); return true; } /* made again on another device */
     else if(r.code==="view"&&S.view){ swap(false); }
     else if(r.code==="practice"){ S.practice=false; S.practiceMade=""; swap(null); }
     else if(r.code==="setup"){ S.gate="setup0"; render(); }
-    else if(r.code==="session"&&session){ session=null; S.me=null; ViewAs.set(null); forget(); render(); sync(); }
+    else if(r.code==="session"&&session){ session=null; S.me=null; S.avoid.clear(); ViewAs.set(null); forget(); render(); sync(); }
     toast(r.message||"Something went wrong. Try again."); return true;
   }
   async function sync(){
@@ -1674,14 +1725,15 @@ const Hub=(()=>{
     try{ const r=await post({do:"sync",session:session,known:revs}); if(mine!==epoch||running) return; online(true); if(problem(r)) return; take(r); S.gate=null; render("bg"); }
     catch(e){ if(mine!==epoch) return; online(false); }
   }
-  async function ask(body){ const mine=epoch; try{ const r=await post(Object.assign({session:session},body)); if(mine!==epoch) return null; online(true); return problem(r)?null:r; }catch(e){ toast("No connection. Try again in a moment."); return null; } }
+  async function ask(body){ const mine=epoch; try{ const r=await post(Object.assign({session:session},body)); if(mine!==epoch) return null; online(true); return problem(r)?null:r; }catch(e){ toast(noNet()); return null; } }
   async function login(m,pin){
     const known=S.me?null:revs, mine=++epoch;
     let r; try{ r=await post({do:"login",id:m.id,pin:pin,known:known}); }catch(e){ toast("No connection. Try again in a moment."); return false; }
     if(mine!==epoch) return false; if(!r.ok){ if(r.code==="device") problem(r); else toast(r.message); return false; }
-    if(S.me&&S.me.id!==r.me.id) forget(); ViewAs.set(null); session=r.session; S.me=r.me; S.figs=false; queue.forEach(q=>{ if(!q.session&&q.by.id===r.me.id) q.session=session; }); S.gate=null; take(r); keepQ(); run(); return true;
+    if(S.me&&S.me.id!==r.me.id) forget(); S.avoid.clear(); ViewAs.set(null); session=r.session; S.me=r.me; S.figs=false; queue.forEach(q=>{ if(!q.session&&q.by.id===r.me.id) q.session=session; }); S.gate=null; take(r); keepQ(); run(); return true;
   }
-  function wipe(){ epoch++; forget(); RecipePage.drop(); S.algchanges={}; S.ingredients=[]; S.recipes=[]; S.imap=new Map(); S.rmap=new Map(); S.gate="loading"; }
+  /* What one customer can’t have is never left on for the next person, whether HQ was locked, signed itself out or somebody else signed in */
+  function wipe(){ epoch++; forget(); S.avoid.clear(); RecipePage.drop(); S.algchanges={}; S.ingredients=[]; S.recipes=[]; S.imap=new Map(); S.rmap=new Map(); S.gate="loading"; }
   function lock(){ wipe(); session=null; S.me=null; S.figs=false; S.practice=false; S.as=null; S.mayNote=false; S.mayView=false; ViewAs.set(null); render(); return sync(); }
   /* Into practice, out of it, or on to another made-up person. Everything on the screen is fetched again, so the two never mix. */
   async function swap(on,as,view){ if(running){ toast("Still saving. Try again in a moment."); return false; } wipe(); if(on&&!S.practice) S.likes=S.team.filter(m=>m.role!=="Director").map(m=>({role:m.role,name:m.name.split(" ")[0]})); S.practice=!!on; S.as=as||null; S.team=[]; if(S.view||view) ViewAs.set(view); else S.draft=null; S.sig=null; S.sun=null; S.costImport=null; S.days={}; S.rota={}; S.leave={}; S.signoffs={}; S.stock={}; render(); await sync(); return true; }
@@ -1695,13 +1747,15 @@ const Hub=(()=>{
   async function run(){
     if(running) return; running=true; status();
     while(live().length){
-      const s=live()[0].session, p=live()[0].p, batch=live().filter(q=>q.session===s&&sameP(q.p,p)).slice(0,40), mineNow=()=>s===session&&sameP(p,now()), id=Math.random().toString(36).slice(2)+Date.now().toString(36); let r=null, tries=0;
+      const s=live()[0].session, p=live()[0].p, first=live()[0].b||"", batch=live().filter(q=>q.session===s&&sameP(q.p,p)&&(q.b||"")===first).slice(0,60), mineNow=()=>s===session&&sameP(p,now()), id=first||Math.random().toString(36).slice(2)+Date.now().toString(36); let r=null, tries=0;
+      if(!first){ batch.splice(40); batch.forEach(q=>{q.b=id;}); keepQ(); } /* the number is kept too, so closing HQ half way through can't save twice */
       while(!r){ /* the same batch number each time, so a retry can never save twice */
         try{ r=await post({do:"save",practice:p.practice||undefined,as:p.as||undefined,view:p.view||undefined,session:s,batch:id,ops:batch.map(q=>q.op),known:mineNow()?revs:{}}); online(true); if(!r.ok&&r.code==="busy"){ r=null; await wait(1500); } }
-        catch(e){ if(!tries) toast("No connection. It will save when the connection is back."); online(false); render("bg"); await wait(Math.min(30000,2000*Math.pow(2,tries++))); }
+        catch(e){ if(!tries) toast(noNet()); online(false);
+          batch.forEach(q=>{ if(q.op.op==="entry"&&keep(q)){ q.res({ok:true,held:true}); q.res=late(q); } }); /* it is on the page and kept, so don't leave them looking at a grey button */ render("bg"); await wait(Math.min(30000,2000*Math.pow(2,tries++))); }
       }
       if(!r.ok){ /* signed out: hold on to checks and readings until that person signs in again */
-        batch.forEach(q=>{ if(q.op.op==="entry"&&(r.code==="session"||r.code==="device")){ q.session=null; q.res({ok:true,held:true}); } else { queue.splice(queue.indexOf(q),1); q.res({ok:false,message:r.message}); } });
+        batch.forEach(q=>{ if(Object.hasOwn(KEEP,q.op.op)&&(r.code==="session"||r.code==="device")){ q.session=null; q.res({ok:true,held:true}); q.res=late(q); } else { queue.splice(queue.indexOf(q),1); q.res({ok:false,message:r.message}); } });
         keepQ(); if(r.code==="device"||mineNow()) problem(r); render("bg"); continue; }
       batch.forEach(q=>queue.splice(queue.indexOf(q),1)); keepQ();
       const held=r.results.some(x=>x&&x.waits); if(held&&r.revs) delete r.revs.todos; /* a job drawn in its new place before it was approved is put back by the next look at the server */
@@ -1725,7 +1779,7 @@ const Hub=(()=>{
     if(mine!==epoch) return false; epoch++; online(true); if(problem(r)) return false; session=r.session; queue.forEach(q=>{ if(q.session===was) q.session=session; }); sync(); return true;
   }
   async function newCode(){ const r=await ask({do:"newCafeCode"}); if(!r) return null; device=r.device; store.set("tbn-device",device); return r.code; }
-  return {save,login,newPin,lock,swap,sync,ask,docs,history,hello,enter,newCode,busyBtn:null,covers:k=>!!(older&&older.since<=k),waiting:()=>live().length,held:()=>queue.filter(q=>!q.session),discard:()=>{ if(S.view){ toast(ViewAs.WHY()); return; } queue=queue.filter(q=>q.session); keepQ(); sync(); render(); }};
+  return {save,login,newPin,lock,swap,sync,ask,docs,history,hello,enter,newCode,busyBtn:null,covers:k=>!!(older&&older.since<=k),waiting:()=>live().length,held:()=>queue.filter(q=>!q.session),word:q=>(q.op.data&&q.op.data.label)||KEEP[q.op.op].toLowerCase(),lost:()=>lost,found:()=>{ lost=[]; render(); },discard:()=>{ if(S.view){ toast(ViewAs.WHY()); return; } queue=queue.filter(q=>q.session); keepQ(); sync(); render(); }};
 })();
 function codeDlg(code){ const t=el("input",{type:"text",readonly:true,value:code,"aria-label":"Café code"}); openDlg("Your café code",[el("p",{text:"Every phone or tablet needs this once. Write it down now, because it won’t be shown again. If you lose it, make a new one in Set-up."}),t],[el("button",{class:"btn",type:"button",text:"Copy it",onclick:async()=>{ try{await navigator.clipboard.writeText(code); toast("Copied");}catch(e){t.select();} }}),el("button",{class:"btn ghost",type:"button",text:"I’ve got it",onclick:closeDlg})]); }
 function gateBtn(label,fn){ const b=el("button",{class:"btn",type:"button",text:label}); b.addEventListener("click",async()=>{ b.disabled=true; try{await fn();}finally{b.disabled=false;} }); return b; }

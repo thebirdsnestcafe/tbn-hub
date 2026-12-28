@@ -78,3 +78,10 @@ function famFalls(d,k,hols){
 
 /* The café started its sales fresh in 2027. Nothing older is kept here. */
 var SALES_FROM="2027-01-01", TOO_EARLY="Sales on HQ start from 1 January 2027.";
+/* The return to work form, before it can be finished. The questions are found by their words, so the form can be changed. A question that has been taken out isn't asked for.
+   miss: the first health question still to answer, or -1. bad: why they can't work with food yet, or "". */
+function rtwHealth(fields,answers){
+  var A=answers||{}, at=function(re,not){ for(var i=0;i<(fields||[]).length;i++) if(fields[i].t==="yesno"&&re.test(fields[i].q)&&!(not&&not.test(fields[i].q))) return i; return -1; }, set=function(i){ return A[i]==="yes"||A[i]==="no"; };
+  var ill=at(/diarrhoea/i,/48 hours/i), clear=at(/48 hours/i), well=at(/well enough/i), miss=-1; if(ill>=0&&!set(ill)) miss=ill; else if(clear>=0&&(ill<0||A[ill]==="yes")&&!set(clear)) miss=clear; else if(well>=0&&!set(well)) miss=well;
+  return {ill:ill,clear:clear,well:well,miss:miss,bad:clear>=0&&A[clear]==="no"?"They can’t work with food yet, because they need to be clear of it for 48 hours. Tell a director now.":well>=0&&A[well]==="no"?"They can’t work with food yet, because they don’t feel well enough. Tell a director now.":""};
+}

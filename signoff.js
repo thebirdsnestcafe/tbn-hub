@@ -3,7 +3,7 @@
 const SignOff=(()=>{
   /* What has been filled in so far, so going off to finish a check doesn't lose it. Only kept while HQ is open, for one person and one day. */
   let D=null; const last={}; /* the notes on a day that has just been opened again */
-  const draft=day=>{ const id=Dev.mode()+day+"|"+S.me.id; if(!D||D.id!==id){ const was=last[Dev.mode()+day]||{}; D={id:id,dl:"",dlD:"",safe:"",safeD:"",why:was.why||"",notes:was.notes||"",sig:null}; } return D; };
+  const draft=day=>{ const id=Dev.mode()+day+"|"+S.me.id; if(!D||D.id!==id){ const was=last[Dev.mode()+day]||{}; D={id:id,dl:"",dlD:"",safe:"",safeD:"",oddwhy:"",why:was.why||"",notes:was.notes||"",sig:null}; } return D; };
   const came=day=>Object.keys(S.deliveries).map(id=>Object.assign({id:id},S.deliveries[id])).filter(d=>dayKey(new Date(d.at))===day).sort((a,b)=>a.at-b.at);
   const ids=l=>ckItems(l).map(x=>x.id);
   /* Records still held on this device, because whoever made them has to sign in again, aren't in HQ yet. Google can't see them, so they don't count here either. */
@@ -15,7 +15,7 @@ const SignOff=(()=>{
 
   function form(day,q){
     if(S.me.look){ const L=left(day); return [L.length?section("Not finished yet",L.length,L.map(l=>ckRow(el("span",{class:"cdot warn",role:"img","aria-label":"Not finished"}),l.t,l.say,()=>open(l,day)))):null,el("p",{class:"muted",text:"Not signed off yet. Your sign-in is view-only, so someone else needs to sign the day off."})].filter(Boolean); }
-    const g=draft(day), L=left(day), now=day===today(), dl=came(day), acts=openActions().filter(a=>a.day===day), id="day-"+day;
+    const g=draft(day), L=left(day), now=day===today(), dl=came(day), acts=openActions().filter(a=>a.day===day), id="day-"+day, odd=DayGaps.odd(inHQ(day));
     if(g.sig&&!S.sig) S.sig=g.sig; if(g.dl===(dl.length?"na":"yes")) g.dl=""; /* a delivery has been signed in or taken off since */
     /* ordered in the last week and nobody has marked it as arrived. A fact from the orders page, not a guess at who was due. */
     const due=Object.values(S.orders).filter(o=>!o.received&&o.date<=day&&o.date>=addDays(day,-7)).map(o=>o.supplier+" (ordered "+shortDate(o.date)+")");
@@ -25,8 +25,8 @@ const SignOff=(()=>{
         el("div",{class:"in"},el("p",{class:"muted",text:"Tap one to finish it. If it really can’t be done, say why. Please don’t tick anything that wasn’t done."}),box("Why can’t it be finished?","why",g)))
       :g.ask?el("section",{class:"card signgap"},el("div",{class:"cardh"},el("h3",{text:"If HQ says something isn’t finished"})),el("div",{class:"in"},el("p",{class:"muted",text:"Finish it if you can. If you can’t, say why here and sign again."}),box("Why can’t it be finished?","why",g)))
       :el("p",{class:"banner good",text:"Every check is done, nothing is still cooling, and every problem has a fix written down."});
-    const f=signForm(q,"day",day,L.length,{check:()=>L.length&&!g.why.trim()?"Say why the checks can’t be finished.":!g.dl?"Answer the deliveries question.":g.dl==="no"&&!g.dlD.trim()?"Say which delivery wasn’t signed in, and why.":!g.safe?"Answer the question about ovens, fridges and doors.":g.safe==="no"&&!g.safeD.trim()?"Say what isn’t off, shut or locked.":"",
-      answers:()=>[{id:"why",d:g.why.trim()},{id:"dl",a:g.dl,d:g.dlD.trim()},{id:"safe",a:g.safe,d:g.safeD.trim()},{id:"notes",d:g.notes.trim()}],done:()=>{D=null; delete last[Dev.mode()+day];},failed:()=>{g.ask=true; render();}});
+    const f=signForm(q,"day",day,L.length,{check:()=>L.length&&!DayGaps.says(g.why)?"Say why the checks can’t be finished, in a few words.":!g.dl?"Answer the deliveries question.":g.dl==="no"&&!DayGaps.says(g.dlD)?"Say which delivery wasn’t signed in, and why.":!g.safe?"Answer the question about ovens, fridges and doors.":g.safe==="no"&&!DayGaps.says(g.safeD)?"Say what isn’t off, shut or locked.":odd&&S.sig&&S.sig.ans&&S.sig.ans!=="yes"&&!DayGaps.says(g.oddwhy)?"Answer Yes and say what was done, or say why what was written down isn’t a problem.":"",
+      answers:()=>[{id:"why",d:g.why.trim()},{id:"dl",a:g.dl,d:g.dlD.trim()},{id:"safe",a:g.safe,d:g.safeD.trim()},{id:"oddwhy",d:g.oddwhy.trim()},{id:"notes",d:g.notes.trim()}],done:()=>{D=null; delete last[Dev.mode()+day];},failed:()=>{g.ask=true; render();},extra:()=>odd||g.ask?[odd&&el("p",{class:"banner"},el("b",{text:"HQ has this written down for the day: "}),odd+"."),box("Why isn’t what was written down a problem? If it is, answer Yes instead","oddwhy",g)].filter(Boolean):[]});
     g.sig=S.sig&&S.sig.id===id?S.sig:null;
     return [todo,
       acts.length>0&&section("Problems from the day, still to sort",acts.length,acts.map(a=>el("div",{class:"row",style:"flex-wrap:wrap"},el("div",{class:"grow"},el("div",{text:a.e.label}),el("div",{class:"small",text:"Needs doing: "+(a.e.action||"not said")})),el("button",{class:"btn ghost",type:"button",text:"Mark as sorted",onclick:()=>markSorted(a)}))),""),
@@ -63,5 +63,9 @@ const SignOff=(()=>{
       done.length>0&&section("Finished",done.length,done.map(list))],
       [maySign()&&(P.left.length?btnTo("Can’t finish something? Sign off with a reason",go(sign)):btnTo("Sign off the day",go(sign),true)),el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})],true);
   }
-  return {form,card,left,note,said,words,bar};
+  /* Deliveries saved with questions still to answer, for the last week. Days already signed off are left out: the sign-off says why. */
+  const halves=()=>{ const Q=ckItems("delivery"), from=addDays(today(),-7); return Object.keys(S.deliveries).map(id=>Object.assign({id:id},S.deliveries[id])).filter(d=>!d.done&&d.at>0&&d.at<4e12).map(d=>Object.assign(d,{day:dayKey(new Date(d.at))})).filter(d=>d.day>=from&&!dayClosed(d.day)).sort((a,b)=>b.at-a.at)
+    .map(d=>{ const n=Q.filter(q=>!(Array.isArray(d.answers)?d.answers:[]).some(a=>a&&a.id===q.id)).length; return Object.assign(d,{n,say:n===Q.length?"no questions answered yet":n===1?"1 question left":n+" questions left"}); }).filter(d=>d.n); };
+  function half(){ const L=S.me?halves():[]; return L.length?section(L.length===1?"Delivery check not finished":"Delivery checks not finished",L.length,L.map(d=>ckRow(el("span",{class:"cdot warn",role:"img","aria-label":"Not finished"}),d.supplier,(d.day===today()?"Today":shortDate(d.day))+" · "+d.say,()=>ck({page:"delivery",id:d.id}))),""):null; }
+  return {form,card,left,note,said,words,bar,half,halves};
 })();
