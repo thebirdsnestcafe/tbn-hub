@@ -9,3 +9,4 @@
 .learnpick{gap:0;max-height:40vh;overflow:auto}
 .yn.spice button{min-height:2.9rem} .yn.spice button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .learnq,.lesson,.learngo{padding:1.1rem 1.2rem} .learngo h3{margin-top:0} .crumb>.grow{flex:1;min-width:0}
+.learnauto{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem} .learnauto .grow{flex:1 1 14rem}

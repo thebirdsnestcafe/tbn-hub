@@ -38,7 +38,7 @@ const Simple=(()=>{
   function door(){
     if(!S.team.length) return null;
     return [el("div",{class:"hello"},el("div",{class:"hi",text:"Who’s here?"}),el("div",{class:"muted",text:"Tap your name to start."})),AlgPdf.button(),
-      ...Who.names(S.team,"door",m=>el("button",{class:"btn ghost",type:"button",onclick:()=>Who.tap(m)},el("span",{class:"av","aria-hidden":"true",text:m.name.split(/\s+/).map(p=>p[0]).slice(0,2).join("")}),el("span",{class:"nm",text:m.name})))];
+      ...Who.names(StaffOn.inHQ(),"door",m=>el("button",{class:"btn ghost",type:"button",onclick:()=>Who.tap(m)},el("span",{class:"av","aria-hidden":"true",text:m.name.split(/\s+/).map(p=>p[0]).slice(0,2).join("")}),el("span",{class:"nm",text:m.name})))];
   }
 
   /* ---------- whose job is it ----------
@@ -48,7 +48,7 @@ const Simple=(()=>{
   const jobs=()=>S.settings.jobs||{}, nameOf=id=>{ const m=S.team.find(x=>x.id===id); return m?m.name.split(" ")[0]:""; };
   const FRONT=["open","temps","day"], KITCHEN=["deep","cook","cool","hothold"], COOKS=["Chef","Kitchen assistant"];
   const usual=(l,x)=>{ const t=x&&(l==="clean"||l==="close")?x.text||"":"", R=FRONT.includes(l)||/^(Coffee bar|Floor|Pot ?wash)\b/i.test(t)?["Manager","Director"]:KITCHEN.includes(l)?["Chef"]:/^(Kitchen|Prep room)\b/i.test(t)?COOKS:[]; return S.team.filter(m=>R.includes(m.role)).map(m=>m.id); };
-  const owners=(l,x)=>{ const j=jobs(); return ((x&&j[x.id])||j[l]||usual(l,x)).filter(nameOf); };
+  const given=(l,x)=>{ const j=jobs(); return ((x&&j[x.id])||j[l]||usual(l,x)).filter(nameOf); }, owners=(l,x)=>given(l,x).filter(id=>!StaffOn.isOff(id)); /* a check never waits for someone who can’t sign in yet */
   const inToday=id=>{ const r=rotaFor(new Date()); return !r.length||r.some(x=>x.m.id===id); };
   const mine=(l,x)=>{ const o=owners(l,x); return !o.length||o.includes(S.me.id)||!o.some(inToday); };
   /* Of the people it belongs to, the ones to name today: whoever is on the rota. With no rota, directors are only named if nobody else has the job. */
@@ -199,7 +199,7 @@ const Simple=(()=>{
   /* One section for the Roles and tasks page. Only directors get it. */
   function jobsPage(){
     if(lvl()<2) return null;
-    const j=jobs(), people=S.team;
+    const j=jobs(), people=S.team, owners=given;
     const chips=(label,ids,fn)=>el("div",{class:"chips",role:"group","aria-label":label},el("button",{class:"chip",type:"button","aria-pressed":String(!ids.length),text:"Anyone",onclick:()=>fn([])}),people.map(m=>el("button",{class:"chip",type:"button","aria-pressed":String(ids.includes(m.id)),text:m.name.split(" ")[0],onclick:()=>fn(ids.includes(m.id)?ids.filter(x=>x!==m.id):ids.concat(m.id))})));
     const card=(l,title,X)=>{ const cut=new Set(X.map(x=>owners(l,x).join())).size>1, base=X.length?owners(l,X[0]):owners(l), all=[...new Set(X.flatMap(x=>owners(l,x)))], whole=ids=>{ const go=()=>{ const n=Object.assign({},j,{[l]:ids}); X.forEach(x=>{ delete n[x.id]; }); return setJobs(n); }; cut?confirmDlg("Clear the split?","The whole list goes back to anyone. You can then give it to one person or split it again.","Clear it",go):go(); };
       return el("section",{class:"card pad1 jobs"},el("div",{class:"cardh"},el("h3",{text:title}),el("span",{class:"small muted",text:cut?"Split up"+(all.length?": "+names(all):""):names(base)||"Anyone"})),el("div",{class:"in"},!cut&&chips(title,base,whole),cut&&el("div",{class:"bar"},btnTo("Clear the split",()=>whole([]))),

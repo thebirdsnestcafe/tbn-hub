@@ -182,7 +182,7 @@ const dropField=(label,file)=>el("label",{class:"f drop"},el("span",{text:label}
   if(!pdf.length){ toast(all.length?csv?"That isn’t a file HQ can use here.":"That isn’t a PDF.":"Nothing was dropped. Try again."); return; } if(!file.multiple&&pdf.length>1){ toast("One file at a time here."); return; }
   const t=new DataTransfer(); pdf.forEach(f=>t.items.add(f)); file.files=t.files; file.dispatchEvent(new Event("change",{bubbles:true})); if(pdf.length<all.length) toast(csv?"Only the files HQ can use here were taken.":"Only the PDFs were used.");
 }));
-async function setWho(m,pin,then){ if(S.practice){ closeDlg(); if(await Hub.swap(true,m.id)) go("home","home"); return true; } if(await Hub.login(m,pin)){ closeDlg(); if(then){ render(); then(); } else go("home","home"); return true; } return false; }
+async function setWho(m,pin,then){ if(S.practice){ closeDlg(); if(await Hub.swap(true,m.id)) go("home","home"); return true; } if(await Hub.login(m,pin)){ closeDlg(); if(then){ render(); then(); } else if(!Learn.arrive()) go("home","home"); return true; } return false; }
 /* In practice everyone is made up, so each button says whose view it shows */
 function likeWho(m){ const R=(S.likes||[]).filter(x=>x.role===m.role).map(x=>x.name); return m.role==="Director"?"Everything, as a director":R.length?"What "+R.join(" and ")+(R.length>1?" see":" sees"):"What a "+(m.role==="Team"?"team member":m.role.toLowerCase())+" sees"; }
 function pickWho(then){
@@ -193,7 +193,7 @@ function pickWho(then){
       [lvl()>=2&&el("button",{class:"btn",type:"button",text:"Add people",onclick:()=>{closeDlg();go("hr","people");}}),cancelBtn()]);
     return;
   }
-  openDlg(S.practice?"See it as":"Who’s logging?",[!then&&ViewAs.row(),!then&&Who.row(),!then&&Colours.row(),...Who.names(S.team,"names",m=>el("button",{class:"btn ghost",type:"button",onclick:()=>Who.tap(m,then)},el("span",{text:m.name}),S.practice&&el("span",{class:"small like",text:likeWho(m)})))],
+  openDlg(S.practice?"See it as":"Who’s logging?",[!then&&ViewAs.row(),!then&&Who.row(),!then&&Colours.row(),...Who.names(StaffOn.inHQ(),"names",m=>el("button",{class:"btn ghost",type:"button",onclick:()=>Who.tap(m,then)},el("span",{text:m.name}),S.practice&&el("span",{class:"small like",text:likeWho(m)})))],
     [who()&&el("button",{class:"btn quiet",type:"button",text:"Lock HQ",onclick:()=>{closeDlg(); Hub.lock(); go("kitchen","today");}}),cancelBtn()]);
 }
 function pinDlg(m,then){
@@ -1271,7 +1271,7 @@ function alerts(){
     fileList().forEach(f=>{ if(f.missing) return; const c=certState(f.expires); if(c==="fail") add("fail",f.name+(f.every?" was due on ":" ran out on ")+niceDate(f.expires)+".",...Docs.at(f)); else if(c==="warn") add("warn",f.name+(f.every?" is due on ":" runs out on ")+niceDate(f.expires)+".",...Docs.at(f)); });
     const nf=fileList().filter(f=>f.missing&&!f.who).length; if(nf) add("warn",n(nf,"document or check has","documents and checks have")+" nothing on file yet.","biz","files");
     S.team.forEach(m=>{const st=S.staff[m.id]||{}; [["foodHygiene","food hygiene certificate"],["allergen","allergen training"]].forEach(([f,t])=>{const c=certState(st[f]), pg=lvl()>=2?["hr","people"]:[]; if(c==="fail") add("fail",m.name+"’s "+t+" has run out.",...pg); else if(c==="warn") add("warn",m.name+"’s "+t+" runs out on "+keyDate(st[f]).toLocaleDateString("en-GB")+".",...pg);});
-      if(lvl()>=2&&ROLES[m.role]&&!m.pinHash) add("warn",m.name+" is a "+m.role+" with no PIN, so they can’t sign in yet.","hr","people"); });
+      if(lvl()>=2&&ROLES[m.role]&&!m.pinHash&&!m.off) add("warn",m.name+" is a "+m.role+" with no PIN, so they can’t sign in yet.","hr","people"); });
     if(lvl()>=2) Away.due().forEach(d=>add(d.bad?"fail":"warn",d.name+"’s "+d.say+niceDate(d.day)+".","hr","people"));
   }
   if(S.me&&S.me.prices){ const np=S.ingredients.filter(i=>i.review&&!(i.packCost>0)).length; if(np) add("warn",n(np,"ingredient needs","ingredients need")+" a price from you.","menu","ingredients","noprice"); }
@@ -1573,7 +1573,7 @@ function homeTeam(){
 function viewHome(){
   if(lvl()>=2&&Day.on()) return Day.page();
   const h=new Date().getHours(), v={D:homeDirector,M:homeManager,C:homeChef,K:homeTeam,T:homeTeam}[role()]();
-  return [el("div",{class:"hello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),el("div",{class:"muted",text:longDate(today())}),lvl()>=2&&el("p",{class:"dayline",text:Fam.first()?"At the café: "+dayLine().replace(/^N/,"n"):dayLine()}),Quote.home()),Quote.daily(),Fam.first()&&Fam.card(),lvl()>=2&&Day.bar(),lvl()>=2&&Cal.late(),lvl()>=2&&Fridges.hint(),SignOff.half(),...More.unread(),...v];
+  return [el("div",{class:"hello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),el("div",{class:"muted",text:longDate(today())}),lvl()>=2&&el("p",{class:"dayline",text:Fam.first()?"At the café: "+dayLine().replace(/^N/,"n"):dayLine()}),Quote.home()),Quote.daily(),Fam.first()&&Fam.card(),StaffOn.card(),lvl()>=2&&Day.bar(),lvl()>=2&&Cal.late(),lvl()>=2&&Fridges.hint(),SignOff.half(),...More.unread(),...v];
 }
 function viewOverview(){
   if(!figs()) return [el("h2",{text:"The last 7 days"}),hiddenNote(),el("h2",{text:"Needs your attention"}),alertRows(alerts())];
@@ -1677,7 +1677,7 @@ function render(soft){
   const out=[];
   if(S.offline&&(!S.gate||Hub.waiting())) out.push(el("p",{class:"banner",text:Hub.waiting()?"No connection. "+Hub.waiting()+" change"+(Hub.waiting()>1?"s are":" is")+" waiting to save. Keep HQ open.":"No connection. What you see may be out of date."+Kept.line()}));
   if(Hub.lost().length&&!S.gate) out.push(el("p",{class:"banner"},Hub.lost().join(" ")+" Put it in again if it’s still needed. ",el("button",{class:"btn ghost",type:"button",text:"OK",onclick:Hub.found})));
-  const held=Hub.held(); if(held.length&&!S.gate) out.push(el("p",{class:"banner"},held.length+" record"+(held.length>1?"s":"")+" by "+[...new Set(held.map(q=>q.by.name))].join(" and ")+" didn’t save. They need to sign in again on this device to finish. ",w&&w.lvl>=1&&el("button",{class:"btn ghost",type:"button",text:"Throw them away",onclick:()=>confirmDlg("Throw these records away?",held.map(q=>q.by.name+": "+Hub.word(q)).join(", "),"Throw away",()=>Hub.discard())})));
+  const held=Hub.held(); if(held.length&&!S.gate) out.push(el("p",{class:"banner"},held.length+" record"+(held.length>1?"s":"")+" by "+[...new Set(held.map(q=>q.by.name))].join(" and ")+" didn’t save. "+(held.some(q=>StaffOn.isOff(q.by.id))?"Do any checks that show as not done again, or ask a director to switch them back on so they can sign in here and finish. ":"They need to sign in again on this device to finish. "),w&&w.lvl>=1&&el("button",{class:"btn ghost",type:"button",text:"Throw them away",onclick:()=>confirmDlg("Throw these records away?",held.map(q=>q.by.name+": "+Hub.word(q)).join(", "),"Throw away",()=>Hub.discard())})));
   if(w&&!S.gate&&!RecipePage.on()&&(w.lvl>=2||S.tab!=="today")&&(!w.look||Fam.on())) out.push(el("button",{class:"fab",type:"button","aria-label":w.look?"Add to the home rota":w.lvl>=2?"Add something":"Quick add a job",title:w.look?"Add to the home rota":w.lvl>=2?"Add something":"Add a job",text:"+",onclick:Look.on()?()=>Fam.quick():addSomething}));
   if(!w&&!S.gate&&!Simple.on()) out.push(el("p",{class:"banner",text:"Tap “Who’s logging?” and pick your name to tick checks or see more."}));
   if(w&&!S.gate) out.push(Look.line(),Hr.kept());
@@ -1726,7 +1726,7 @@ const Hub=(()=>{
     if(r.data.settings){ S.settings=r.data.settings.main||{}; S.prepSheet=r.data.settings.prepsheet||null; S.costImport=r.data.settings.costingImport||null; }
     S.imap=new Map(S.ingredients.map(i=>[i.id,i])); S.rmap=new Map(S.recipes.map(x=>[x.id,x])); calcCache=new Map();
     /* put back anything still waiting to save, so a tick never flickers off */
-    queue.forEach(q=>{ if(q.op.op!=="entry"||!sameP(q.p,now())) return; const k=q.op.day||dayKey(new Date(q.op.at)), d=S.days[k]=S.days[k]||{day:k,entries:{}}; if(q.op.data===null) takeOff(d,q.op.key,q.by.name,q.op.at||Date.now()); else d.entries[q.op.key]=Object.assign({},q.op.data,{by:q.by.name,byId:q.by.id,at:q.op.at}); });
+    queue.forEach(q=>{ if(q.op.op!=="entry"||!sameP(q.p,now())||(!q.session&&StaffOn.isOff(q.by.id))) return; /* someone switched off can’t come back to finish it, so it shows as still to do */ const k=q.op.day||dayKey(new Date(q.op.at)), d=S.days[k]=S.days[k]||{day:k,entries:{}}; if(q.op.data===null) takeOff(d,q.op.key,q.by.name,q.op.at||Date.now()); else d.entries[q.op.key]=Object.assign({},q.op.data,{by:q.by.name,byId:q.by.id,at:q.op.at}); });
     Kept.keep();
   }
   function forget(){ revs=null; older=null; S.inv=null; S.invTried=false; ["files","todos","requests","tweaks","ideas","counts","deliveries","orders","suppliers","cashups","staff","sales","costs","feedback","hr","hrlog","menutests","menudone","training","people","posts","gear","tips","hols","mails","family","plan","waits","payweeks"].forEach(c=>{S[c]={};}); S.banking=null; S.bankWk=null; if(typeof Costs!=="undefined") Costs.forget(); S.costImport=null; S.prepSheet=null; if(typeof Fam!=="undefined") Fam.reset(); S.backup=null; S.hrDown=""; S.hrUrl=""; if(typeof Hr!=="undefined") Hr.leave(); if(typeof Away!=="undefined") Away.forget(); if(typeof Learn!=="undefined") Learn.forget(); }

@@ -46,9 +46,9 @@ const Urgent=(()=>{
 
   /* On the home page of anyone who can put a notice up */
   function card(){
-    if(!who()||!boss()) return null; const L=live().slice().reverse(), n=p=>S.team.filter(m=>(p.seen||{})[m.id]).length;
+    if(!who()||!boss()) return null; const L=live().slice().reverse(), T=StaffOn.inHQ(), n=p=>T.filter(m=>(p.seen||{})[m.id]).length;
     return el("section",{class:"card lookok urgcard"},el("div",{class:"cardh"},el("h3",{text:"Noticeboard"})),
-      L.slice(0,3).map(p=>el("button",{class:"row",type:"button",onclick:()=>More.readers(p)},el("span",{class:"grow"},el("span",{class:"label",text:p.title}),el("div",{class:"small muted",text:"Urgent, from "+first(p.by)})),el("span",{class:"tag "+(n(p)>=S.team.length?"ok":"warn"),text:"Read by "+n(p)+" of "+S.team.length}),el("span",{class:"chev","aria-hidden":"true",text:"›"}))),
+      L.slice(0,3).map(p=>el("button",{class:"row",type:"button",onclick:()=>More.readers(p)},el("span",{class:"grow"},el("span",{class:"label",text:p.title}),el("div",{class:"small muted",text:"Urgent, from "+first(p.by)})),el("span",{class:"tag "+(n(p)>=T.length?"ok":"warn"),text:"Read by "+n(p)+" of "+T.length}),el("span",{class:"chev","aria-hidden":"true",text:"›"}))),
       el("div",{class:"cardf"},el("button",{class:"btn danger",type:"button",text:"Urgent notice",onclick:()=>More.write(true)}),btnTo("New notice",()=>More.write(false)),btnTo("Open the noticeboard",()=>go("home","board"))));
   }
   return {draw:later,card,open:isOpen,under:()=>box.open&&under&&under.isConnected?under:null};

@@ -1,0 +1,6 @@
+/* The switches at the top of a director's home page */
+.staffon{margin:0 0 1.2rem} .staffon>summary{display:flex;align-items:center;gap:.6rem;padding:.9rem 1rem;cursor:pointer;list-style:none;min-height:2.75rem} .staffon>summary::-webkit-details-marker{display:none}
+.staffon>summary h3{margin:0;flex:1} .staffon>summary::after{content:"›";font-size:1.4rem;line-height:1;color:var(--muted);transform:rotate(90deg)} .staffon[open]>summary::after{transform:rotate(-90deg)} .staffon>summary:focus-visible{outline:3px solid var(--accent);outline-offset:-3px;border-radius:var(--r)}
+.staffon>p.in{margin:0;padding:0 1rem .7rem} .ongrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:.5rem;padding:0 1rem 1rem}
+.onrow{display:flex;align-items:center;gap:.6rem;min-width:0;padding:.35rem .8rem;border-radius:16px;background:var(--soft);color:var(--soft-ink)} .onrow .grow{flex:1;min-width:0;overflow-wrap:anywhere} .onrow .muted{color:inherit;opacity:.85}
+.onpin{min-height:2.75rem;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
