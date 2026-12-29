@@ -23,7 +23,14 @@ const CostSums=(()=>{
   function payWeek(pays){ const o={pay:0,hol:0,ni:0,pen:0}; pays.forEach(p=>{ const h=p*PAY.hol, all=p+h; o.pay+=p; o.hol+=h; o.ni+=Math.max(0,all-PAY.niFrom)*PAY.ni; if(all>=PAY.penAt) o.pen+=(Math.min(all,PAY.penTo)-PAY.penFrom)*PAY.pen; }); o.all=o.pay+o.hol+o.ni+o.pen; return o; }
   /* A cost as a share of a year's sales before VAT, and as pounds a year. Null when the year's sales aren't known. */
   function shareOf(r,sales){ const s=sales>0?sales:null, p=!known(r)?null:share(r)?r.amount/100:s?yearly(r)/s:null; return {part:p,year:!known(r)?null:share(r)?(s?r.amount/100*s:null):yearly(r)}; }
-  return {TIMES,shareOf,PAY,known,share,yearly,work,left,payWeek};
+  /* Labour with and without the owners' own salaries. The Staff group in the books holds everyone's National Insurance and pension, the owners' too, so "on" ({ni,pen}, theirs for a year) comes out of those two lines, never more than they hold, to leave "without". The salaries are the lines about salary under what the owners take, so dividends and tax never count as labour. Null, never a guess, while the wage bill or the salaries are missing. */
+  const isPay=r=>r.group==="draw"&&/salar/i.test(r.name);
+  function labour(rows,sales,on){
+    const yr=r=>shareOf(r,sales).year, sum=L=>L.some(r=>known(r)&&yr(r)===null)?null:L.reduce((t,r)=>t+(yr(r)||0),0), staff=rows.filter(r=>r.group==="staff"), own=rows.filter(isPay), big=staff.filter(r=>r.big);
+    const all=big.length&&big.every(known)?sum(staff):null, line=re=>sum(staff.filter(r=>re.test(r.name)&&known(r)))||0, off=all!==null&&on?Math.min(on.ni,line(/national insurance/i))+Math.min(on.pen,line(/pension/i)):0, took=off>0, without=all===null?null:all-off, mine=own.length&&!own.some(r=>r.state==="missing")?sum(own):null, both=all===null||mine===null?null:all+mine, pc=v=>v===null||!(sales>0)?null:v/sales;
+    return {without,took,lines:own.length,own:mine,both,part:pc(without),partBoth:pc(both),estimate:staff.concat(own).some(r=>r.state!=="actual"&&r.state!=="none"),gap:staff.some(r=>r.state==="missing")};
+  }
+  return {TIMES,shareOf,labour,PAY,known,share,yearly,work,left,payWeek};
 })();
 if(typeof module!=="undefined") module.exports=CostSums;
 
@@ -81,7 +88,7 @@ const Costs=(()=>{
   }
   function rotaLine(w){ return el("div",null,weekLine(w),planLine(w)); }
   /* what the last finished week really cost, from the hours a director brought in */
-  function weekLine(w){ const L=Hours.last(), plan=w.year.staff/52; return L?el("p",null,"The week "+shortDate(L.from)+" to "+shortDate(L.to)+" cost ",el("b",{text:"about "+gbp(L.all)}),", for "+r2(L.h)+" hours worked"+(plan>0?". The staff costs above come to "+gbp(plan)+" a week.":".")):null; }
+  function weekLine(w){ const L=Hours.last(), own=L&&L.own>0, plan=own?(CostSums.labour(rows(),facts().sales).both||0)/52:w.year.staff/52; return L?el("p",null,"The week "+shortDate(L.from)+" to "+shortDate(L.to)+" cost ",el("b",{text:"about "+gbp(L.all)}),", for "+r2(L.h)+" hours worked"+(plan>0?(own?", your own pay included. The staff costs above and your salaries come to ":". The staff costs above come to ")+gbp(plan)+" a week.":own?", your own pay included.":".")):null; }
   function planLine(w){
     const R=rotaPay(), P=CostSums.PAY; if(!R.hours) return el("p",{class:"small muted",text:"There’s no rota in HQ for this week, so it can’t be checked against the staff costs."});
     if(!R.pays.length) return el("p",{class:"small muted",text:"This week’s rota is "+r2(R.hours)+" hours. HQ can’t cost it, because nobody on it has a pay rate."});
@@ -132,7 +139,22 @@ const Costs=(()=>{
   }
   /* The short version on the Overview page */
   function card(){ if(S.hrDown||!rows().length) return null; const w=sums(); return el("section",{class:"card costs"},el("div",{class:"cardh"},el("h3",{text:"To break even"}),w.even&&stateTag(w)),el("div",{class:"in"},w.even?el("p",null,el("b",{text:least(w)+amount(w.even.week)+" a week"}),w.even.day?" or "+amount(w.even.day)+" each open day":"",w.even.week.gross===null?", before VAT.":", VAT included."):el("p",{text:"Not known yet: some big costs are missing."}),el("div",{class:"bar"},btnTo("Costs and profit",()=>go("biz","costs"))))); }
+  /* The owners' own National Insurance and pension for a year, both together, from the week's pay a director typed on Weekly hours. Null until it's typed */
+  const onCosts=()=>{ const m=typeof Hours!=="undefined"&&Hours.mine?Hours.mine():null; return m&&m.ni>=0&&m.pen>=0?{ni:m.ni*52,pen:m.pen*52}:null; };
+  /* Labour on the Overview page: with the owners' salaries, and without */
+  function labourCard(){
+    if(S.hrDown||!rows().length) return null; const x=CostSums.labour(rows(),facts().sales,onCosts()), L=typeof Hours!=="undefined"?Hours.last():null, tile=(t,v,p,after)=>el("div",{class:"tile"},el("span",{class:"small muted",text:t}),el("span",{class:"tv"+(v===null?" none":""),text:v===null?"Not known yet":p===null?gbp(v):ofSales(p)}),v!==null&&el("span",{class:"small muted",text:p===null?after:gbp(v)+" "+after}));
+    const pair=(a,pa,b,pb,after)=>el("div",{class:"tiles duo"},tile("With your pay",b,pb,after),tile("Without your pay",a,pa,after)), m=v=>v===null?null:v/12;
+    let wk=null; if(L&&L.own>0&&L.all>L.own){ const a=salesIn(L.from,L.to), miss=daysBetween0(L.from,L.to), p=v=>a.net>0&&!miss?v/a.net:null; wk=[el("h4",{text:"Last week brought in, "+shortDate(L.from)+" to "+shortDate(L.to)}),pair(L.all-L.own,p(L.all-L.own),L.all,p(L.all),"for the week"),p(1)===null&&el("p",{class:"small muted",text:"No percentage, because "+(a.n&&miss?"sales are missing for "+miss+" open day"+(miss>1?"s":""):"HQ has no sales for that week")+"."})]; }
+    return el("section",{class:"card costs labour"},el("div",{class:"cardh"},el("h3",{text:"Labour cost"}),x.without!==null&&(x.gap?el("span",{class:"tag fail",text:"Not complete"}):(x.estimate||x.took)&&el("span",{class:"tag warn",text:"Estimate"}))),el("div",{class:"in"},
+      el("p",{class:"muted",text:x.part!==null?"Share of a year’s sales before VAT"+(facts().salesFrom?" ("+facts().salesFrom+")":"")+".":x.without===null?"The year’s wages aren’t filled in on Costs and profit yet.":"There’s no year’s sales on Costs and profit yet, so this can’t be a share of sales."}),pair(m(x.without),x.part,m(x.both),x.partBoth,"a month"),
+      x.own===null&&el("p",{class:"small muted",text:x.lines?"Your salaries aren’t filled in on Costs and profit yet.":looking()?"Your salaries aren’t on Costs and profit yet.":"To see it with your pay, add a line with “salaries” in its name under what you take out, on Costs and profit."}),
+      wk,x.without!==null&&el("p",{class:"small muted",text:x.took?"“Without” leaves out your salaries, and your own National Insurance and pension at this year’s weekly amounts. The Staff total on Costs and profit still has those last two in it.":"“Without” leaves out your salaries, but still has your own National Insurance and pension in it."+(typeof Hours!=="undefined"&&Hours.mine&&!looking()?" Type your weekly pay and pension on Weekly hours and pay to take them out.":"")}),
+      el("p",{class:"small muted",text:"Labour is wages, National Insurance, pension and training. Dividends aren’t in either figure."})));
+  }
+  /* open days with no sales, before HQ's own start date too */
+  const daysBetween0=(a,b)=>{ let n=0; for(let k=a;k<=b;k=addDays(k,1)) if(openOn(k)&&!S.sales[k]) n++; return n; };
   /* A cost box left open must not stop HQ locking itself */
   const leave=()=>{ if(!$("dlg").open||!$("dlg").querySelector(".costbox")) return false; closeDlg(); return true; };
-  return {view,card,edit,sums,leave,forget:()=>{ what=""; per="last"; }};
+  return {view,card,labourCard,edit,sums,leave,forget:()=>{ what=""; per="last"; }};
 })();
