@@ -1,6 +1,6 @@
 "use strict";
 /* ---- What this phone or tablet keeps for when the connection drops ----
-   Elliot said yes to this on 29 December 2026: the allergen list and staff names only. So each dish keeps its name, section, allergens and whether it was checked, and each person keeps a first name and the heading it sits under.
+   What the owners agreed to on 29 December 2026: the allergen list and staff names only. So each dish keeps its name, section, allergens and whether it was checked, and each person keeps a first name and the heading it sits under.
    Never anything else: no recipes, amounts, prices, notes, records, rota or HR. If a dish has a note, only the fact that there is one is kept.
    It is written again every time HQ hears from the Google Sheet, and taken off when this device needs the café code again. Practice and View as never touch it. */
 const Kept=(()=>{

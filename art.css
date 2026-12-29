@@ -7,3 +7,7 @@
 .nextup .drawing.thumb{height:auto;width:7rem}
 .gate img.drawing{width:11rem;height:auto;max-width:none;padding:1.2rem;filter:none}
 @media (max-width:30rem){.drawing,.nextup .drawing{height:4.6rem;max-width:7rem} .hero img.drawing{height:5.2rem;max-width:6.2rem} .drawing.thumb,.nextup .drawing.thumb{height:auto;width:5.6rem} .empty.drawn{gap:1rem}}
+/* Beside a page's title */
+h2.drawntop{display:flex;align-items:center;gap:.8rem} h2.drawntop .drawing{height:3.9rem;max-width:5.8rem}
+@media (max-width:30rem){h2.drawntop{gap:.6rem} h2.drawntop .drawing{height:3.2rem;max-width:4.8rem}}
+@media print{h2.drawntop .drawing{display:none}}
