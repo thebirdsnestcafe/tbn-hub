@@ -3,7 +3,7 @@ var ALLERGEN_KEYS=["celery","gluten","crustaceans","eggs","fish","lupin","milk",
 /* Cooked and reheated food has to stay at its temperature, not only touch it */
 var needsHold=function(type){ return type==="cook"||type==="reheat"; };
 function judge(type,v){
-  if(type==="fridge") return v<=5?"ok":v<=8?"warn":"fail";
+  if(type==="fridge") return v<=8?"ok":"fail"; /* the café decided on 29 Dec 2026: anything up to the legal limit is fine */
   if(type==="freezer") return v<=-18?"ok":v<=-15?"warn":"fail";
   if(type==="hot") return v>=63?"ok":"fail";
   if(type==="cook"||type==="reheat") return v>=75?"ok":"fail";

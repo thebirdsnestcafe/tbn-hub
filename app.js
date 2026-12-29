@@ -14,7 +14,7 @@ const STARTER=[
  ["close","x6","Equipment switched off"],["close","x7","Today’s records complete"]];
 const UNIT_TYPES={fridge:"Fridge",freezer:"Freezer",hot:"Hot holding"};
 const PROBE_TYPES={cook:"Cooked",reheat:"Reheated",hot:"Hot held",delivery:"Chilled delivery"};
-const TARGET={fridge:"5°C or colder (8°C is the legal limit)",freezer:"−18°C or colder",hot:"63°C or hotter",cook:"75°C or hotter for 30 seconds",reheat:"75°C or hotter for 30 seconds",delivery:"8°C or colder"};
+const TARGET={fridge:"8°C or colder",freezer:"−18°C or colder",hot:"63°C or hotter",cook:"75°C or hotter for 30 seconds",reheat:"75°C or hotter for 30 seconds",delivery:"8°C or colder"};
 const STATUS_WORD={ok:"OK",warn:"Watch",fail:"Problem"};
 const BASE={g:{big:"kg",f:1000},ml:{big:"l",f:1000},each:{big:"each",f:1}};
 const PACK_UNITS={g:["g",1],kg:["g",1000],ml:["ml",1],l:["ml",1000],each:["each",1]};
@@ -152,7 +152,7 @@ async function delDoc(col,id){ return !!await save([{op:"del",col:col,id:id}]); 
 
 /* ---------- dialogs ---------- */
 function openDlg(title,body,actions,wide){
-  const d=$("dlg"); d.classList.toggle("wide",!!wide); delete d.dataset.home; delete d.dataset.kept; d.replaceChildren(el("div",{class:"dlg"},el("h2",{text:title}),Try.strip(),body,el("div",{class:"bar"},actions)));
+  const d=$("dlg"); d.classList.toggle("wide",!!wide); delete d.dataset.home; delete d.dataset.kept; d.replaceChildren(el("div",{class:"dlg"},el("h2",{text:title}),Try.strip(),body,el("div",{class:"bar"},actions))); if(!toastBox.isConnected){ toastBox.hidden=true; document.body.append(toastBox); } /* a message about the step before goes with it */
   Typed.start(title); if(!d.open) d.showModal();
   d.querySelectorAll(".dlg>.bar .btn").forEach(b=>b.addEventListener("click",()=>{ Hub.busyBtn=b; },true));
 }
@@ -168,7 +168,7 @@ const Typed=(()=>{
   }
   $("dlg").addEventListener("keydown",e=>{ if(e.key==="Escape"&&!e.defaultPrevented&&dirty()){ e.preventDefault(); leave(); } });
   $("dlg").addEventListener("cancel",e=>{ if(e.target===$("dlg")&&dirty()){ e.preventDefault(); leave(); } });
-  return {start,reset,dirty,leave};
+  return {start,reset,dirty,leave,keep:()=>{ on=true; }}; /* keep: something typed on an earlier step still counts */
 })();
 /* A figure box somebody has typed words in. Blank is fine. Says so, and puts them back in the box, so it never saves as nothing. */
 function badFig(...L){ for(const [n,what] of L){ const v=n.value.trim(), x=num(v); if(!v||n.disabled||(x!==null&&x>=0)) continue; toast("Type the "+what+" as a number, such as 4.50."); n.focus(); return true; } return false; }
@@ -389,7 +389,7 @@ function personDlg(m,back){
   const d=m||{name:"",role:"Team"}, st=(m&&S.staff[m.id])||{};
   const name=el("input",{type:"text",maxlength:"60",value:d.name});
   const role=el("select",null,Object.keys(ROLES).map(r=>el("option",{value:r,text:r,selected:d.role===r})));
-  const pin=el("input",{type:"password",inputmode:"numeric",maxlength:"12",autocomplete:"new-password",placeholder:m&&m.pinHash?"Leave blank to keep the current PIN":""}), pinSay=el("p",{class:"small"}), pinRule=()=>{ pinSay.textContent=(!ROLES[role.value]?"They can leave this blank, or use 4 numbers or more.":"A "+role.value.toLowerCase()+" needs a PIN of 6 numbers or more.")+" Nothing easy to guess, like 123456."; };
+  const pin=el("input",{type:"password",inputmode:"numeric",maxlength:"12",autocomplete:"new-password",placeholder:m&&m.pinHash?"Leave blank to keep the current PIN":""}), pinSay=el("p",{class:"small"}), pinRule=()=>{ pinSay.textContent=(!ROLES[role.value]?"Leave this blank and introduce them to HQ, and they pick their own. Or type 4 numbers or more.":"Leave this blank and introduce them to HQ, and they pick their own. A "+role.value.toLowerCase()+"’s PIN is 6 numbers or more, and they can’t sign in without one.")+" Nothing easy to guess, like 123456."; };
   role.addEventListener("change",pinRule); pinRule();
   const under=Who.under(d.under);
   const rate=el("input",{type:"text",inputmode:"decimal",value:st.rate?String(st.rate):""});
@@ -1617,6 +1617,7 @@ function viewSetup(){
   if(S.me.prices){ const D=S.team.filter(m=>m.role==="Director"), now=S.settings.priceBy||[], ids=D.some(m=>now.includes(m.id))?now:D.map(m=>m.id), box=D.map(m=>[m,el("input",{type:"checkbox",checked:ids.includes(m.id)})]);
     out.push(el("h2",{text:"Who can change ingredient prices"}),el("p",{class:"muted",text:"Everyone else can add and adapt dishes, and add a new ingredient without a price."}),el("div",{class:"chips"},box.map(x=>el("label",{class:"c"},x[1],x[0].name))),
       el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Save who can change prices",onclick:async()=>{ const L=box.filter(x=>x[1].checked).map(x=>x[0].id); if(!L.length){toast("Tick at least one person."); return;} if(await saveDoc("settings","main",{priceBy:L})) toast("Saved"); }}))); }
+  out.push(...Welcome.setup());
   out.push(...Alg.setup());
   const mails=el("input",{type:"text",value:(S.settings.alertEmails||[]).join(", "),placeholder:"one or more email addresses"}), on=el("input",{type:"checkbox",checked:!!S.settings.alertsOn});
   const od=(S.settings.openDays||[]).length?S.settings.openDays:[2,3,4,5,6], dayBox=DAYS.map((t,i)=>{const v=(i+1)%7; return [v,el("input",{type:"checkbox",checked:od.includes(v)}),t];});
@@ -1733,10 +1734,10 @@ const Hub=(()=>{
     catch(e){ if(mine!==epoch) return; online(false); if(S.gate==="loading"&&!S.me) later(); }
   }
   async function ask(body){ const mine=epoch; try{ const r=await post(Object.assign({session:session},body)); if(mine!==epoch) return null; online(true); return problem(r)?null:r; }catch(e){ toast(noNet()); return null; } }
-  async function login(m,pin){
+  async function login(m,pin,more){ /* more: the welcome page signs in with its code and details as well */
     const known=S.me?null:revs, mine=++epoch;
-    let r; try{ r=await post({do:"login",id:m.id,pin:pin,known:known}); }catch(e){ online(false); toast(Kept.SORRY); return false; }
-    if(mine!==epoch) return false; if(!r.ok){ if(r.code==="device") problem(r); else toast(r.message); return false; }
+    let r; try{ r=await post(Object.assign({do:"login",id:m.id,pin:pin,known:known},more)); }catch(e){ online(false); toast(more?"No connection. Try again in a moment.":Kept.SORRY); return false; }
+    if(mine!==epoch) return false; if(!r.ok){ if(r.code==="device") problem(r); else { toast(r.message); if(r.code==="hello") sync(); /* this device hadn’t heard yet */ } return false; }
     if(S.me&&S.me.id!==r.me.id) forget(); S.avoid.clear(); ViewAs.set(null); session=r.session; S.me=r.me; S.figs=false; queue.forEach(q=>{ if(!q.session&&q.by.id===r.me.id) q.session=session; }); S.gate=null; take(r); keepQ(); run(); return true;
   }
   /* What one customer can’t have is never left on for the next person, whether HQ was locked, signed itself out or somebody else signed in */

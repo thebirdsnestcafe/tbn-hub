@@ -10,8 +10,10 @@ const Back=(()=>{
   const key=p=>p?JSON.stringify([p.w,p.g,p.t,SUBS.includes(p.t)?p.c:"",p.k||null,p.s||null]):"";
   const boxes=()=>[...document.querySelectorAll("dialog[open]")], inFront=()=>boxes().length>0||RecipePage.on();
   const put=(p,how)=>{ try{ history[how+"State"](p,""); }catch(e){} }; /* a browser that has had enough steps just keeps the last one */
+  /* Nobody is signed in on the welcome page, so it gets one step of its own. Back asks before losing what they typed. */
+  function hello(){ if(document.querySelector("#dlg[open] .wstep")&&!(history.state&&history.state.over)) put({hq:1,w:"",over:1},"push"); }
   function note(){
-    if(!who1()) return; const p=place(), h=history.state, over=inFront();
+    if(!who1()){ hello(); return; } const p=place(), h=history.state, over=inFront();
     if(!h||!h.hq||h.w!==p.w) put(p,"replace"); else if(key(h)!==key(p)) put(p,h.over?"replace":"push"); else if(h.c!==p.c&&!h.over) put(p,"replace");
     if(over&&!history.state.over) put(Object.assign(p,{over:1}),"push");
   }
@@ -22,7 +24,7 @@ const Back=(()=>{
   }
   function pop(e){
     const L=boxes(), st=e.state, keep=()=>{ if(inFront()) put(Object.assign(place(),{over:1}),"push"); };
-    if(!who1()){ if(L.length) return shut(L); if(st&&st.hq) history.back(); return; }
+    if(!who1()){ if(L.length){ shut(L); return hello(); } if(st&&st.hq) history.back(); return; }
     if(L.length){ shut(L); return keep(); }
     if(RecipePage.on()){ RecipePage.leave(()=>render()); return keep(); }
     if(!st||!st.hq) return; if(st.w!==who1()||key(st)===key(place())) return history.back(); /* somebody else's step, or a box that is already shut */

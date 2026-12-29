@@ -1,0 +1,5 @@
+/* The welcome page, and the code a director reads out */
+.wstep{margin:0;order:-1} .whello{display:flex;align-items:center;gap:1rem} .whello .drawing{width:6.5rem;height:auto;flex:none} .whello p{margin:0}
+.wcode{margin:.2rem 0;padding:1rem;border-radius:var(--r);background:var(--soft);color:var(--soft-ink);font:800 2.6rem/1.1 var(--display);font-feature-settings:"lnum";letter-spacing:.12em;text-align:center}
+.wsteps{margin:0;padding-left:1.3rem} .wsteps li{margin:.35rem 0}
+@media (max-width:22rem){.whello .drawing{width:4.5rem} .wcode{font-size:2.1rem}}
