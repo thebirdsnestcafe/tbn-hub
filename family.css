@@ -1,0 +1,50 @@
+/* ---- the home rota: a big Monday to Sunday calendar ----
+   It sizes itself to the space it is given, not the screen, because it also sits in half of the dashboard. Colours for each person (.f-a, .f-b, .f-both, .f-none) are in app.css. */
+.fam{container:fam/inline-size;margin:1.2rem 0 1.4rem;min-width:0}
+.fam h4.fname{margin:0 0 .4rem;display:flex;flex-wrap:wrap;gap:.1rem .5rem;align-items:baseline;font-size:1rem}
+.fhead{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem .9rem;margin-bottom:.8rem} .fhead h2{margin:0} .fhead>.howto{float:none;order:9;margin:0 0 0 auto} .funder:not(:empty){margin-top:.7rem} .funder>:last-child{margin-bottom:0} .ffoot{margin-top:.8rem}
+.fnav{display:flex;align-items:center;gap:.5rem} .fnav .btn{min-height:2.75rem;padding:.3rem .9rem;background:var(--surface);color:var(--soft-ink);border-color:var(--accent)}
+.fstep{width:2.75rem;height:2.75rem;flex:none;display:grid;place-items:center;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--soft-ink);font-size:1.4rem;line-height:1}
+.fam .fnews,.fam .banner{margin:0 0 .7rem} .fam .fnews{align-items:flex-start} .fnews summary{font-weight:700;min-height:2.75rem;display:flex;align-items:center;cursor:pointer}
+.fam>.row.req{border:1px solid var(--line);border-radius:16px;background:var(--surface);margin-bottom:.7rem}
+.fstrip{border-radius:14px;margin-bottom:.7rem;background:var(--fc,var(--surface));color:var(--on-colour);padding:0 1rem} .fstrip.bad{background:var(--fail-bg);color:var(--fail)} .fstrip>summary{font-weight:700;min-height:2.75rem;display:flex;align-items:center;cursor:pointer} .fstrip .row{background:var(--surface);color:var(--ink);border:0;border-radius:12px;margin-bottom:.5rem}
+.fnews summary::before,.fstrip>summary::before,.fbot summary::before,.fextra>summary::before{content:"›";display:inline-block;width:1.1rem;font-size:1.3rem;line-height:1;flex:none} .fnews details[open]>summary::before,.fstrip[open]>summary::before,.fbot details[open]>summary::before,.fextra[open]>summary::before{rotate:90deg}
+.fnews summary,.fstrip>summary,.fbot summary,.fextra>summary{list-style:none} .fam summary::-webkit-details-marker,.fextra>summary::-webkit-details-marker{display:none}
+
+.fpills{display:flex;flex-wrap:wrap;gap:.45rem;margin-bottom:.8rem}
+.fpill{display:flex;align-items:center;gap:.45rem;min-height:2.75rem;padding:.3rem .85rem;border-radius:999px;border:2px solid transparent;background:var(--fc,var(--surface));color:var(--on-colour)} .fpill:has(.fface){padding-left:.35rem} .fpill:not([class*="f-"]){border-color:var(--line)} .fpill[aria-pressed="true"]{border-color:var(--accent)}
+.fface{display:grid;place-items:center;flex:none;width:1.9rem;height:1.9rem;border-radius:50%;background:var(--surface);color:var(--ink);font:800 .85rem var(--display)} img.fface{object-fit:cover} .fduo{display:flex;flex:none} .fduo .fface+.fface{margin-left:-.15rem;box-shadow:0 0 0 1.5px var(--fc)}
+.fpill .pic,.fname .pic{width:2.4rem;height:2.4rem} .fpill:has(.pic){min-height:3.1rem} .fam h4.fname{align-items:center} .fduo .pic+.pic{margin-left:-.45rem} .fname .fface:not(.pic){background:var(--sunk)}
+
+.fweek{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.4rem}
+.fday{display:flex;flex-direction:column;gap:.28rem;min-width:0;min-height:11rem;padding:.35rem .28rem;border:1px solid var(--line);border-radius:14px;background:var(--surface);cursor:pointer} .fday.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.fdh{display:flex;align-items:center;justify-content:space-between;gap:.2rem;width:100%;min-height:2.2rem;padding:0 .2rem;border:0;background:none;color:inherit;font-family:var(--display)} .fdh b{font-size:.92rem} .fdh i{font-style:normal;font-weight:800;font-size:1.15rem;font-feature-settings:"lnum"} .fday.now .fdh i{display:grid;place-items:center;min-width:1.8rem;height:1.8rem;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:.95rem}
+.fblk{display:block;width:100%;min-height:2.75rem;padding:.25rem .35rem .3rem;border:0;border-radius:9px;background:var(--fc);color:var(--on-colour);text-align:left;line-height:1.15} .ft{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.2rem;font-size:.78rem;font-variant-numeric:tabular-nums} .ft .fface{width:1.15rem;height:1.15rem;font-size:.62rem} .ft .fface.pic{width:1.4rem;height:1.4rem}
+.fx{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-weight:700;font-size:.85rem;overflow-wrap:break-word;hyphens:auto} .fblk.done .fx{font-weight:400;text-decoration:line-through} .fblk.done{opacity:.72}
+.fflag{display:inline-block;margin-top:.15rem;padding:0 .35rem;border-radius:6px;font-size:.75rem;font-weight:700;background:var(--yolk-bg);color:var(--yolk-ink);border:1px solid var(--yolk)} .fflag.bad{background:var(--fail-bg);color:var(--fail);border-color:var(--fail)}
+.fhols{align-self:flex-start;padding:0 .4rem;border-radius:6px;background:var(--sunk);color:var(--muted);font-size:.75rem} .fmore{border:0;background:none;color:var(--soft-ink);font-weight:700;font-size:.85rem;min-height:2rem;padding:0} .fnil{text-align:center;color:var(--muted);font-size:.85rem}
+.fday .drawing{height:auto;width:80%;max-width:7.5rem;margin:.3rem auto 0;align-self:center} .fplus,.fteat{display:none}
+.fday.side{background:none;border-style:dashed;cursor:auto;justify-content:center;gap:.6rem} .fday.side button{border:0;background:none;color:var(--soft-ink);min-height:2.75rem;padding:.2rem 0;font-size:.9rem;line-height:1.25} .fday.side span{display:block}
+
+.fpanel{margin-top:.7rem;padding:.9rem .8rem;border:1px solid var(--line);border-radius:18px;background:var(--surface);scroll-margin:1rem 0 5.5rem} .fph{display:flex;flex-wrap:wrap;align-items:center;gap:.2rem .7rem;margin-bottom:.5rem} .fph h3{margin:0} .fph .fteab{margin-left:auto}
+.fcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9.2rem),1fr));gap:.5rem} .fcol{min-width:0} .fnone{margin:.2rem 0 .5rem}
+.fpanel .frow{gap:.35rem .55rem;padding:.5rem .6rem;margin-bottom:.4rem;border:0;border-radius:13px;background:var(--fc);color:var(--on-colour)} .fpanel .frow .tick{background:var(--surface)} .fpanel .frow .tick[aria-pressed="true"]{background:var(--ok)} .fpanel .frow .muted{color:inherit} .fpanel .frow>.fdot{background:var(--surface);margin:0 .3rem} .fpanel .frow .fwho{background:var(--surface);color:var(--ink)} .fpanel .frow .grow{min-width:6rem}
+.fpanel .frow .ftime{display:block;font-size:.92rem;font-weight:400} .frest{margin-top:.1rem} .fam .faddl{margin:.6rem 0 0} .fread{margin-top:.5rem} .fread .reads{margin:0 0 .5rem} .fread>.btn{margin-top:.5rem} .fskip{margin-top:.6rem}
+.fbot{display:grid;gap:.6rem;margin-top:.7rem} .fbot>details{padding:.1rem 1rem .5rem;border:1px solid var(--line);border-radius:18px;background:var(--surface);scroll-margin:1rem 0 5.5rem} .fbot summary{min-height:2.9rem;display:flex;align-items:center;font-weight:700;cursor:pointer} .fbot .row{padding-inline:0} .fbot>details:not([open]){padding-bottom:.1rem}
+
+/* very small phones: three across */
+@container fam (max-width:20rem){.fweek{grid-template-columns:repeat(3,minmax(0,1fr))} .fday.side{grid-column:span 2;min-height:0}}
+/* on a phone the names are smaller, so the week is near the top */
+@container fam (max-width:29.99rem){.fpills{gap:.35rem;margin-bottom:.6rem} .fpill{gap:.35rem;padding-right:.65rem;font-size:.95rem} .fpill .fsumd{display:none} .fpill.f-both,.fpill.f-none{display:none} .fpill.f-none[aria-pressed="true"]{display:flex} .fblk{padding-inline:.28rem} .fx{font-size:.8rem;letter-spacing:-.01em} .fam>.fhead{position:relative} .fam>.fhead:has(.howto){margin-top:1.9rem} .fhead>.howto{position:absolute;right:0;top:-2.9rem} .fpill .pic{width:2.1rem;height:2.1rem} .fpill:has(.pic){min-height:2.75rem} .fhead{gap:.3rem .5rem;margin-bottom:.6rem} .fhead h2{font-size:1.35rem} .fhead .count{display:none} .fnav{gap:.3rem;margin-left:auto} .fnav b{font-size:.95rem}}
+@container fam (min-width:30rem){.fday{padding:.5rem .45rem} .fx{font-size:.95rem} .fbot{grid-template-columns:1fr 1fr;align-items:start}}
+@container fam (min-width:46rem){
+  .fweek{grid-template-columns:repeat(7,minmax(0,1fr));gap:.5rem} .fday{min-height:23rem;border-radius:18px;gap:.4rem;padding:.6rem .45rem .5rem} .fday.side{display:none}
+  .fdh{min-height:2.75rem} .fdh b{font-size:1.05rem} .fdh i{font-size:1.5rem} .fday.now .fdh i{min-width:2.3rem;height:2.3rem;font-size:1.2rem}
+  .fblk{padding:.45rem .5rem;border-radius:12px} .fx{font-size:1rem} .ft{font-size:.88rem} .ft .fface{width:1.4rem;height:1.4rem;font-size:.72rem} .ft .fface.pic{width:1.75rem;height:1.75rem}
+  .fplus{display:block;width:100%;min-height:2.4rem;padding:0;border:1.5px dashed var(--line);border-radius:12px;background:none;color:var(--soft-ink);font-weight:700;font-size:1.1rem}
+  .fteat{display:block;margin-top:auto;padding:.35rem .2rem 0;border-top:1px solid var(--line)} .fteat>span{display:block} .fteax{display:block;width:100%;min-height:2.2rem;padding:0;border:0;background:none;color:inherit;text-align:left;line-height:1.2;overflow-wrap:anywhere} .fteax.none{color:var(--accent);text-decoration:underline}
+  .fpanel{padding:1.1rem 1.2rem} .fpanel .frow{padding:.6rem .8rem}
+}
+/* one thing, opened */
+.fopts{display:flex;gap:.4rem;margin-bottom:.9rem} .fopt{flex:1;min-width:0;min-height:3.4rem;padding:.45rem .15rem;border:2px solid transparent;border-radius:14px;background:var(--fc,var(--sunk));color:var(--on-colour);line-height:1.15} .fopt b,.fopt span{display:block} .fopt[aria-pressed="true"]{border-color:var(--accent)} .fopt:disabled{opacity:.45} .seven{gap:.3rem} .seven .fopt{padding-inline:0;color:var(--ink)} .seven .fopt b{font-size:.92rem}
+.fextra{margin:.3rem 0 .6rem;border-top:1px solid var(--line)} .fextra>summary{min-height:2.9rem;display:flex;align-items:center;font-weight:700;cursor:pointer}

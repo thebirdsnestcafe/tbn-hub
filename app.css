@@ -488,15 +488,9 @@ a.btn{text-decoration:none}
 .f-a{--fc:var(--c-home)} .f-b{--fc:var(--c-team)} .f-both{--fc:var(--c-biz)} .f-none{--fc:var(--yolk-bg)}
 .fwho{flex:none;border-radius:999px;padding:.15rem .7rem;font-size:.9rem;font-weight:700;background:var(--fc);color:var(--on-colour)}
 .frow{flex-wrap:wrap} .frow>.fdot{flex:none;width:.9rem;height:.9rem;margin:0 .55rem;border-radius:50%;background:var(--fc);border:1px solid var(--edge)} .frow .plain .small,.fam .row>.grow>.small{display:block} .ftime{font-variant-numeric:tabular-nums}
-.fpart{display:flex;align-items:center;gap:.5rem;color:var(--ink)} .fpart::before{content:"";width:.9rem;height:.9rem;border-radius:50%;background:var(--fc);border:1px solid var(--edge)}
 .fnews{display:flex;flex-wrap:wrap;align-items:center;gap:.7rem 1rem;margin:.5rem 1.1rem .7rem;padding:.8rem 1rem;border-radius:12px;background:var(--soft);color:var(--soft-ink)} .fnews .grow{flex:1;min-width:min(14rem,100%)} main>.fnews{margin-inline:0} .fnew{display:block;background:none;border:0;padding:.3rem 0;min-height:2.75rem;color:inherit;text-align:left;text-decoration:underline;overflow-wrap:anywhere}
-.fam .cardh .count+.btn{margin-left:auto} .fam .banner{margin:.5rem 1.1rem}
-.ftea{padding:.5rem 1.1rem;border-top:1px solid var(--line)} .fteab{display:inline-flex;align-items:center;gap:.6rem;border:0;background:none;color:inherit;padding:0;min-height:2.75rem;text-align:left;overflow-wrap:anywhere} .fteab.none>span:last-child{color:var(--accent);text-decoration:underline} .cardf .fteab{margin-right:auto}
-.fdays{border-top:1px solid var(--line)} .fsum{display:flex;flex-wrap:wrap;gap:.35rem;min-width:0} .fbit{border-radius:8px;padding:.15rem .5rem;font-size:.92rem;background:var(--fc);color:var(--on-colour);overflow-wrap:anywhere}
-.fshop{border-top:1px solid var(--line);padding:.3rem 1.1rem .8rem} .fday+.card>.fshop,.card>.fshop:only-child{border-top:0} .fshop>summary{min-height:2.75rem;display:flex;align-items:center;font-weight:700;cursor:pointer;color:var(--ink)} .fshop .row{padding-inline:0}
+.fteab{display:inline-flex;align-items:center;gap:.6rem;border:0;background:none;color:inherit;padding:0;min-height:2.75rem;text-align:left;overflow-wrap:anywhere} .fteab.none>span:last-child{color:var(--accent);text-decoration:underline}
 .faddl{display:flex;gap:.6rem;margin:.3rem 0 .6rem} .faddl input{flex:1;min-width:0}
-.fday{margin-bottom:.8rem} .fday.now{border-color:var(--accent)} .fday.past{opacity:.8} .fpair{display:grid;gap:0} .fcell{border-top:1px solid var(--line);min-width:0} .fname{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;padding:.6rem 1.1rem .1rem} .fcell .row{border-top:0} .fnone{margin:0;padding:.4rem 1.1rem .8rem} .frest{border-top:1px solid var(--line)} .fskip{padding:.2rem 1.1rem .7rem}
-@media (min-width:43.75rem){.fpair{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}.fpair .fcell+.fcell{border-left:1px solid var(--line)}}
 .fhol{display:flex;flex-wrap:wrap;align-items:end;gap:.6rem;margin-bottom:.6rem} .fhol .f{flex:1;min-width:9rem} .ftalk{margin:.4rem 0;padding:.5rem .8rem;border-radius:12px;background:var(--sunk);overflow-wrap:anywhere} .ftalk.me{background:var(--soft);color:var(--soft-ink)} .ftalk span{display:block}
 
 /* view-only sign-ins */
@@ -588,3 +582,5 @@ label.row:has(.cntq){flex-wrap:nowrap}  .cntl{flex-wrap:wrap} .cntgo{background:
 .wlist{display:grid;gap:.7rem} .wline{padding:.6rem .8rem;border-radius:12px;background:var(--sunk)} .wline .pre{overflow-wrap:anywhere} .wwas{opacity:.75}
 /* The copyright line sits in the gap under the page, above the round + button, so it makes nothing longer to scroll than it has to be */
 #copy{position:relative;margin-top:-6rem;min-height:7rem;padding:0 var(--gut);color:var(--muted);font-size:.8rem;line-height:1.4;text-align:center;text-wrap:balance;pointer-events:none}
+/* weekly hours and pay */
+.hours{min-width:34rem} .hours td,.hours th{padding-right:.8rem;vertical-align:top} .hours tr>:last-child{padding-right:0} .hours .far{font-weight:700} .hourcost{max-width:30rem;margin:.6rem 0} .hourcost .sum td{font-weight:700;border-top:2px solid var(--accent)} .rotafix .btn{margin-top:.6rem}

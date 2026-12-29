@@ -79,7 +79,10 @@ const Costs=(()=>{
     S.team.forEach(m=>{ const my=sh[m.id]||{}; let h=0; for(let i=0;i<7;i++) if(!onLeave(m.id,addDays(wk,i))) h+=shiftHours(my[i]); if(!h) return; hours+=h; const r=(S.staff[m.id]||{}).rate||0; if(r>0) pays.push(h*r); else none++; });
     return {hours,none,pays,x:CostSums.payWeek(pays)};
   }
-  function rotaLine(w){
+  function rotaLine(w){ return el("div",null,weekLine(w),planLine(w)); }
+  /* what the last finished week really cost, from the hours a director brought in */
+  function weekLine(w){ const L=Hours.last(), plan=w.year.staff/52; return L?el("p",null,"The week "+shortDate(L.from)+" to "+shortDate(L.to)+" cost ",el("b",{text:"about "+gbp(L.all)}),", for "+r2(L.h)+" hours worked"+(plan>0?". The staff costs above come to "+gbp(plan)+" a week.":".")):null; }
+  function planLine(w){
     const R=rotaPay(), P=CostSums.PAY; if(!R.hours) return el("p",{class:"small muted",text:"There’s no rota in HQ for this week, so it can’t be checked against the staff costs."});
     if(!R.pays.length) return el("p",{class:"small muted",text:"This week’s rota is "+r2(R.hours)+" hours. HQ can’t cost it, because nobody on it has a pay rate."});
     if(R.pays.length<2) return el("p",{class:"small muted",text:"This week’s rota is "+r2(R.hours)+" hours. Only one person on it has a pay rate, so HQ won’t cost it: that would show what they earn."});

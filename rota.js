@@ -52,7 +52,7 @@ const RotaIn=(()=>{
     const plain=/monday|tuesday|wednesday|\bmon\b/i.test(raw), P=pages.map(p=>({L:lines(p,plain),fills:p.fills})), all=P.flatMap(p=>p.L), week=weekFrom(all);
     if(!week) throw fail("I couldn’t find a Monday to Sunday week on that file. Open the week’s rota in RotaCloud, print it, and choose Save as PDF.");
     /* the seven columns come from the day headings, wherever they appear */
-    let cols=null; const people=[], notes=[]; let cur=null, times=0, placed=0;
+    let cols=null; const people=[], notes=[], odd=[], says={}; let cur=null, times=0, placed=0;
     P.forEach((p,n)=>{
       const H=[]; p.L.forEach(l=>{ const m=l.s.match(DAY); if(m) H.push({i:["mon","tue","wed","thu","fri","sat","sun"].indexOf(m[2].toLowerCase()),l:l,d:+(m[1]||m[3]||0)}); });
       const top=H.filter(h=>H.filter(o=>Math.abs(o.l.y-h.l.y)<2).length>=7).slice(0,7); let y0=1e9;
@@ -64,41 +64,48 @@ const RotaIn=(()=>{
       /* a row runs from its own name down to the next one, over the page if it has to */
       const own=y=>{ let r=null; for(const q of names) if(q.y>=y-3) r=q; return r; }, person=q=>{ if(!q) return cur; if(!q.p){ q.p=people.find(z=>z.name===q.name); if(!q.p){ q.p={name:q.name,days:{}}; people.push(q.p); } } return q.p; };
       names.forEach(person); const prev=cur; cur=prev;
-      T.sort((a,b)=>b.y-a.y).forEach(l=>{ const m=l.s.match(TIME), who=person(own(l.y)), i=colOf(l.x); let s,e; if(!m[3]&&m[6]&&+m[1]<=+m[4]&&+m[4]!==12) m[3]=m[6]; s=clock(m[1],m[2],m[3]); e=clock(m[4],m[5],m[6]); if(!who||!s||!e||e<=s){ notes.push("“"+l.s+"” on "+DAYN[i]+(who?" for "+who.name:"")); return; }
-        const under=body.filter(b=>b!==l&&colOf(b.x)===i&&Math.abs(b.x-l.x)<wide*.12&&l.y-b.y>0&&l.y-b.y<l.size*2.6&&!TIME.test(b.s)).sort((a,b)=>b.y-a.y)[0]; const d=who.days[i]=who.days[i]||{parts:[]}; d.parts.push({s:s,e:e,a:under?under.s.slice(0,40):""}); placed++; });
+      const areaOf=(l,i)=>{ const u=body.filter(b=>b!==l&&colOf(b.x)===i&&Math.abs(b.x-l.x)<wide*.12&&l.y-b.y>0&&l.y-b.y<l.size*2.6&&!TIME.test(b.s)).sort((a,b)=>b.y-a.y)[0]; return u?u.s.slice(0,40):""; };
+      /* the hours RotaCloud prints under each name, to check ours against */
+      body.filter(l=>colOf(l.x)<0&&/^\d{1,2}h \d{1,2}m$/.test(l.s)).forEach(l=>{ const p=person(own(l.y)), m=l.s.match(/\d+/g); if(p&&!(p.name in says)) says[p.name]=+m[0]+m[1]/60; });
+      T.sort((a,b)=>b.y-a.y).forEach(l=>{ const m=l.s.match(TIME), who=person(own(l.y)), i=colOf(l.x); let s,e; if(!m[3]&&m[6]&&+m[1]<=+m[4]&&+m[4]!==12) m[3]=m[6]; s=clock(m[1],m[2],m[3]); e=clock(m[4],m[5],m[6]); if(who&&i>=0&&s&&e&&e<=s){ const late=+e.slice(0,2)<12?pad(+e.slice(0,2)+12)+e.slice(2):""; odd.push({who:who.name,i,text:l.s,s,e:late>s?late:"",a:(areaOf(l,i)||"")}); return; } if(!who||!s||!e||e<=s){ notes.push("“"+l.s+"” on "+DAYN[i]+(who?" for "+who.name:"")); return; }
+        const d=who.days[i]=who.days[i]||{parts:[]}; d.parts.push({s:s,e:e,a:areaOf(l,i)}); placed++; });
       p.fills.filter(f=>{ const h=f.c.match(/^#(..)(..)(..)$/); if(!h) return false; const [r,g,b]=h.slice(1).map(x=>parseInt(x,16)); const i=colOf(f.x+f.w*.2), cw=i<0?0:i<6?cols[i+1]-cols[i]:wide; return b>235&&b-r>12&&g>r&&f.w>cw*.7&&f.w<cw*1.3&&f.h>12; }).forEach(f=>{ const i=colOf(f.x+f.w*.2), q=names.filter(z=>z.y<=f.y+f.h+1&&z.y>=f.y-1)[0], who=q?person(q):names.length&&f.y>names[0].y||!names.length?prev:person(own(f.y+f.h*.5)); if(i<0||!who) return; const d=who.days[i]=who.days[i]||{parts:[]}; d.off=true; });
       if(names.length) cur=names[names.length-1].p;
     });
     people.forEach(p=>Object.values(p.days).forEach(d=>d.parts.sort((a,b)=>a.s.localeCompare(b.s)))); /* time off and a shift on one day: both are kept, and shown */
-    const list=people.filter(p=>Object.keys(p.days).length||/\s/.test(p.name)); if(!times) throw fail("There are no shift times on that file.");
-    return {week,people:list,times,placed,off:list.reduce((n,p)=>n+Object.values(p.days).filter(d=>d.off).length,0),notes};
+    const list=people.filter(p=>Object.keys(p.days).length||odd.some(o=>o.who===p.name)||/\s/.test(p.name)&&!/^open shifts?$|[£\d\ufffd]/i.test(p.name)); if(!times) throw fail("There are no shift times on that file.");
+    people.forEach(p=>{ p.says=says[p.name]; }); return {week,people:list,times,placed,odd,off:list.reduce((n,p)=>n+Object.values(p.days).filter(d=>d.off).length,0),notes};
   }
   const plainName=s=>String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z]+/g," ").trim();
   function match(name){ const n=plainName(name), f=n.split(" ")[0], T=S.team.map(m=>[m,plainName(m.name)]), exact=T.filter(x=>x[1]===n); if(exact.length===1) return exact[0][0].id; const lone=T.filter(x=>x[1]===f); return lone.length===1&&T.filter(x=>x[1].split(" ")[0]===f).length===1?lone[0][0].id:""; }
   const dayVal=d=>{ if(!d) return null; if(!d.parts.length) return d.off?{off:true}:null; return {s:d.parts[0].s,e:d.parts.map(p=>p.e).sort().pop(),parts:d.parts}; };
-  function dlg(){
-    const file=el("input",{type:"file",accept:"application/pdf,.pdf"}), out=el("div",{"aria-live":"polite"}), go=el("button",{class:"btn",type:"button",text:"Save this rota",disabled:true}); let R=null, pickd={};
+  function dlg(given){
+    const file=el("input",{type:"file",accept:"application/pdf,.pdf,.csv,text/csv"}), out=el("div",{"aria-live":"polite"}), go=el("button",{class:"btn",type:"button",text:"Save this rota",disabled:true}); let R=null, pickd={};
     const draw=()=>{
-      const same=Object.values(pickd).filter(v=>v&&v!=="new"), twice=same.find((v,i)=>same.indexOf(v)!==i), miss=R.people.filter(p=>!pickd[p.name]), add=R.people.filter(p=>pickd[p.name]==="new"), bad=R.times!==R.placed, had=!!Object.values((S.rota[R.week]||{}).shifts||{}).some(d=>Object.values(d||{}).some(Boolean));
+      const same=Object.values(pickd).filter(v=>v&&v!=="new"), twice=same.find((v,i)=>same.indexOf(v)!==i), miss=R.people.filter(p=>!pickd[p.name]), add=R.people.filter(p=>pickd[p.name]==="new"), left=R.odd.filter(o=>!o.done), bad=R.times!==R.placed+R.odd.length, diff=R.people.filter(p=>p.says!=null&&!R.odd.some(o=>o.who===p.name)&&Math.abs(p.says-Object.values(p.days).reduce((n,d)=>n+planHours(dayVal(d)),0))>.02), had=!!Object.values((S.rota[R.week]||{}).shifts||{}).some(d=>Object.values(d||{}).some(Boolean));
       const names=p=>{ const v=pickd[p.name]; if(v&&v!=="new"&&S.team.some(m=>m.id===v&&plainName(m.name)===plainName(p.name))) return null; return el("select",{"aria-label":"Who is "+p.name+" on HQ?",onchange:e=>{ pickd[p.name]=e.target.value; draw(); }},[["","Leave out"],...(lvl()>=2?[["new","Add to the team"]]:[]),...S.team.map(m=>[m.id,m.name])].map(([k,t])=>el("option",{value:k,text:t,selected:k===(v||"")}))); };
-      out.replaceChildren(...[el("p",null,el("b",{text:shortDate(R.week)+" to "+shortDate(addDays(R.week,6))+" "+addDays(R.week,6).slice(0,4)}),": "+R.placed+" shifts for "+R.people.length+" people"+(R.off?", and "+R.off+" days off":"")+". Check it against RotaCloud before you save."),
+      out.replaceChildren(...[el("p",null,el("b",{text:shortDate(R.week)+" to "+shortDate(addDays(R.week,6))+" "+addDays(R.week,6).slice(0,4)}),": "+R.times+" shifts for "+R.people.length+" people"+(R.off?", and "+R.off+" days off":"")+". Check it against RotaCloud before you save."),
         bad&&el("p",{class:"banner",text:"There are "+R.times+" shift times on the file but I could only place "+R.placed+", so this can’t be saved."+(R.notes.length?" Not understood: "+R.notes.slice(0,4).join(", ")+".":"")}),
-        had&&el("p",{class:"banner",text:"There is already a rota for this week. Saving swaps it for this one."}),
+        ...R.odd.map(o=>{ const s=el("input",{type:"time",value:o.s,"aria-label":"Starts"}), e=el("input",{type:"time",value:o.e,"aria-label":"Finishes"}); return el("div",{class:"banner rotafix"},el("p",null,el("b",{text:o.who+", "+longDate(addDays(R.week,o.i))+": "}),"RotaCloud says “"+o.text+"”, which finishes before it starts. ",o.done?"You’ve set it to "+o.done.s+" to "+o.done.e+". Put it right in RotaCloud too.":"What should it be?"),el("div",{class:"two"},field("Starts",s),field("Finishes",e)),btnTo(o.done?"Change it":"Use these times",()=>{ if(!s.value||!e.value||e.value<=s.value){ toast("The finish time must be after the start."); return; } const p=R.people.find(p=>p.name===o.who), d=p.days[o.i]=p.days[o.i]||{parts:[]}; if(o.part) d.parts.splice(d.parts.indexOf(o.part),1); o.s=s.value; o.e=e.value; o.done={s:s.value,e:e.value}; o.part={s:s.value,e:e.value,a:o.a}; d.parts.push(o.part); d.parts.sort((a,b)=>a.s.localeCompare(b.s)); draw(); })); }),
+        diff.length>0&&el("p",{class:"small muted",text:"The hours HQ makes for "+diff.map(p=>p.name).join(", ")+" don’t match the total RotaCloud prints under their name. Check their shifts and breaks."}),
+        had&&el("p",{class:"banner",text:"There is already a rota for this week. Saving swaps it for this one. You can undo that on the Rota page."}),
         miss.length&&el("p",{class:"banner"},miss.length+(miss.length===1?" person isn’t":" people aren’t")+" on HQ yet, so their shifts will be left out. ",lvl()>=2?btnTo("Add all "+miss.length+" to the team",()=>{ miss.forEach(p=>pickd[p.name]="new"); draw(); }):"A director can add them under HR, Staff profiles."),
         add.length&&el("p",{class:"small muted",text:add.length+" will be added to the team as Team members with no PIN. Set a PIN and the right role under HR, Staff profiles."}),
         twice&&el("p",{class:"banner",text:"Two names on the file are set to the same person. Change one."}),
         el("div",{class:"scroll"},el("table",{class:"rota rotain"},el("thead",null,el("tr",null,el("th",{text:"Name"}),DAYS.map((d,i)=>el("th",{text:d+" "+(+addDays(R.week,i).slice(8))})))),el("tbody",null,R.people.map(p=>el("tr",{class:pickd[p.name]?"":"muted"},el("td",null,p.name,names(p)),DAYS.map((_,i)=>{ const d=p.days[i]; return el("td",null,d?[d.off&&el("div",{class:"small",text:"Time off"}),d.parts.map(x=>el("div",null,el("b",{text:x.s+"–"+x.e}),x.a&&el("div",{class:"small muted",text:x.a})))]:""); }))))))].filter(Boolean));
-      go.disabled=bad||!!twice||miss.length===R.people.length;
+      go.disabled=bad||left.length>0||!!twice||miss.length===R.people.length;
     };
-    file.addEventListener("change",async()=>{ const f=file.files[0]; R=null; go.disabled=true; if(!f) return; out.replaceChildren(el("p",{class:"muted",text:"Reading the rota…"}));
+    const take=async f=>{ R=null; go.disabled=true; if(!f) return; if(/\.csv$/i.test(f.name)){ closeDlg(); Hours.dlg(f); return; } out.replaceChildren(el("p",{class:"muted",text:"Reading the rota…"}));
       try{ if(f.size>2e7) throw fail("That file is too big to be a rota."); R=await read(await f.arrayBuffer()); pickd={}; R.people.forEach(p=>{ pickd[p.name]=match(p.name); }); draw(); }
-      catch(e){ if(!e.plain) console.warn(e); out.replaceChildren(el("p",{class:"banner",text:e.plain?e.message:"That file couldn’t be read. Print the week’s rota in RotaCloud and choose Save as PDF."})); } });
+      catch(e){ if(!e.plain) console.warn(e); out.replaceChildren(el("p",{class:"banner",text:e.plain?e.message:"That file couldn’t be read. Print the week’s rota in RotaCloud and choose Save as PDF."})); } }; file.addEventListener("change",()=>take(file.files[0]));
     go.addEventListener("click",async()=>{ go.disabled=true; const add=R.people.filter(p=>pickd[p.name]==="new"), have=new Set(S.team.map(m=>m.id));
       if(add.length){ if(!await save(add.map(p=>({op:"person",data:{name:p.name,role:"Team",newPin:"",staff:{rate:0,foodHygiene:"",allergen:"",notes:""}}})))){ go.disabled=false; return; } add.forEach(p=>{ const m=S.team.find(m=>!have.has(m.id)&&plainName(m.name)===plainName(p.name)); pickd[p.name]=m?m.id:""; }); if(add.some(p=>!pickd[p.name])){ draw(); toast("Some people couldn’t be added. Try again."); return; } }
       const sh={}; R.people.forEach(p=>{ const id=pickd[p.name]; if(!id) return; sh[id]={}; for(let i=0;i<7;i++){ const v=dayVal(p.days[i]); if(v) sh[id][i]=v; } });
-      if(await saveDoc("rota",R.week,{week:R.week,shifts:sh})){ closeDlg(); S.week=Math.round(daysApart(dayKey(mondayOf(new Date())),R.week)/7); go2(); toast("Rota saved for "+shortDate(R.week)+" to "+shortDate(addDays(R.week,6))); } else draw(); });
-    openDlg("Bring in a RotaCloud rota",[el("ol",{class:"small"},["Open the week’s rota in RotaCloud on a computer.","Print it, and choose Save as PDF instead of a printer.","Add that file here."].map(t=>el("li",{text:t}))),dropField("The PDF",file),el("p",{class:"small muted",text:"The file is read on this device. Only the shifts are saved."}),out],[go,cancelBtn()]);
+      if(await save([{op:"rotaIn",saw:(S.rota[R.week]||{}).shifts||null,data:{week:R.week,shifts:sh}}])){ closeDlg(); S.week=Math.round(daysApart(dayKey(mondayOf(new Date())),R.week)/7); go2(); toast("Rota saved for "+shortDate(R.week)+" to "+shortDate(addDays(R.week,6))); } else draw(); });
+    openDlg("Bring in a RotaCloud rota",[el("ol",{class:"small"},["Open the week’s rota in RotaCloud on a computer.","Print it, and choose Save as PDF instead of a printer.","Add that file here."].map(t=>el("li",{text:t}))),dropField("The PDF",file),el("p",{class:"small muted",text:"The file is read on this device. Only the shifts are saved."}),out],[go,cancelBtn()]); if(given) take(given);
   }
   const go2=()=>{ S.group==="team"&&S.tab==="rota"?render():go("team","rota"); };
-  return {dlg,read,match};
+  /* A line on the Rota page while the upload can still be undone: it can't be once a shift has been changed by hand */
+  function undoLine(wk){ const d=S.rota[wk]; if(!d||!d.inAt||!boss()||Look.on()) return null; return el("div",{class:"bar"},el("span",{class:"small muted",text:"Brought in from RotaCloud by "+d.inBy+", "+shortDate(dayKey(new Date(d.inAt)))+"."}),btnTo("Undo this rota",()=>confirmDlg("Undo this rota?","The week goes back to how it was before it was brought in.","Undo it",async()=>{ if(await save([{op:"rotaBack",id:wk,at:d.inAt}])) toast("Undone"); }))); }
+  return {dlg,read,match,undoLine};
 })();

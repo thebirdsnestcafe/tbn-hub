@@ -7,7 +7,7 @@ const Fam=(()=>{
   const mate=()=>on()?S.me.fam.withId:"", first=id=>{ const m=S.team.find(x=>x.id===id); return m?m.name.split(" ")[0]:"Someone"; }, two=()=>[S.me.id,mate()].filter(Boolean);
   const nameOf=w=>w==="both"?"Both of you":!w?"Needs someone":w===S.me.id?"You":first(w), colour=w=>w==="both"?"both":!w?"none":w===S.me.id?S.me.fam.first?"b":"a":S.me.fam.first?"a":"b"; /* each person keeps the same colour on both sign-ins */
   const things=()=>all().filter(d=>d.kind==="job"||d.kind==="event"), op=(o,say)=>save([o]).then(r=>{ if(r&&say) toast(say); return !!r; });
-  let filter="", at=null, addTo="";
+  let filter="", at=null, addTo="", sel=null, draft="", draftWho=null;
   /* Notes about the site are kept in the main Sheet, where other directors can read them, so a note about anything here never copies the family's words */
   const famDlg=(...a)=>{ openDlg(...a); $("dlg").dataset.home="1"; }, famSure=(...a)=>{ confirmDlg(...a); $("dlg").dataset.home="1"; };
   const hush=n=>$("dlg").open?!!$("dlg").dataset.home:S.tab==="family"||!!(n&&n.closest&&n.closest(".fam"))||!!(n&&n.querySelector&&n.querySelector(".fam"));
@@ -54,10 +54,9 @@ const Fam=(()=>{
   const DID={added:"Added",changed:"Changed",said:"Message on",asked:"Asked about",who:"Swapped who does",yes:"Said yes to",no:"Can’t do",skip:"Took one day off"};
   const fresh=()=>{ const seen=(main().seen||{})[S.me.id]||0; return things().filter(d=>d.edit>seen&&d.editBy&&d.editBy!==S.me.id).sort((a,b)=>b.edit-a.edit); };
   function news(){ const L=fresh(); if(!L.length) return null; const top=Math.max(...L.map(d=>d.edit));
-    return el("div",{class:"fnews"},el("div",{class:"grow"},el("b",{text:"New from "+first(mate())}),L.slice(0,4).map(d=>el("button",{class:"plain fnew",type:"button",onclick:()=>open(d.id,d.day)},(DID[d.what]||"Changed")+": "+d.text)),L.length>4&&el("div",{class:"small muted",text:"and "+(L.length-4)+" more"})),btnTo("Got it",()=>op({op:"famSeen",at:top}))); }
+    return el("div",{class:"fnews"},el("details",{class:"grow","data-k":"famnews"},el("summary",{text:"New from "+first(mate())+" ("+L.length+")"}),L.slice(0,8).map(d=>el("button",{class:"plain fnew",type:"button",onclick:()=>open(d.id,d.day)},(DID[d.what]||"Changed")+": "+d.text)),L.length>8&&el("div",{class:"small muted",text:"and "+(L.length-8)+" more"})),btnTo("Got it",()=>op({op:"famSeen",at:top}))); }
 
-  /* ---------- a day, sorted into who does what ---------- */
-  function groups(L,opt){ const G=[[S.me.id,"For you"],[mate(),mate()?"For "+first(mate()):""],["both","Both of you"],["","Needs someone"]].filter(g=>g[1]); return G.map(([w,n])=>{ const X=L.filter(o=>o.who===w); return X.length?[el("h4",{class:"part fpart f-"+colour(w),text:n}),X.sort((a,b)=>a.done-b.done||order(a,b)).map(o=>row(o,L,Object.assign({who:false},opt)))]:null; }).concat([(X=>X.length?X.map(o=>row(o,L,opt)):null)(L.filter(o=>o.who&&o.who!=="both"&&!two().includes(o.who)))]); } /* the last part is anything still with someone who used to share this */
+  /* ---------- tea ---------- */
   const tea=k=>(S.family["tea-"+k]||{}).text||"";
   const teaBtn=k=>el("button",{class:"fteab"+(tea(k)?"":" none"),type:"button","aria-label":"Tea on "+longDate(k)+": "+(tea(k)||"nothing planned"),onclick:()=>teaDlg(k)},el("span",{class:"small muted",text:"Tea"}),el("span",{text:tea(k)||"Add"}));
   function teaDlg(k){ const t=el("input",{type:"text",maxlength:"120",value:tea(k)}); const go1=async()=>{ if(await op({op:"famTea",day:k,text:t.value.trim()})) closeDlg(); }; t.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); go1(); } }); famDlg("What’s for tea?",[el("p",{class:"muted",text:k===today()?"Today":longDate(k)}),field("Tea",t)],[btnTo("Save",go1,true),cancelBtn()]); t.focus(); }
@@ -71,56 +70,100 @@ const Fam=(()=>{
       L.length?L.map(d=>el("div",{class:"row"+(d.done?" done":"")},el("button",{class:"tick",type:"button","aria-pressed":String(!!d.done),"aria-label":(d.done?"Not got: ":"Got: ")+d.text,text:d.done?"✓":"",onclick:()=>got(d)}),el("span",{class:"grow label",text:d.text}))):el("p",{class:"small muted",text:"Nothing to buy. Put a comma between things to add several."}));
   }
 
-  /* ---------- the card on the home page ---------- */
+  /* ---------- the week, as a calendar ----------
+     Seven days, Monday to Sunday, then the day that was tapped. The same thing shows on the dashboard and on the page of its own. The boxes go into one row of seven where there's room, and four then three where there isn't (family.css). */
   const down=()=>S.hrDown?el("p",{class:"banner",text:"The home rota can’t be reached just now, so this may be out of date. "+S.hrDown}):null;
-  function card(){
-    if(!on()) return null; const k=today(), L=dayOf(k), A=asked(), O=late(), U=undated(), left=L.concat(O).filter(o=>o.d.kind==="job"&&!o.done&&has(o,S.me.id)).length, gaps=[]; for(let i=1;i<7;i++) dayOf(addDays(k,i)).forEach(o=>{ if(!o.who&&!o.done) gaps.push(o); });
-    const days=[]; for(let i=1;i<7;i++){ const n=addDays(k,i), D=dayOf(n); days.push(el("details",{class:"ahead","data-k":"fam"+n},el("summary",null,el("b",{text:i===1?"Tomorrow":shortDate(n)}),el("span",{class:"fsum"},D.length?D.slice(0,4).map(o=>el("span",{class:"fbit f-"+colour(o.who),text:(o.d.time?o.d.time+" ":"")+o.d.text})):el("span",{class:"small muted",text:"Nothing on"}),D.length>4&&el("span",{class:"small muted",text:"+"+(D.length-4)+" more"}))),groups(D),el("div",{class:"cardf"},teaBtn(n),btnTo("Add",()=>quick(n))))); }
-    return el("section",{class:"card fam"},el("div",{class:"cardh"},el("h3",{text:"Home rota"}),left>0&&el("span",{class:"count",text:left+" for you"}),btnTo("Add",()=>quick(),true)),down(),share(),
-      news(),A.length>0&&A.map(askRow),
-      O.length>0&&[el("h4",{class:"part late",text:"Late"}),O.map(o=>row(o,O,{day:true}))],
-      L.length?groups(L):emptyRow("Nothing on at home today."),el("div",{class:"ftea"},teaBtn(k)),
-      U.length>0&&[el("h4",{class:"part",text:"Any day"}),U.map(o=>row(o,U))],
-      gaps.length>0&&[el("h4",{class:"part fpart f-none",text:"Coming up, and nobody’s doing it"}),gaps.slice(0,4).map(o=>el("div",{class:"row"},el("span",{class:"grow"},el("span",{class:"label",text:o.d.text}),el("span",{class:"small muted",text:when(o)})),el("button",{class:"btn ghost",type:"button",text:"I’ll do it","aria-label":"I’ll do it: "+o.d.text+", "+when(o),onclick:()=>give(o,S.me.id)})))],
-      el("div",{class:"fdays"},days),shop(),el("div",{class:"cardf"},btnTo("See the whole week",()=>go("home","family"))));
+  /* A little picture of each person if there is one, or their initial */
+  const pics=()=>{ const P={}; all().forEach(d=>{ if(d.kind==="pic") P[d.who]=d.notes; }); return P; }, face1=(w,n)=>{ const src=pics()[w]; return src?el("img",{class:"fface pic",src:src,alt:""}):el("span",{class:"fface","aria-hidden":"true",text:n.charAt(0)}); };
+  const face=w=>w==="both"?el("span",{class:"fduo"},two().map(id=>face1(id,first(id)))):!w?face1("","?"):w.startsWith("kid:")?face1(w,w.slice(4)):face1(w,first(w));
+  const isLate=o=>o.d.kind==="job"&&!o.d.repeat&&!!o.d.day&&o.d.day<today()&&!o.done;
+  function block(o,L){
+    const d=o.d, c=clash(o,L), flag=isLate(o)?"Late":c?"Clash":o.ask&&!o.done?o.ask.no&&o.ask.by===S.me.id?"Can’t":"Asked":"";
+    return el("button",{class:"fblk f-"+colour(o.who)+(o.done?" done":""),type:"button","aria-label":[d.text,d.time,nameOf(o.who),o.done&&"done",isLate(o)&&"late",c].filter(Boolean).join(", "),onclick:e=>{ e.stopPropagation(); open(d.id,o.k); }},
+      el("span",{class:"ft"},el("span",{text:d.time||(o.done?"✓":"")}),face(o.who)),el("span",{class:"fx",text:d.text}),flag&&el("span",{class:"fflag"+(flag==="Late"||flag==="Can’t"?" bad":""),text:flag}));
   }
+  function pick(k,type){ sel=k; draft=""; draftWho=null; render(); const p=document.querySelector(".fpanel"); if(p) p.scrollIntoView({block:"nearest"}); const b=document.querySelector(type?".fpanel .faddl input":".fday.on .fdh"); if(b) b.focus({preventScroll:true}); }
+  const hol=k=>hols().some(h=>k>=h.from&&k<=h.to), MOST=4;
+  function box(k,i,L,all,on,art){
+    const more=L.length>MOST?L.length-MOST+1:0;
+    return el("div",{class:"fday"+(k===today()?" now":"")+(on?" on":"")+(k<today()?" past":""),onclick:()=>pick(k)},
+      el("button",{class:"fdh",type:"button","aria-pressed":String(on),"aria-label":longDate(k)+(k===today()?", today":"")+", "+(L.length?L.length+(L.length===1?" thing":" things")+" on":"nothing on"),onclick:e=>{ e.stopPropagation(); pick(k); }},el("b",{text:DAYN[i]}),el("i",{text:String(+k.slice(8))})),
+      hol(k)&&el("span",{class:"fhols",text:"School hols"}),(more?L.slice(0,MOST-1):L).map(o=>block(o,all)),more>0&&el("button",{class:"fmore",type:"button","aria-label":more+" more on "+longDate(k),text:"+"+more+" more",onclick:e=>{ e.stopPropagation(); pick(k); }}),
+      art&&Art.img("art-bowl"),!L.length&&el("span",{class:"fnil",text:"Nothing on"}),
+      el("button",{class:"fplus",type:"button","aria-label":"Add to "+longDate(k),text:"+",onclick:e=>{ e.stopPropagation(); pick(k,true); }}),
+      el("div",{class:"fteat"},el("span",{class:"small muted",text:"Tea"}),el("button",{type:"button",class:"fteax"+(tea(k)?"":" none"),"aria-label":"Tea on "+longDate(k)+": "+(tea(k)||"nothing planned"),text:tea(k)||"Add",onclick:e=>{ e.stopPropagation(); teaDlg(k); }})));
+  }
+  /* The day that was tapped: tick things off, and add to it by typing one line */
+  function panel(k,L,all){
+    const sk=things().filter(d=>d.repeat&&((d.ex||{})[k]||{}).skip), ids=two().filter(id=>!filter||filter.startsWith("kid:")||filter===id), rest=L.filter(o=>!two().includes(o.who)), any=L.length>0;
+    const work=id=>{ const w=shift(id,k); return w?"Café "+w.s+" to "+w.e:""; };
+    return el("div",{class:"fpanel"},el("div",{class:"fph"},el("h3",{text:longDate(k)}),k===today()&&el("span",{class:"tag ok",text:"Today"}),hol(k)&&el("span",{class:"tag plain",text:"School holidays"}),teaBtn(k)),
+      any||ids.some(work)?el("div",{class:"fcols"},ids.map(id=>{ const X=L.filter(o=>o.who===id); return el("div",{class:"fcol"},el("h4",{class:"fname"},face(id),el("span",{text:id===S.me.id?"You":first(id)}),work(id)&&el("span",{class:"small muted",text:work(id)})),X.length?X.map(o=>row(o,all,{who:false})):el("p",{class:"small muted fnone",text:"Nothing"})); })):el("p",{class:"muted fnone",text:"Nothing on."}),
+      rest.length>0&&el("div",{class:"frest"},rest.map(o=>row(o,all))),addLine(k),
+      sk.map(d=>el("div",{class:"small muted fskip"},"Not on this day: "+d.text+" ",el("button",{class:"btn quiet",type:"button",text:"Put it back","aria-label":"Put back "+d.text+" on "+longDate(k),onclick:()=>op({op:"famSkip",id:d.id,day:k,skip:false},"Put back")}))));
+  }
+  function addLine(k){
+    const tx=el("input",{type:"text",maxlength:"240",autocomplete:"off",enterkeyhint:"done","aria-label":"Add to "+longDate(k),placeholder:(mate()?first(mate())+": d":"D")+"entist 4pm"}), out=el("div",{class:"fread","aria-live":"polite"}); tx.value=draft;
+    const get=()=>{ const o=read(tx.value,k); o.who=draftWho!==null?draftWho:o.who!==null?o.who:""; return o; }, seg=chipRow("Who’s doing it?",whoList(),x=>get().who===x,x=>{ draftWho=x; draw(); }), say=el("p",{class:"reads"});
+    const draw=()=>{ const o=get(); seg.draw(); out.hidden=!o.text; say.replaceChildren(el("b",{text:o.text}),el("span",{text:readsAs(o)||"Any day"})); };
+    const add=async()=>{ const o=get(); if(!o.text) return tx.focus(); if(await op({op:"famSave",data:o},addedFor(o))){ draft=""; draftWho=null; tx.blur(); render(); } }; /* the box is left empty and not selected, because a selected box holds back changes from the other person */
+    tx.addEventListener("input",()=>{ draft=tx.value; if(!draft) draftWho=null; draw(); }); tx.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); go1.click(); } }); const go1=btnTo("Add",add,true); out.append(say,seg,el("button",{class:"btn quiet",type:"button",text:"More choices",onclick:()=>edit(null,get())})); draw();
+    return el("div",null,el("div",{class:"faddl"},tx,go1),out);
+  }
+  /* Above the week: only what needs an answer or is overdue. Everything else that shouldn't be missed is folded into one line each under it. */
+  function first1(){ const O=late(); return [down(),share(),asked().map(askRow),O.length>0&&el("details",{class:"fstrip bad","data-k":"famlate"},el("summary",{text:"Late ("+O.length+")"}),O.map(o=>row(o,O,{day:true})))]; }
+  function gapsRow(){
+    const gaps=[]; for(let i=1;i<7;i++) dayOf(addDays(today(),i)).forEach(o=>{ if(!o.who&&!o.done) gaps.push(o); });
+    return gaps.length>0&&el("details",{class:"fstrip f-none","data-k":"famgaps"},el("summary",{text:"Coming up, and nobody’s doing it ("+gaps.length+")"}),gaps.slice(0,8).map(o=>el("div",{class:"row"},el("span",{class:"grow"},el("span",{class:"label",text:o.d.text}),el("span",{class:"small muted",text:when(o)})),el("button",{class:"btn ghost",type:"button",text:"I’ll do it","aria-label":"I’ll do it: "+o.d.text+", "+when(o),onclick:()=>give(o,S.me.id)}))));
+  }
+  function week(){
+    const now=dayKey(mondayOf(new Date())), mon=at||now, days=[...Array(7)].map((_,i)=>addDays(mon,i)), W=days.map(dayOf), step=n=>{ at=addDays(mon,n*7); sel=null; draft=""; draftWho=null; render(); };
+    const jobs=id=>W.flat().filter(o=>o.d.kind==="job"&&has(o,id)), sum=id=>{ const J=jobs(id); return J.length?J.filter(o=>o.done).length+" of "+J.length:""; }, none=W.flat().filter(o=>!o.who&&!o.done).length;
+    const pills=[...two().map(id=>[id,id===S.me.id?"You":first(id),sum(id),id]),mate()&&W.flat().some(o=>o.who==="both")&&["both","Both of you","","both"],(none>0||filter==="none")&&["none","Nobody yet",none?String(none):"",""],...kids().map(n=>["kid:"+n,n,"",null])].filter(Boolean); if(filter&&!pills.some(c=>c[0]===filter)) filter="";
+    const show1=o=>!filter||(filter==="none"?!o.who:filter==="both"?o.who==="both":filter.startsWith("kid:")?(o.d.kids||[]).includes(filter.slice(4)):has(o,filter)||!o.who), V=W.map(L=>L.filter(show1));
+    const cur=days.includes(sel)?sel:days.includes(today())?today():mon, ci=days.indexOf(cur), draw=!filter&&(V[6].length<3?6:V.map(L=>L.length).lastIndexOf(0)); /* the bird has the quietest end of the week */
+    const U=undated(), left=dayOf(today()).concat(late()).filter(o=>o.d.kind==="job"&&!o.done&&has(o,S.me.id)).length, buy=all().filter(d=>d.kind==="shop"&&!d.done).length, jump=k=>()=>{ const d=document.querySelector('.fam details[data-k="'+k+'"]'); if(d){ d.open=true; d.scrollIntoView({block:"center"}); d.querySelector("summary").focus({preventScroll:true}); } };
+    return [el("div",{class:"fhead"},el("h2",{text:"Home rota"}),left>0&&el("span",{class:"count",text:left+" for you today"}),el("div",{class:"fnav"},el("button",{class:"fstep",type:"button",text:"‹","aria-label":"The week before",onclick:()=>step(-1)}),el("b",{text:span(mon,days[6])}),el("button",{class:"fstep",type:"button",text:"›","aria-label":"The week after",onclick:()=>step(1)}),mon!==now&&btnTo("This week",()=>{ at=null; sel=null; render(); }))),
+      first1(),
+      el("div",{class:"fpills",role:"group","aria-label":"Show only"},pills.map(([k,n,x,w])=>el("button",{class:"fpill"+(w===null?"":" f-"+colour(w)),type:"button","aria-pressed":String(filter===k),onclick:()=>{ filter=filter===k?"":k; render(); }},(w!==null||pics()[k])&&face(w===null?k:w),el("b",{text:n}),x&&el("span",{class:"small"},x,x.includes("of")&&el("span",{class:"fsumd",text:" done"}))))),
+      el("div",{class:"fweek"},days.map((k,i)=>box(k,i,V[i],W[i],k===cur,i===draw)),el("div",{class:"fday side"},el("button",{type:"button",onclick:jump("famshop")},el("b",{text:"Shopping"}),el("span",{class:"small muted",text:buy?buy+" to get":"Nothing to buy"})),el("button",{type:"button",onclick:jump("famany")},el("b",{text:"Any day"}),el("span",{class:"small muted",text:U.length+(U.length===1?" job":" jobs")})))),
+      panel(cur,V[ci],W[ci]),el("div",{class:"funder"},news(),gapsRow()),
+      el("div",{class:"fbot"},shop(),el("details",{class:"fany","data-k":"famany"},el("summary",{text:"Any day"+(U.length?" ("+U.length+")":"")}),U.length?U.map(o=>row(o,U)):el("p",{class:"small muted",text:"Jobs with no day go here. Tap one to give it a day."})))];
+  }
+  /* "11 to 17 January", or "28 Dec to 3 Jan" */
+  const span=(a,b)=>a.slice(0,7)===b.slice(0,7)?+a.slice(8)+" to "+longDate(b).split(" ").slice(1,3).join(" "):shortDate(a).split(" ").slice(1,3).join(" ")+" to "+shortDate(b).split(" ").slice(1,3).join(" ");
+  const card=()=>on()?el("section",{class:"fam"},week(),el("div",{class:"bar ffoot"},btnTo("Children, holidays and pictures",kidsDlg),btnTo("Open the page",()=>go("home","family")))):null;
 
   /* ---------- who shares it ---------- */
   function share(){ if(mate()||!on()) return null; const D=S.team.filter(m=>m.role==="Director"&&m.id!==S.me.id);
     if(!S.me.fam.picks) return null; return el("div",{class:"fnews"},el("div",{class:"grow"},el("b",{text:"Only you can see this so far"}),el("div",{class:"small",text:D.length?"Pick who shares it with you. They’ll see everything on it, and it goes at the top of their home page.":"Add the other person as a director under HR, Staff profiles. Then pick them here."})),D.length?D.map(m=>btnTo("Share with "+m.name.split(" ")[0],()=>famSure("Share the home rota with "+m.name+"?","They’ll see and change everything on it. Nobody else can see it.","Share it",()=>op({op:"famWith",id:m.id},"Shared")))):btnTo("Staff profiles",()=>go("hr","people"))); }
 
-  /* ---------- the whole week ---------- */
-  function view(){
-    const mon=at||dayKey(mondayOf(new Date())), now=dayKey(mondayOf(new Date())), days=[...Array(7)].map((_,i)=>addDays(mon,i)), W=days.map(dayOf), step=n=>{ at=addDays(mon,n*7); render(); }, tot=id=>W.flat().filter(o=>o.d.kind==="job"&&has(o,id)).length;
-    const chips=[["","Everyone"],[S.me.id,"You ("+tot(S.me.id)+")"],mate()&&[mate(),first(mate())+" ("+tot(mate())+")"],...kids().map(n=>["kid:"+n,n])].filter(Boolean); if(filter&&!chips.some(c=>c[0]===filter)) filter="";
-    const cell=(L,w,D)=>{ const id=w===null?"":w, work=id&&id!=="both"&&shift(id,D.k); return el("div",{class:"fcell f-"+colour(id)},el("div",{class:"fname"},el("span",{class:"fwho f-"+colour(id),text:id===S.me.id?"You":nameOf(id)}),work&&el("span",{class:"small muted",text:"Café "+work.s+" to "+work.e})),L.length?L.map(o=>row(o,D.L,{who:false})):el("p",{class:"small muted fnone",text:"Nothing"})); };
-    const show1=o=>filter.startsWith("kid:")?(o.d.kids||[]).includes(filter.slice(4)):!filter||has(o,filter)||!o.who;
-    const hol=k=>hols().some(h=>k>=h.from&&k<=h.to), skipped=k=>things().filter(d=>d.repeat&&((d.ex||{})[k]||{}).skip);
-    return [el("div",{class:"head"},el("h2",{text:"Home rota"}),el("div",{class:"bar"},btnTo("Children and school holidays",kidsDlg),btnTo("Add",()=>quick(),true))),down(),share(),asked().length>0&&el("section",{class:"card"},asked().map(askRow)),
-      el("div",{class:"bar calbar"},el("button",{class:"btn ghost",type:"button",text:"‹","aria-label":"The week before",onclick:()=>step(-1)}),el("b",{class:"grow",text:shortDate(mon)+" to "+shortDate(days[6])}),el("button",{class:"btn ghost",type:"button",text:"›","aria-label":"The week after",onclick:()=>step(1)}),mon!==now&&btnTo("This week",()=>{at=null; render();})),
-      el("div",{class:"chips",role:"group","aria-label":"Show"},chips.map(([k,n])=>el("button",{class:"chip pick",type:"button","aria-pressed":String(filter===k),text:n,onclick:()=>{filter=k; render();}}))),
-      days.map((k,i)=>{ const L=W[i].filter(show1), D={k:k,L:W[i]}, pair=two().filter(id=>!filter||filter.startsWith("kid:")||filter===id), rest=L.filter(o=>!two().includes(o.who)), sk=skipped(k);
-        return el("section",{class:"card fday"+(k===today()?" now":"")+(k<today()?" past":"")},el("div",{class:"cardh"},el("h3",{text:longDate(k)}),k===today()&&el("span",{class:"tag ok",text:"Today"}),hol(k)&&el("span",{class:"tag plain",text:"School holidays"}),el("button",{class:"btn ghost",type:"button",text:"Add","aria-label":"Add to "+longDate(k),onclick:()=>quick(k)})),
-          el("div",{class:"fpair"},pair.map(id=>cell(L.filter(o=>o.who===id),id,D))),rest.length>0&&el("div",{class:"frest"},rest.map(o=>row(o,D.L))),el("div",{class:"ftea"},teaBtn(k)),
-          sk.length>0&&el("div",{class:"small muted fskip"},sk.map(d=>el("div",null,"Not on this day: "+d.text+" ",el("button",{class:"btn quiet",type:"button",text:"Put it back","aria-label":"Put back "+d.text+" on "+longDate(k),onclick:()=>op({op:"famSkip",id:d.id,day:k,skip:false},"Put back")}))))); }),
-      undated().length>0&&el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:"Any day"})),undated().map(o=>row(o,[]))),
-      el("section",{class:"card"},shop(true)),
-      el("p",{class:"small muted"},mate()?"Only you and "+first(mate())+" can see this page. ":"",S.me.fam.picks&&mate()&&el("button",{class:"btn quiet",type:"button",text:"Stop sharing",onclick:()=>famSure("Stop sharing with "+first(mate())+"?","They won’t see the home rota any more. Nothing on it is removed.","Stop sharing",()=>op({op:"famWith",id:""},"Not shared any more"))}))];
-  }
+  /* ---------- the page of its own ---------- */
+  const view=()=>el("section",{class:"fam"},week(),el("div",{class:"bar ffoot"},btnTo("Children, holidays and pictures",kidsDlg)),
+    el("p",{class:"small muted"},mate()?"Only you and "+first(mate())+" can see this page. ":"",S.me.fam.picks&&mate()&&el("button",{class:"btn quiet",type:"button",text:"Stop sharing",onclick:()=>famSure("Stop sharing with "+first(mate())+"?","They won’t see the home rota any more. Nothing on it is removed.","Stop sharing",()=>op({op:"famWith",id:""},"Not shared any more"))})));
 
   /* ---------- one thing, opened ---------- */
+  /* Moving one day of something that repeats takes it off that day and puts a copy on the other one. The copy goes on first, so nothing can be lost in between. */
+  async function move(o,k){
+    const d=o.d, copy={kind:d.kind,text:d.text,who:o.who,kids:d.kids||[],day:k,time:d.time||"",end:d.end||"",repeat:"",days:"",until:"",term:false,notes:d.notes||"",remind:!!d.remind};
+    if(!d.repeat) return op({op:"famSave",id:d.id,v:(S.family[d.id]||{}).v||0,data:copy},"Moved to "+shortDate(k)); return await op({op:"famSave",data:copy})&&await op({op:"famSkip",id:d.id,day:o.k},"Moved to "+shortDate(k)+", just this once");
+  }
   function open(id,k){
     const d=S.family[id]; if(!d) return toast("That was removed."); const D=Object.assign({id:id},d); k=d.repeat?(k&&famFalls(D,k,hols())?k:nextOn(D)):d.day||""; const o=on1(D,k), live=!d.repeat||!!k, them=mate(), line=(a,b)=>b&&el("p",null,el("span",{class:"small muted",text:a+" "}),el("span",{text:b}));
-    const act=(f,say)=>async()=>{ if(await op(f,say)) closeDlg(); }, one=d.repeat?" this time":"", msg=el("input",{type:"text",maxlength:"300",placeholder:"Message "+(them?first(them):""),"aria-label":"Message"});
+    const act=(f,say)=>async()=>{ if(await op(f,say)) closeDlg(); }, msg=el("input",{type:"text",maxlength:"300",placeholder:"Message "+(them?first(them):""),"aria-label":"Message"}), talk=d.talk||[];
     const say=async()=>{ if(!msg.value.trim()) return msg.focus(); if(await op({op:"famSay",id:id,text:msg.value.trim()})) open(id,k); }; msg.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); say(); } });
-    famDlg(d.text,[el("p",null,pill(o.who)," ",el("b",{text:[k?k===today()?"Today":longDate(k):d.repeat?"Finished":"Any day",d.time&&d.time+(d.end?" to "+d.end:"")].filter(Boolean).join(", ")})),
-      line("For",(d.kids||[]).join(" and ")),line("Repeats",d.repeat&&repeats(D)+(d.term?", not in the school holidays":"")+(d.until?", until "+shortDate(d.until):"")),line("Note",d.notes),line("Added by",d.by===S.me.id?"you":first(d.by)),
-      live&&!o.done&&el("div",{class:"bar"},o.who!==S.me.id&&btnTo("I’ll do it"+one,act({op:"famGive",id:id,day:k,who:S.me.id},"It’s yours")),
-        them&&o.who!==them&&(o.ask&&o.ask.by===S.me.id&&!o.ask.no?btnTo("Stop asking "+first(them),act({op:"famAsk",id:id,day:k,undo:true})):btnTo("Ask "+first(them)+" to do it"+one,act({op:"famAsk",id:id,day:k},"Asked "+first(them)))),
-        them&&o.who!==them&&btnTo("Give it to "+first(them)+one,act({op:"famGive",id:id,day:k,who:them},"Now with "+first(them))),
-        d.repeat&&k&&btnTo("Not on this day",act({op:"famSkip",id:id,day:k},"Taken off "+shortDate(k)))),
-      them&&[el("h3",{text:"Messages"}),(d.talk||[]).map(t=>el("p",{class:"ftalk"+(t.by===S.me.id?" me":"")},el("span",{class:"small muted",text:(t.by===S.me.id?"You":first(t.by))+", "+shortDate(dayKey(new Date(t.at)))+" "+time(t.at)}),el("span",{text:t.t}))),el("div",{class:"faddl"},msg,btnTo("Send",say))]],
-      [btnTo(d.repeat?"Change every one":"Change it",()=>edit(id),true),el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>famSure("Remove this?",d.text+(d.repeat?" goes from every day. To miss one day, use “Not on this day” instead.":" goes for both of you."),"Remove",()=>op({op:"famDel",id:id},"Removed"))}),el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})]);
+    const busy=w=>{ const s=k&&w&&w!=="both"&&shift(w,k); return s?"café "+s.s+" to "+s.e:""; }, wk=dayKey(mondayOf(k?keyDate(k):new Date())), days=[...Array(7)].map((_,i)=>addDays(wk,i)), asking=o.ask&&o.ask.by===S.me.id&&!o.ask.no;
+    const opt=(cls,on,text,sub,f,x)=>el("button",Object.assign({class:"fopt "+cls,type:"button","aria-pressed":String(on),onclick:f},x),el("b",{text:text}),sub&&el("span",{class:"small",text:sub}));
+    famDlg(d.text,[el("p",{class:"muted",text:[k?k===today()?"Today":longDate(k):d.repeat?"Finished":"Any day",d.time&&d.time+(d.end?" to "+d.end:""),(d.kids||[]).join(" and "),d.repeat&&repeats(D)+(d.term?", not in the school holidays":"")].filter(Boolean).join(" · ")}),
+      live&&!o.done&&[el("p",{class:"f",text:"Who’s doing it?"}),el("div",{class:"fopts",role:"group","aria-label":"Who’s doing it?"},[[S.me.id,"You"],them&&[them,first(them)],them&&["both","Both"],["","Nobody yet"]].filter(Boolean).map(([w,n])=>opt("f-"+colour(w),o.who===w,n,busy(w),async()=>{ if(o.who===w) return closeDlg(); if(await give(o,w)) closeDlg(); }))),
+        el("p",{class:"f",text:"Move it to"}),el("div",{class:"fopts seven",role:"group","aria-label":"Move it to"},days.map((x,i)=>opt("",x===k,DAYN[i],String(+x.slice(8)),async()=>{ if(x===k) return closeDlg(); if(await move(o,x)) closeDlg(); },{"aria-label":"Move to "+longDate(x),disabled:x<today()&&x!==k}))),d.repeat&&el("p",{class:"small muted",text:"This only changes this one day."})],
+      line("Note",d.notes),
+      el("details",{class:"fextra",open:talk.length>0},el("summary",{text:them?"Messages and more"+(talk.length?" ("+talk.length+")":""):"More"}),line("Added by",d.by===S.me.id?"you":first(d.by)),line("Stops",d.repeat&&d.until&&shortDate(d.until)),
+        them&&[talk.map(t=>el("p",{class:"ftalk"+(t.by===S.me.id?" me":"")},el("span",{class:"small muted",text:(t.by===S.me.id?"You":first(t.by))+", "+shortDate(dayKey(new Date(t.at)))+" "+time(t.at)}),el("span",{text:t.t}))),el("div",{class:"faddl"},msg,btnTo("Send",say))],
+        el("div",{class:"bar"},live&&!o.done&&d.repeat&&k&&btnTo("Not on this day",act({op:"famSkip",id:id,day:k},"Taken off "+shortDate(k))),el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>famSure("Remove this?",d.text+(d.repeat?" goes from every day. To miss one day, use “Not on this day” instead.":" goes for both of you."),"Remove",()=>op({op:"famDel",id:id},"Removed"))})))],
+      [live&&d.kind==="job"&&btnTo(o.done?"Not done yet":"✓ Done",()=>{ closeDlg(); tick(o); },true),
+        live&&!o.done&&them&&o.who!==them&&(asking?btnTo("Stop asking "+first(them),act({op:"famAsk",id:id,day:k,undo:true})):btnTo("Ask "+first(them),act({op:"famAsk",id:id,day:k},"Asked "+first(them)))),
+        btnTo(d.repeat?"Change every one":"Change it",()=>edit(id)),el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})]);
   }
   function nextOn(d){ for(let i=0,k=today()>d.day?today():d.day;i<400;i++,k=addDays(k,1)) if(famFalls(d,k,hols())) return k; return ""; }
 
@@ -141,11 +184,13 @@ const Fam=(()=>{
   const PRESET=[["School drop-off",{time:"08:30",repeat:"days",days:"12345",term:true,all:true}],["School pick-up",{time:"15:15",repeat:"days",days:"12345",term:true,all:true}],["Club or lesson",{repeat:"week",term:true,kind:"event"}],["Appointment",{kind:"event"}],["Party",{kind:"event"}],["Bins",{repeat:"week"}],["Birthday",{repeat:"year",kind:"event"}]];
   const chipRow=(label,L,get,set)=>{ const b=el("div",{class:"chips",role:"group","aria-label":label}), d=()=>b.replaceChildren(...L.map(([k,n])=>el("button",{class:"chip",type:"button","aria-pressed":String(!!get(k)),text:n,onclick:()=>{ set(k); d(); }}))); d(); b.draw=d; return b; };
   const whoList=()=>[[S.me.id,"Me"],mate()&&[mate(),first(mate())],["both","Both of us"],["","Not sure yet"]].filter(Boolean);
+  const readsAs=o=>[o.day&&(o.day===today()?"Today":o.day===addDays(today(),1)?"Tomorrow":shortDate(o.day)),o.time,repeats(o),o.term&&"not in the school holidays",o.kids.join(" and ")].filter(Boolean).join(" · ");
+  const addedFor=o=>"Added"+(o.who?" for "+(o.who===S.me.id?"you":o.who==="both"?"both of you":first(o.who)):"");
   function quick(day){
     if(!on()) return; let w=null; const eg=mate()?first(mate()):"I", tx=el("input",{type:"text",maxlength:"240",autocomplete:"off",enterkeyhint:"done",placeholder:eg+(mate()?" picks":" pick")+" up the kids Friday 3.15pm"}), out=el("p",{class:"reads","aria-live":"polite"});
-    const get=()=>{ const o=read(tx.value,day); o.who=w!==null?w:o.who!==null?o.who:""; return o; }, seg=chipRow("Who’s doing it?",whoList(),k=>get().who===k,k=>{w=k; draw();}), words=o=>[o.day&&(o.day===today()?"Today":o.day===addDays(today(),1)?"Tomorrow":shortDate(o.day)),o.time,repeats(o),o.term&&"not in the school holidays",o.kids.join(" and ")].filter(Boolean).join(" · ");
-    const draw=()=>{ const o=get(); seg.draw(); out.replaceChildren(...(o.text?[el("b",{text:o.text}),el("span",{text:words(o)||"Any day"})]:[el("span",{class:"muted",text:"Say who, what and when. Put a name first and it goes under that person."})])); };
-    const add=async()=>{ const o=get(); if(!o.text){ toast("Type what it is."); return; } if(await op({op:"famSave",data:o},"Added"+(o.who?" for "+(o.who===S.me.id?"you":o.who==="both"?"both of you":first(o.who)):""))) closeDlg(); };
+    const get=()=>{ const o=read(tx.value,day); o.who=w!==null?w:o.who!==null?o.who:""; return o; }, seg=chipRow("Who’s doing it?",whoList(),k=>get().who===k,k=>{w=k; draw();});
+    const draw=()=>{ const o=get(); seg.draw(); out.replaceChildren(...(o.text?[el("b",{text:o.text}),el("span",{text:readsAs(o)||"Any day"})]:[el("span",{class:"muted",text:"Say who, what and when. Put a name first and it goes under that person."})])); };
+    const add=async()=>{ const o=get(); if(!o.text){ toast("Type what it is."); return; } if(await op({op:"famSave",data:o},addedFor(o))) closeDlg(); };
     const go1=btnTo("Add it",add,true); tx.addEventListener("input",draw); tx.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); go1.click(); } }); draw();
     famDlg(day?"Add to "+longDate(day):"Add to the home rota",[field("What’s happening?",tx),out,el("p",{class:"f",text:"Who’s doing it?"}),seg,el("p",{class:"f",text:"Or start from one of these"}),el("div",{class:"chips"},PRESET.map(([n,x])=>el("button",{class:"chip",type:"button",text:n,onclick:()=>edit(null,Object.assign({text:n==="Club or lesson"||n==="Birthday"?"":n,who:w||"",kids:x.all?kids():[],day:day||today()},x))})))],[go1,btnTo("More details",()=>edit(null,get())),cancelBtn()]); tx.focus();
   }
@@ -162,9 +207,17 @@ const Fam=(()=>{
       kids().length?[el("p",{class:"f",text:"Which children?"}),chipRow("Which children?",kids().map(n=>[n,n]),k=>K.includes(k),k=>{ K=K.includes(k)?K.filter(x=>x!==k):K.concat(k); })]:null,
       el("div",{class:"two"},field("Day",day),field("Time (optional)",tm)),field("Finish time (optional)",end),field("How often?",rep),dw,more,el("p",{class:"f",text:"What kind?"}),chipRow("What kind?",[["job","A job to tick off"],["event","Just something that’s on"]],k=>kind===k,k=>{kind=k;}),field("Note (optional)",notes),el("label",{class:"chk"},rem," Remind whoever’s doing it at that time, if HQ is open")],[btnTo(old?"Save":"Add it",send,true),cancelBtn()]); if(!old&&!v.text) tx.focus();
   }
+  /* One file holds everyone: {"pictures":[{"name":"First name","svg":"<svg…>"}]}. Each goes to whoever has that name. */
+  async function readPics(f){
+    let L=null; try{ L=JSON.parse(await f.text()).pictures; }catch(e){} if(!Array.isArray(L)||!L.length||L.some(p=>!p||typeof p.name!=="string"||typeof p.svg!=="string")){ toast("That isn’t a pictures file."); return; }
+    const out=[], miss=[]; L.forEach(p=>{ const n=plain(p.name).trim(), id=two().find(x=>plain(first(x))===n), k=kids().find(x=>plain(x)===n), w=id||(k&&"kid:"+k); if(!w) miss.push(p.name.slice(0,30)); else out.push({who:w,img:"data:image/svg+xml;base64,"+btoa(String.fromCharCode(...new TextEncoder().encode(p.svg)))}); });
+    if(miss.length){ toast("Add "+miss.join(" and ")+" to the names first, spelled the same way."); return; } if(await op({op:"famPics",pics:out},"Pictures added")) closeDlg();
+  }
   function kidsDlg(){
+    const pf=el("input",{type:"file",accept:".json,application/json"}); pf.addEventListener("change",()=>{ if(pf.files[0]) readPics(pf.files[0]); pf.value=""; });
     const names=el("input",{type:"text",maxlength:"200",value:kids().join(", "),placeholder:"First names, with a comma between"}); let H=hols().map(h=>({from:h.from,to:h.to})); const box=el("div"), draw=()=>box.replaceChildren(...H.map((h,i)=>el("div",{class:"fhol"},...["from","to"].map(f=>{ const n=el("input",{type:"date",value:h[f]||""}); n.addEventListener("change",()=>{h[f]=n.value;}); return field(f==="from"?"First day off":"Last day off",n); }),el("button",{class:"btn quiet",type:"button",text:"Remove","aria-label":"Remove these dates",onclick:()=>{ H.splice(i,1); draw(); }})))); draw();
-    famDlg("Children and school holidays",[field("The children’s names",names),el("h3",{text:"School holidays"}),el("p",{class:"muted",text:"School runs and clubs marked “not in the school holidays” stop on these days by themselves."}),box,btnTo("Add dates",()=>{ H.push({from:"",to:""}); draw(); })],
+    famDlg("Children, holidays and pictures",[field("The children’s names",names),el("h3",{text:"School holidays"}),el("p",{class:"muted",text:"School runs and clubs marked “not in the school holidays” stop on these days by themselves."}),box,btnTo("Add dates",()=>{ H.push({from:"",to:""}); draw(); }),
+      el("h3",{text:"Pictures"}),el("p",{class:"muted",text:Object.keys(pics()).length?"Everyone with a picture shows it instead of their initial. Picking a new file swaps them.":"If you have a file of family pictures, pick it here. Until then everyone shows as their initial. Only the two of you can see them."}),field("Pictures file",pf),Object.keys(pics()).length>0&&el("button",{class:"btn quiet",type:"button",text:"Take the pictures off",onclick:()=>famSure("Take the pictures off?","Everyone goes back to their initial.","Take them off",()=>op({op:"famPics",clear:true},"Pictures taken off"))})],
       [btnTo("Save",async()=>{ const L=H.filter(h=>h.from||h.to); if(L.some(h=>!h.from||!h.to||h.to<h.from)){ toast("Check the school holiday dates."); return; } if(await op({op:"famKids",kids:names.value.split(",").map(x=>x.trim()).filter(Boolean),hols:L},"Saved")) closeDlg(); },true),cancelBtn()]);
   }
 
@@ -173,5 +226,5 @@ const Fam=(()=>{
   function remind(){ if(!on()) return; const now=time(Date.now()), from=time(Date.now()-6e5), k=today(); dayOf(k).forEach(o=>{ const key=o.d.id+k+o.d.time; if(!o.d.remind||o.done||!has(o,S.me.id)||o.d.time>now||(from<now&&o.d.time<from)||told.has(key)) return; told.add(key); toast("Reminder: "+o.d.text);
     try{ if("Notification" in window&&Notification.permission==="granted"&&navigator.serviceWorker) navigator.serviceWorker.ready.then(r=>r.showNotification("Home rota",{body:"Something at "+o.d.time,icon:"icon-180.png",tag:key})); }catch(e){} }); } /* the pop-up can show on a locked screen, so it doesn't say what */
   setInterval(remind,3e4);
-  return {hush:hush,card:card,view:view,quick:quick,on:on,asked:()=>on()?asked():[],first:()=>on()&&!!S.me.fam.first,read:read,remind:remind,reset:()=>{ filter=""; at=null; addTo=""; }};
+  return {hush:hush,card:card,view:view,quick:quick,on:on,asked:()=>on()?asked():[],first:()=>on()&&!!S.me.fam.first,read:read,remind:remind,reset:()=>{ filter=""; at=null; addTo=""; sel=null; draft=""; draftWho=null; }};
 })();

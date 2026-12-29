@@ -76,6 +76,9 @@ function famFalls(d,k,hols){
   return d.repeat==="month"?dom:d.repeat==="year"?dom&&a[1]===b[1]:false;
 }
 
+/* Hours a shift is paid for. RotaCloud takes 30 minutes off each shift longer than 6 hours for the unpaid break, and so does HQ, so planned and worked hours can be compared. */
+function planHours(s){ if(!s) return 0; if(s.parts&&s.parts.length) return s.parts.reduce(function(n,p){ return n+planHours({s:p.s,e:p.e}); },0); if(!s.s||!s.e) return 0; var a=s.s.split(":"), b=s.e.split(":"), h=Math.max(0,(b[0]*60+ +b[1]-a[0]*60-a[1])/60); return h>6?h-.5:h; }
+
 /* The café started its sales fresh in 2027. Nothing older is kept here. */
 var SALES_FROM="2027-01-01", TOO_EARLY="Sales on HQ start from 1 January 2027.";
 /* The return to work form, before it can be finished. The questions are found by their words, so the form can be changed. A question that has been taken out isn't asked for.

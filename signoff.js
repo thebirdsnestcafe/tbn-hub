@@ -8,6 +8,8 @@ const SignOff=(()=>{
   const ids=l=>ckItems(l).map(x=>x.id);
   /* Records still held on this device, because whoever made them has to sign in again, aren't in HQ yet. Google can't see them, so they don't count here either. */
   const inHQ=day=>{ const en=Object.assign({},enOf(day)); Hub.held().forEach(q=>{ if(q.op.op==="entry"&&(q.op.day||dayKey(new Date(q.op.at)))===day) delete en[q.op.key]; }); return en; };
+  /* A bad reading that somebody took off is still asked about when the day is closed */
+  const withGone=day=>{ const en=inHQ(day), G=(S.days[day]||{}).gone||{}; for(const k in G) if(G[k]&&G[k].status==="fail") en["gone_"+k]=Object.assign({},G[k],{label:G[k].label+" (removed)"}); return en; };
   const facts=day=>({en:inHQ(day),lists:{open:ids("open"),close:ids("close"),clean:ids("clean"),deep:ids("deep")},units:S.units,deepDone:!!deepOn(day),deliveries:came(day)}), left=day=>DayGaps.left(facts(day));
   const box=(label,k,g,max,hint)=>{ const t=el("textarea",{maxlength:String(max||800),placeholder:hint||null,oninput:e=>{g[k]=e.target.value;}}); t.value=g[k]; return field(label,t); };
   const pick=(title,k,g,opts)=>el("div",{class:"yn",role:"group","aria-label":title},opts.map(([v,t,c])=>el("button",{type:"button",class:c,"aria-pressed":String(g[k]===v),text:t,onclick:()=>{g[k]=v; render();}})));
@@ -15,7 +17,7 @@ const SignOff=(()=>{
 
   function form(day,q){
     if(S.me.look){ const L=left(day); return [L.length?section("Not finished yet",L.length,L.map(l=>ckRow(el("span",{class:"cdot warn",role:"img","aria-label":"Not finished"}),l.t,l.say,()=>open(l,day)))):null,el("p",{class:"muted",text:"Not signed off yet. Your sign-in is view-only, so someone else needs to sign the day off."})].filter(Boolean); }
-    const g=draft(day), L=left(day), now=day===today(), dl=came(day), acts=openActions().filter(a=>a.day===day), id="day-"+day, odd=DayGaps.odd(inHQ(day));
+    const g=draft(day), L=left(day), now=day===today(), dl=came(day), acts=openActions().filter(a=>a.day===day), id="day-"+day, odd=DayGaps.odd(withGone(day));
     if(g.sig&&!S.sig) S.sig=g.sig; if(g.dl===(dl.length?"na":"yes")) g.dl=""; /* a delivery has been signed in or taken off since */
     /* ordered in the last week and nobody has marked it as arrived. A fact from the orders page, not a guess at who was due. */
     const due=Object.values(S.orders).filter(o=>!o.received&&o.date<=day&&o.date>=addDays(day,-7)).map(o=>o.supplier+" (ordered "+shortDate(o.date)+")");
