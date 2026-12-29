@@ -1560,7 +1560,7 @@ function homeTeam(){
 function viewHome(){
   if(lvl()>=2&&Day.on()) return Day.page();
   const h=new Date().getHours(), v={D:homeDirector,M:homeManager,C:homeChef,K:homeTeam,T:homeTeam}[role()]();
-  return [el("div",{class:"hello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),el("div",{class:"muted",text:longDate(today())}),lvl()>=2&&el("p",{class:"dayline",text:Fam.first()?"At the café: "+dayLine().replace(/^N/,"n"):dayLine()}),Quote.home()),Quote.joke(),Fam.first()&&Fam.card(),lvl()>=2&&Day.bar(),lvl()>=2&&Cal.late(),lvl()>=2&&Fridges.hint(),SignOff.half(),...More.unread(),...v];
+  return [el("div",{class:"hello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),el("div",{class:"muted",text:longDate(today())}),lvl()>=2&&el("p",{class:"dayline",text:Fam.first()?"At the café: "+dayLine().replace(/^N/,"n"):dayLine()}),Quote.home()),Quote.daily(),Fam.first()&&Fam.card(),lvl()>=2&&Day.bar(),lvl()>=2&&Cal.late(),lvl()>=2&&Fridges.hint(),SignOff.half(),...More.unread(),...v];
 }
 function viewOverview(){
   if(!figs()) return [el("h2",{text:"The last 7 days"}),hiddenNote(),el("h2",{text:"Needs your attention"}),alertRows(alerts())];
