@@ -1,0 +1,8 @@
+/* Every fridge on one page: big boxes, for wet or gloved hands */
+.frhead{position:sticky;top:0;z-index:3;margin:0 0 .8rem;padding:.35rem 0} .frcount{margin:0;padding:.7rem 1rem;border-radius:var(--r);background:var(--yolk-bg);color:var(--yolk-ink);font-weight:700;text-align:center} .frcount.ok{background:var(--ok-bg);color:var(--ok)}
+.frgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));gap:.8rem;align-items:start}
+.frcard{margin:0;padding:.55rem 1rem .8rem} .frtop{display:flex;align-items:center;gap:.6rem} .frtop .grow{flex:1;min-width:0;display:flex;align-items:center;gap:.5rem;min-height:2.9rem;padding:0;border:0;background:none;color:inherit;text-align:left;overflow-wrap:anywhere}
+.frcard p{margin:.35rem 0 0} .frcard .offwhy{margin-bottom:.5rem} .frlast{margin:0 0 .4rem!important} .frcard .unitb{margin-top:.7rem;padding:.7rem 0 0}
+.frin{display:flex;align-items:stretch;gap:.5rem} .frin input{flex:1;min-width:0;min-height:3.75rem;font-size:1.7rem;font-weight:700;text-align:center;font-variant-numeric:tabular-nums} .frsign{flex:none;width:3.75rem;border:1px solid var(--edge);border-radius:14px;background:var(--sunk);color:var(--ink);font:700 1.8rem/1 var(--body)} .frc{align-self:center;font-size:1.15rem;font-weight:700;color:var(--muted)}
+.savefab{white-space:nowrap}
+.frend{margin:1.2rem 0 6rem;justify-content:center}

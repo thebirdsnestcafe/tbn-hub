@@ -934,6 +934,7 @@ async function saveDraft(quiet,sure){
 /* Leaving with unsaved answers asks first */
 function guard(fn){
   if(RecipePage.on()) return RecipePage.leave(fn);
+  if(Fridges.here()) return Fridges.leave(fn);
   if(!S.draft||S.tab!=="today"||!["list","delivery"].includes(S.ck.page)) return fn();
   if(othersDraft()) return fn(); /* left where they are, for that person to save */
   openDlg("Unsaved changes",[el("p",{text:"Would you like to save your changes?"}),otherSay(S.draft)&&el("p",{class:"banner",text:otherSay(S.draft)})],[
@@ -945,6 +946,7 @@ function listPage(c){
   const top=Law.under(crumb(Simple.on()?Simple.nameOf(list):CK[list],sub,()=>openDay(day),!!so),list);
   if(QLISTS.includes(list)){ const saved=id=>{const e=en["c_"+id]; return e?{s:e.status||"ok",d:e.reason||"",x:e.action||"",by:e.by,at:e.at}:null;};
     return [top,list==="deep"&&Deep.top(),questions(list,day+"/"+list,{day:day,list:list},saved,locked),saveBtn()]; }
+  if(list==="temps"&&!locked&&Fridges.on()) return [top,...Fridges.page(day)];
   const food=EXTRA.includes(list), its=ckItems(list), on=its.filter(x=>!en["n_"+x.id]).length, need=ckNeed(list);
   const sw=(checked,label,fn)=>el("label",{class:"sw"},el("input",{type:"checkbox",role:"switch",checked:checked,disabled:locked,"aria-label":label,onchange:fn}),el("span"));
   const flip=(xs,off,why)=>{ if(!needWho(()=>flip(xs,off,why))){ render(); return; } if(off&&why===undefined){ render(); return offDlg(xs,xs.length===on&&on>1,w=>flip(xs,true,w)); } xs.forEach(x=>logEntry("n_"+x.id,off?{kind:"off",list:list,unit:x.id,label:(x.name||x.text)+(list==="temps"?": not in use":": not done today"),reason:why,status:"ok"}:null,{day:day})); };
@@ -1558,7 +1560,7 @@ function homeTeam(){
 function viewHome(){
   if(lvl()>=2&&Day.on()) return Day.page();
   const h=new Date().getHours(), v={D:homeDirector,M:homeManager,C:homeChef,K:homeTeam,T:homeTeam}[role()]();
-  return [el("div",{class:"hello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),el("div",{class:"muted",text:longDate(today())}),lvl()>=2&&el("p",{class:"dayline",text:Fam.first()?"At the café: "+dayLine().replace(/^N/,"n"):dayLine()}),Quote.home()),Quote.joke(),Fam.first()&&Fam.card(),lvl()>=2&&Day.bar(),lvl()>=2&&Cal.late(),lvl()>=2&&SignOff.half(),...More.unread(),...v];
+  return [el("div",{class:"hello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),el("div",{class:"muted",text:longDate(today())}),lvl()>=2&&el("p",{class:"dayline",text:Fam.first()?"At the café: "+dayLine().replace(/^N/,"n"):dayLine()}),Quote.home()),Quote.joke(),Fam.first()&&Fam.card(),lvl()>=2&&Day.bar(),lvl()>=2&&Cal.late(),lvl()>=2&&Fridges.hint(),SignOff.half(),...More.unread(),...v];
 }
 function viewOverview(){
   if(!figs()) return [el("h2",{text:"The last 7 days"}),hiddenNote(),el("h2",{text:"Needs your attention"}),alertRows(alerts())];
@@ -1659,7 +1661,7 @@ function render(soft){
   Menu.draw(); $("tabs").prepend(el("button",{class:"bird",type:"button",tabindex:"-1","aria-hidden":"true",onclick:goHome}));
   const w=who(); $("whoBtn").replaceChildren(...(w?[el("span",{class:"av","aria-hidden":"true",text:w.name.split(/\s+/).map(p=>p[0]).slice(0,2).join("")}),el("b",null,w.name.split(" ")[0],el("span",{class:"rest",text:w.name.slice(w.name.split(" ")[0].length)})),Look.tag()].filter(Boolean):["Who’s logging?"]));
   const out=[];
-  if(S.offline) out.push(el("p",{class:"banner",text:Hub.waiting()?"No connection. "+Hub.waiting()+" change"+(Hub.waiting()>1?"s are":" is")+" waiting to save. Keep HQ open.":"No connection. What you see may be out of date."}));
+  if(S.offline&&(!S.gate||Hub.waiting())) out.push(el("p",{class:"banner",text:Hub.waiting()?"No connection. "+Hub.waiting()+" change"+(Hub.waiting()>1?"s are":" is")+" waiting to save. Keep HQ open.":"No connection. What you see may be out of date."+Kept.line()}));
   if(Hub.lost().length&&!S.gate) out.push(el("p",{class:"banner"},Hub.lost().join(" ")+" Put it in again if it’s still needed. ",el("button",{class:"btn ghost",type:"button",text:"OK",onclick:Hub.found})));
   const held=Hub.held(); if(held.length&&!S.gate) out.push(el("p",{class:"banner"},held.length+" record"+(held.length>1?"s":"")+" by "+[...new Set(held.map(q=>q.by.name))].join(" and ")+" didn’t save. They need to sign in again on this device to finish. ",w&&w.lvl>=1&&el("button",{class:"btn ghost",type:"button",text:"Throw them away",onclick:()=>confirmDlg("Throw these records away?",held.map(q=>q.by.name+": "+Hub.word(q)).join(", "),"Throw away",()=>Hub.discard())})));
   if(w&&!S.gate&&!RecipePage.on()&&(w.lvl>=2||S.tab!=="today")&&(!w.look||Fam.on())) out.push(el("button",{class:"fab",type:"button","aria-label":w.look?"Add to the home rota":w.lvl>=2?"Add something":"Quick add a job",title:w.look?"Add to the home rota":w.lvl>=2?"Add something":"Add a job",text:"+",onclick:Look.on()?()=>Fam.quick():addSomething}));
@@ -1711,28 +1713,29 @@ const Hub=(()=>{
     S.imap=new Map(S.ingredients.map(i=>[i.id,i])); S.rmap=new Map(S.recipes.map(x=>[x.id,x])); calcCache=new Map();
     /* put back anything still waiting to save, so a tick never flickers off */
     queue.forEach(q=>{ if(q.op.op!=="entry"||!sameP(q.p,now())) return; const k=q.op.day||dayKey(new Date(q.op.at)), d=S.days[k]=S.days[k]||{day:k,entries:{}}; if(q.op.data===null) takeOff(d,q.op.key,q.by.name,q.op.at||Date.now()); else d.entries[q.op.key]=Object.assign({},q.op.data,{by:q.by.name,byId:q.by.id,at:q.op.at}); });
+    Kept.keep();
   }
   function forget(){ revs=null; older=null; S.inv=null; S.invTried=false; ["files","todos","requests","tweaks","ideas","counts","deliveries","orders","suppliers","cashups","staff","sales","costs","feedback","hr","hrlog","menutests","menudone","training","people","posts","gear","tips","hols","mails","family","plan","waits","payweeks"].forEach(c=>{S[c]={};}); S.banking=null; S.bankWk=null; if(typeof Costs!=="undefined") Costs.forget(); S.costImport=null; S.prepSheet=null; if(typeof Fam!=="undefined") Fam.reset(); S.backup=null; S.hrDown=""; S.hrUrl=""; if(typeof Hr!=="undefined") Hr.leave(); if(typeof Away!=="undefined") Away.forget(); if(typeof Learn!=="undefined") Learn.forget(); }
   function online(ok){ if(S.offline===!ok) return; S.offline=!ok; render("bg"); }
   function problem(r){ /* true if it was dealt with */
     if(r.ok) return false;
-    if(r.code==="device"){ device=null; store.set("tbn-device",null); session=null; S.me=null; S.avoid.clear(); ViewAs.set(null); forget(); S.gate="pair"; closeDlg(); render(); }
+    if(r.code==="device"){ Kept.drop(); device=null; store.set("tbn-device",null); session=null; S.me=null; S.avoid.clear(); ViewAs.set(null); forget(); S.gate="pair"; closeDlg(); render(); }
     else if(r.code==="practice"&&S.as){ swap(true); toast("That person isn’t in the practice set any more, so you’re back as yourself."); return true; } /* made again on another device */
     else if(r.code==="view"&&S.view){ swap(false); }
     else if(r.code==="practice"){ S.practice=false; S.practiceMade=""; swap(null); }
-    else if(r.code==="setup"){ S.gate="setup0"; render(); }
+    else if(r.code==="setup"){ Kept.drop(); S.gate="setup0"; render(); }
     else if(r.code==="session"&&session){ session=null; S.me=null; S.avoid.clear(); ViewAs.set(null); forget(); render(); sync(); }
     toast(r.message||"Something went wrong. Try again."); return true;
   }
   async function sync(){
     if(S.gate&&S.gate!=="loading") return; const mine=epoch;
     try{ const r=await post({do:"sync",session:session,known:revs}); if(mine!==epoch||running) return; online(true); if(problem(r)) return; take(r); S.gate=null; render("bg"); }
-    catch(e){ if(mine!==epoch) return; online(false); }
+    catch(e){ if(mine!==epoch) return; online(false); if(S.gate==="loading"&&!S.me) later(); }
   }
   async function ask(body){ const mine=epoch; try{ const r=await post(Object.assign({session:session},body)); if(mine!==epoch) return null; online(true); return problem(r)?null:r; }catch(e){ toast(noNet()); return null; } }
   async function login(m,pin){
     const known=S.me?null:revs, mine=++epoch;
-    let r; try{ r=await post({do:"login",id:m.id,pin:pin,known:known}); }catch(e){ toast("No connection. Try again in a moment."); return false; }
+    let r; try{ r=await post({do:"login",id:m.id,pin:pin,known:known}); }catch(e){ online(false); toast(Kept.SORRY); return false; }
     if(mine!==epoch) return false; if(!r.ok){ if(r.code==="device") problem(r); else toast(r.message); return false; }
     if(S.me&&S.me.id!==r.me.id) forget(); S.avoid.clear(); ViewAs.set(null); session=r.session; S.me=r.me; S.figs=false; queue.forEach(q=>{ if(!q.session&&q.by.id===r.me.id) q.session=session; }); S.gate=null; take(r); keepQ(); run(); return true;
   }
@@ -1769,10 +1772,12 @@ const Hub=(()=>{
   }
   function status(){ const b=$("saving"); if(b) b.hidden=!running; }
   async function history(since,over){ /* over: days before this one are swapped for the new copy, not kept */ const r=await ask({do:"history",since:since}); if(!r) return false; older={since:since,days:r.days,deliveries:r.deliveries||{}}; S.days=Object.assign({},r.days,over?Object.fromEntries(Object.entries(S.days).filter(([k])=>k>=over)):S.days); S.deliveries=Object.assign({},older.deliveries,S.deliveries); return true; }
+  let again=0; const later=()=>{ clearTimeout(again); again=setTimeout(hello,5000); }; /* one try at a time, however often it is asked for */
   async function hello(){
+    if(S.gate!=="loading") return; clearTimeout(again); /* it opened some other way while this was waiting */
     if(!window.TBN_API){ S.gate="noapi"; render(); return; }
-    try{ const r=await post({do:"hello"}); online(true); if(!r.ok) return problem(r); if(!r.ready) S.gate="setup"; else if(!r.device) S.gate="pair"; else { S.gate="loading"; render(); await sync(); if(live().length) run(); return; } render(); }
-    catch(e){ online(false); render(); setTimeout(hello,5000); }
+    try{ const r=await post({do:"hello"}); online(true); if(!r.ok) return problem(r); if(!r.ready){ Kept.drop(); S.gate="setup"; } else if(!r.device){ Kept.drop(); S.gate="pair"; } else { S.gate="loading"; render(); await sync(); if(live().length) run(); return; } render(); }
+    catch(e){ if(S.gate!=="loading") return; online(false); render("bg"); later(); }
   }
   async function enter(body){ let r; try{ r=await post(body); }catch(e){ toast("No connection. Try again in a moment."); return false; } if(!r.ok){ toast(r.message); return false; } device=r.device; store.set("tbn-device",device); S.gate="loading"; render(); await sync(); if(r.code) codeDlg(r.code); if(live().length) run(); return true; }
   /* documents: a file goes up or comes off, and the new list comes straight back */
@@ -1782,7 +1787,7 @@ const Hub=(()=>{
     if(running){ toast("Still saving. Try again in a moment."); return false; } const mine=++epoch, was=session; let r; try{ r=await post({do:"pinSet",session:was,old:old,pin:pin}); }catch(e){ toast("No connection. Try again in a moment."); return false; }
     if(mine!==epoch) return false; epoch++; online(true); if(problem(r)) return false; session=r.session; queue.forEach(q=>{ if(q.session===was) q.session=session; }); sync(); return true;
   }
-  async function newCode(){ const r=await ask({do:"newCafeCode"}); if(!r) return null; device=r.device; store.set("tbn-device",device); return r.code; }
+  async function newCode(){ const r=await ask({do:"newCafeCode"}); if(!r) return null; Kept.drop(); device=r.device; store.set("tbn-device",device); return r.code; }
   return {save,login,newPin,lock,swap,sync,ask,docs,history,hello,enter,newCode,busyBtn:null,covers:k=>!!(older&&older.since<=k),waiting:()=>live().length,held:()=>queue.filter(q=>!q.session),word:q=>(q.op.data&&q.op.data.label)||KEEP[q.op.op].toLowerCase(),lost:()=>lost,found:()=>{ lost=[]; render(); },discard:()=>{ if(S.view){ toast(ViewAs.WHY()); return; } queue=queue.filter(q=>q.session); keepQ(); sync(); render(); }};
 })();
 function codeDlg(code){ const t=el("input",{type:"text",readonly:true,value:code,"aria-label":"Café code"}); openDlg("Your café code",[el("p",{text:"Every phone or tablet needs this once. Write it down now, because it won’t be shown again. If you lose it, make a new one in Set-up."}),t],[el("button",{class:"btn",type:"button",text:"Copy it",onclick:async()=>{ try{await navigator.clipboard.writeText(code); toast("Copied");}catch(e){t.select();} }}),el("button",{class:"btn ghost",type:"button",text:"I’ve got it",onclick:closeDlg})]); }
@@ -1793,7 +1798,8 @@ function viewGate(){
   if(S.gate==="setup"){ const k=el("input",{type:"text",autocomplete:"off"}), n=el("input",{type:"text",autocomplete:"off"}), p=el("input",{type:"password",inputmode:"numeric",autocomplete:"new-password",maxlength:"12"});
     return wrap(el("h2",{text:"First-time set-up",style:"margin:0"}),field("Set-up key",k),field("Your full name",n),Who.box("Choose your PIN, at least 6 numbers",p),gateBtn("Finish set-up",()=>Hub.enter({do:"setup",key:k.value,name:n.value,pin:p.value}))); }
   if(S.gate==="setup0"||S.gate==="noapi") return wrap(el("p",{text:"HQ isn’t connected to its Google Sheet yet."}));
-  return wrap(Quote.line(),el("p",{class:"muted",style:"text-align:center",text:"Opening HQ…"}));
+  const kept=typeof Kept!=="undefined"&&Kept.view(); if(kept) return kept; /* the first draw is before the other files have loaded */
+  return wrap(S.offline?null:Quote.line(),el("p",{class:"muted",style:"text-align:center",text:S.offline?"HQ can’t open without a connection yet, because this device has nothing kept. Read the packets, and use the paper sheet until it’s back.":"Opening HQ…"}));
 }
 S.gate="loading"; S.me=null; S.offline=false; render(); if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",()=>Hub.hello()); else Hub.hello(); /* the other files load after this one */
 setInterval(()=>{ if(!document.hidden) Hub.sync(); },60000);

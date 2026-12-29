@@ -46,11 +46,13 @@ const Alg=(()=>{
     out.push(Law.note("allergens"));
     return out;
   }
+  /* What one dish says, in words. The page for a lost connection uses the same words. */
+  const says=d=>[d.contains.length?"Contains "+names(d.contains)+(d.checked?"":", and maybe others"):!d.checked?d.may.length?"Not all its allergens are known yet":"Allergens not known yet":d.may.length?"Contains none of the 14 allergens":"None of the 14 allergens",d.may.length?"May contain "+names(d.may):""];
   function row(d,r,avoid){
     const hits=avoid.filter(k=>d.contains.includes(k)||d.may.includes(k)).map(aName);
     return el("button",{class:"row wrap",type:"button","data-dish":d.src+d.id,onclick:()=>open(d)},el("span",{class:"grow"},el("span",{class:"label",text:d.name}),
-      el("span",{class:"small muted",style:"display:block",text:d.contains.length?"Contains "+names(d.contains)+(d.checked?"":", and maybe others"):!d.checked?d.may.length?"Not all its allergens are known yet":"Allergens not known yet":d.may.length?"Contains none of the 14 allergens":"None of the 14 allergens"}),
-      d.may.length?el("span",{class:"small muted",style:"display:block",text:"May contain "+names(d.may)}):null),
+      el("span",{class:"small muted",style:"display:block",text:says(d)[0]}),
+      says(d)[1]?el("span",{class:"small muted",style:"display:block",text:says(d)[1]}):null),
       avoid.length?tag(r===2?"fail":r===1||!d.checked?"warn":"plain",r===2?"Contains "+hits.join(", "):r===1?"May contain "+hits.join(", "):d.checked?"Not in this dish":"Not checked. Read the labels"):null,
       !d.checked&&!(avoid.length&&r===0)&&tag("warn","Not checked"),d.waits.length?tag("plain","Waiting for sign-off"):null);
   }
@@ -168,5 +170,5 @@ const Alg=(()=>{
       el("h3",{text:"Dishes and ingredients"}),el("label",{class:"c"},box[0][1],"Managers can too"),el("label",{class:"c"},box[1][1],"Chefs can too"),el("h3",{text:"Cakes"}),el("label",{class:"c"},cakes[0][1],"Managers can sign off cakes"),el("label",{class:"c"},cakes[1][1],"Chefs can sign off cakes"),el("h3",{text:"Both"}),el("label",{class:"c"},own,"People can sign off a change they made themselves"),
       el("div",{class:"bar"},btnTo("Save who signs off",async()=>{ if(await saveDoc("settings","main",{algApprove:{roles:box.filter(b=>b[1].checked).map(b=>b[0]),cakes:cakes.filter(b=>b[1].checked).map(b=>b[0]),own:own.checked}})) toast("Saved"); },true))];
   }
-  return {view,open,chart,news,maySign,mine:()=>waiting().filter(canSign),waitsIn,waitFor,start,waitNote,sent,waiting,setup,refusal,past:(col,id)=>past(all().filter(x=>x.status!=="waiting"&&x.col===col&&x.item===id),"Sign-offs for this")};
+  return {secOf,SECTIONS,says,view,open,chart,news,maySign,mine:()=>waiting().filter(canSign),waitsIn,waitFor,start,waitNote,sent,waiting,setup,refusal,past:(col,id)=>past(all().filter(x=>x.status!=="waiting"&&x.col===col&&x.item===id),"Sign-offs for this")};
 })();

@@ -29,6 +29,7 @@ const Simple=(()=>{
   /* ---------- short pointers ---------- */
   /* The first time each person meets a page on this device, the steps from how-words.js show in full. After that they are behind the "How to" button. */
   function pointer(k){
+    if(k==="temps"&&Fridges.on()) k="fridges";
     const seen=store.get("tbn-shown"), id=(S.me?S.me.id:"-")+":"+k, j=How.jobs(k)[0]; if(!j||seen.includes(id)) return null;
     return el("section",{class:"howcard"},el("h3",{text:j.name||How.title(k)}),How.list(j.steps),btnTo("Got it",()=>{ store.set("tbn-shown",store.get("tbn-shown").concat(id).slice(-300)); render(); },true));
   }
@@ -120,7 +121,7 @@ const Simple=(()=>{
     const past=lvl()>=1?daysBetween(dayKey(daysAgo(7)),dayKey(daysAgo(1))).filter(d=>!dayClosed(d)).length:0, off=TIMEOFF&&lvl()>=1&&boss()?askedLeave().length:0, told=find("requests")?reqs().filter(r=>["yes","no","done","back"].includes(r.status)).length:0, heard=Ideas.news().length, jobs=todos().filter(t=>mineToo(t)&&!t.done&&t.due&&t.due<=k).length;
     const also=[...Learn.todo(),past&&["warn",past===1?"One day in the last week isn’t closed":past+" days in the last week aren’t closed",week],Tweak.news().length>0&&["warn",(S.me.priceNames||"A director")+" has answered your dish change",Tweak.openNews],told&&["warn",told===1?"You have an answer to a request":"You have answers to "+told+" requests",()=>go("home","requests")],heard&&["warn",heard===1?"You have an answer to an idea":"You have answers to "+heard+" ideas",()=>go("home","ideas")],off&&["warn",off===1?"Someone has asked for time off":off+" people have asked for time off",()=>go("team","leave")],...Counts.asked().map(l=>["warn",l.ask.by.split(" ")[0]+" has asked for the "+l.name,()=>Counts.open(l.id)]),jobs&&["warn",jobs===1?"You have 1 job today":"You have "+jobs+" jobs today",()=>go("home","todos")]].filter(Boolean);
     return [el("div",{class:"hello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),shift&&el("div",{class:"muted",text:"You’re on "+shift.s.s+" to "+shift.s.e+"."}),Quote.home()),Quote.joke(),
-      dayBar(k),Cal.late(),SignOff.half(),pointer("now"),...More.unread(),
+      dayBar(k),Cal.late(),Fridges.hint(),SignOff.half(),pointer("now"),...More.unread(),
       n.done?el("div",{class:"nextup done"},inside):el("button",{class:"nextup",type:"button",onclick:n.go},inside),
       ...checkCards(k),Urgent.card(),
       acts.length>0&&section("Needs sorting",acts.length,actionRows(),""),
@@ -229,8 +230,9 @@ const Simple=(()=>{
   }
   /* Your own questions stay on top. Other people's are folded away underneath, still there if you need to help. */
   function split(c,out){
-    const box=out.find(n=>n&&n.classList&&n.classList.contains("qs")), all=ckItems(c.list), kids=[...box.children], g={}; if(c.day!==today()||kids.length!==all.length) return;
+    const box=out.find(n=>n&&n.classList&&(n.classList.contains("qs")||n.classList.contains("frgrid"))), all=ckItems(c.list), kids=[...box.children], g={}; if(c.day!==today()||kids.length!==all.length) return;
     if(!all.some(x=>mine(c.list,x))){ out.splice(out.indexOf(box),0,el("p",{class:"banner",text:"This is usually "+whose(names(here(all.flatMap(x=>owners(c.list,x)))))+" job. You can still help."})); return; }
+    if(box.classList.contains("frgrid")) return; /* every fridge stays on the one page, whoever’s it is */
     all.forEach((x,i)=>{ if(!mine(c.list,x)){ const n=heading(c.list,[x]); (g[n]=g[n]||[]).push([x,kids[i]]); } });
     if(!Object.keys(g).length) return; const all1=out.findIndex(n=>n&&n.classList&&n.classList.contains("allin")); if(all1>=0) out.splice(all1,1); /* one switch for every fridge would turn off other people's too */
     out.splice(out.indexOf(box)+1,0,...Object.keys(g).map(n=>el("details",{class:"donebox theirs","data-k":"part"+c.list+n},el("summary",{text:partOf(n)+": "+g[n].filter(y=>did(c.list,y[0],c.day)).length+" of "+g[n].length+" done"}),el("div",{class:"qs"},g[n].map(y=>y[1])))));

@@ -8,7 +8,7 @@ const How=(()=>{
   /* The page someone is looking at, by name. null means no help here. */
   function key(){
     if(S.gate) return null; if(RecipePage.on()) return RecipePage.reading()?"recipe":"recipeedit"; if(S.tab==="home"&&document.querySelector("#main .daybar.past")) return "past";
-    if(S.tab==="today"){ const c=S.ck; if(c.page==="delivery"?(S.deliveries[c.id]||{}).done:c.page==="list"&&!canFill(c.day)) return "locked"; return c.page==="delivery"?"delivery":c.page==="review"?"review":c.page==="day"?c.close?"close":"day":c.page==="list"?QLISTS.includes(c.list)?"q":c.list==="temps"?"temps":"food":"week"; }
+    if(S.tab==="today"){ const c=S.ck; if(c.page==="delivery"?(S.deliveries[c.id]||{}).done:c.page==="list"&&!canFill(c.day)) return "locked"; return c.page==="delivery"?"delivery":c.page==="review"?"review":c.page==="day"?c.close?"close":"day":c.page==="list"?QLISTS.includes(c.list)?"q":c.list==="temps"?Fridges.on()?"fridges":"temps":"food":"week"; }
     if(!Simple.on()) return S.tab; const w=Simple.where(); /* the team has its own home page */
     return !S.me&&S.tab!=="allergens"?null:w==="home"?"now":w||S.tab;
   }
