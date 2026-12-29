@@ -66,5 +66,5 @@ const Hours=(()=>{
   const go2=()=>S.tab==="hours"?render():go("team","hours");
   /* One line for the costs page: the last real week. Totals only, and never for one person. */
   function last(){ const w=weeks()[0]; return w&&(w.people||[]).filter(p=>p.pay).length>1?{from:w.from,to:w.to,all:w.tot.all,h:w.tot.h}:null; }
-  return {view,dlg,read,last,can};
+  return {view,dlg,read,last,can,cells};
 })();
