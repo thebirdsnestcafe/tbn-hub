@@ -48,3 +48,4 @@
 /* one thing, opened */
 .fopts{display:flex;gap:.4rem;margin-bottom:.9rem} .fopt{flex:1;min-width:0;min-height:3.4rem;padding:.45rem .15rem;border:2px solid transparent;border-radius:14px;background:var(--fc,var(--sunk));color:var(--on-colour);line-height:1.15} .fopt b,.fopt span{display:block} .fopt[aria-pressed="true"]{border-color:var(--accent)} .fopt:disabled{opacity:.45} .seven{gap:.3rem} .seven .fopt{padding-inline:0;color:var(--ink)} .seven .fopt b{font-size:.92rem}
 .fextra{margin:.3rem 0 .6rem;border-top:1px solid var(--line)} .fextra>summary{min-height:2.9rem;display:flex;align-items:center;font-weight:700;cursor:pointer}
+.fdrop{padding:.8rem 1rem;margin-bottom:.8rem;border:2px dashed var(--edge);border-radius:14px} .fdrop p{margin:0 0 .4rem} .fdrop.over{background:var(--soft)}
