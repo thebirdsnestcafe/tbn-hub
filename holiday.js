@@ -36,7 +36,7 @@ const Holiday=(()=>{
         el("span",{class:"left"},el("span",{class:"num"+(x.left<-.005?" over":""),text:dayWord(x.left)}),el("span",{class:"small muted",text:fixed(h)?"left":f1(x.leftH)+" hours left"}))); };
     return [el("div",{class:"head"},el("h2",{text:"Holiday"}),el("div",{class:"bar"},btnTo("Add a month",()=>month(y),true),btnTo("Add someone",()=>add(y)),btnTo("Bring in a spreadsheet",()=>bring(y)),inYear(y).length>0&&btnTo("Print",()=>paper(y)))),
       el("p",{class:"muted",text:"Only you can see this page. 1 January to 31 December."}),yearChips(),
-      owed.length>0&&el("div",{class:"bar"},btnTo("Carry over from "+(+y-1),()=>carry(y),wait.length>0)),
+      y===years()[0]&&(owed.length>0||R.some(h=>!fixed(h)&&before(h)))&&el("div",{class:"bar"},owed.length>0&&btnTo("Carry over from "+(+y-1),()=>carry(y),wait.length>0),btnTo("Estimate "+y,()=>estimate(y))),
       el("div",{class:"sheet"},R.length?R.map(row):emptyRow("Nothing for "+y+" yet. Add a month, or bring in your spreadsheet.")),
       ...Away.schoolAge(),
       el("details",{class:"more"},el("summary",{text:"How it’s worked out"}),el("ul",null,["Hours worked in a month × 12.07% is the holiday built up. 8 hours is one day.","Left is what’s built up, plus anything carried over, minus the days taken.","Someone on fixed hours or a salary gets 5.6 weeks a year instead, up to 28 days, or more if their contract says so. That includes bank holidays. If they start or finish part-way through the year, they get their share.","Time off sick, or on maternity or other family leave, still builds up holiday. These sums don’t add it, so put it in Carried over and say why in the notes.","The law rounds each month to the nearest whole hour. Here nothing is rounded, the same as your spreadsheet. Each person’s page shows both."].map(t=>el("li",{text:t}))))];
@@ -49,6 +49,23 @@ const Holiday=(()=>{
     openDlg("Carry over from "+was,[el("p",{class:"muted",text:"This adds each person’s leftover days to "+y+". Do it once December’s hours and days off are right. If "+was+" changes afterwards, come back and do it again. It swaps the figure and never adds it twice."}),el("div",{class:"sheet"},L.map(x=>{ const n=el("div",{class:"holr"},el("label",{class:"c"},x.on,el("span",null,el("b",{text:x.h.name}),el("span",{class:"small muted",text:say(x)}))),x.d); n.style.gridTemplateColumns="minmax(0,1fr) 5.2rem"; return n; }))],
       [btnTo("Carry over",()=>{ const D=L.filter(x=>x.on.checked), w=D.find(x=>num(x.d.value)===null||Math.abs(num(x.d.value))>60); if(!D.length){ toast("Tick who to carry over for."); return; } if(w){ toast("Check the days for "+w.h.name+"."); return; }
         return send(D.map(x=>op(x.h,{whoId:x.h.id?undefined:x.h.whoId,year:y,...(!x.h.id&&fixed(x.h)?kindOf(x.h):{}),carried:num(x.d.value)})),"Carried over for "+D.length+(D.length===1?" person":" people")); },true),cancelBtn()],true);
+  }
+
+  /* A guess at a year's holiday for hourly staff, from the hours in the year before. It's only to look at: nothing here is saved or counted.
+     Someone who started part-way through is averaged over the months since. Their first month is left out when there are others, because it's usually part of one. */
+  function pace(b,six){ const H=KEY.map(k=>mo(b,k).h||0), a=H.findIndex(n=>n>0); if(a<0) return null; let from=a>0&&H.slice(a+1).some(n=>n>0)?a+1:a; if(six) from=Math.max(from,6); const n=12-from, sum=H.slice(from).reduce((t,x)=>t+x,0); return {week:sum/n*12/52,n,from}; }
+  const guess=w=>Math.min(28,w*52*RATE/100/DAY);
+  /* The year as it stands: real hours for months that have finished and have figures, the guess for the rest. With no hours at all last year, the months before someone's first hours count as nothing, and so do finished months while there are none.
+     set is what to type into RotaCloud: with what was carried over, rounded down to half a day so nobody is promised too much. */
+  function allowance(h,w,fresh){ const y=h.start.slice(0,4), t=today(), done=y<t.slice(0,4)?12:y>t.slice(0,4)?0:+t.slice(5,7)-1, H=KEY.map(k=>mo(h,k).h), first=H.findIndex(n=>n>0); let real=0, n=0, hours=0; H.forEach((v,i)=>{ if(i<done&&v!=null){ hours+=v; real+=v; n++; } else if(!(fresh&&i<(first<0?done:first))) hours+=w*52/12; });
+    const built=Math.min(28,hours*RATE/100/DAY), c=h.carried==null?0:h.carried; return {built,real,n,carried:c,set:Math.floor((built+c)*2+1e-9)/2}; }
+  function estimate(y){
+    const was=String(+y-1), by=el("select",null,[["","All of "+was],["6","The last 6 months of "+was]].map(([v,t])=>el("option",{value:v,text:t}))), box=el("div",{class:"sheet"}), L=listed(y).filter(h=>!fixed(h)&&!h.left), cols="minmax(0,1fr) 5.2rem 5rem", grid=n=>{ n.style.gridTemplateColumns=cols; return n; };
+    const draw=()=>box.replaceChildren(...L.map(h=>{ const b=before(h), p=b&&!fixed(b)?pace(b,by.value==="6"):null, w=inp(p?r2(p.week):null,"Hours a week for "+h.name), out=el("b",{class:"num"}), why=el("span",{class:"small muted"}), look=()=>{ const n=num(w.value), good=n!==null&&n>=0&&n<=168, x=good?allowance(h,n,!p):null, o=h.carried==null?over(h):0; out.textContent=x?days2(x.set):"–";
+        why.textContent=(p?f1(p.week*52/12)+" hours a month in "+was+(p.n<12&&by.value!=="6"||p.n<6?", from only "+p.n+(p.n===1?" month":" months"):"")+". ":"No hours in "+was+". Type what you expect. ")+(x?"Builds up about "+f2(x.built)+(x.n?", with "+f2(x.real)+" real hours so far":"")+(x.carried?", plus "+f2(x.carried)+" carried over":"")+". ":"")+(o>0?"The "+f2(o)+" left from "+was+" isn’t in this until you carry it over.":o<0?days2(-o)+" too many taken in "+was+", and not taken off this until you carry it over.":"")+(p&&mo(b,"12").h==null?" December "+was+" has no hours yet, so this comes out low.":""); }; w.addEventListener("input",look); look();
+      out.style.textAlign="right"; why.style.gridColumn="1/-1"; return grid(el("div",{class:"holr"},el("b",{text:h.name}),w,out,why)); }));
+    by.addEventListener("change",draw); draw();
+    openDlg("Estimate "+y,[el("p",{class:"muted",text:"What to set as each person’s allowance in RotaCloud for "+y+", if their hours stay like "+was+". Come back at the end of each month: once a month’s hours are in, the real ones take the place of the guess. Nothing here is saved or changes anyone’s holiday."}),field("Based on",by),grid(el("div",{class:"holh"},["Name","Hours a week","Allowance"].map((t,i)=>el("span",{class:i?"r":"",text:t})))),box,el("p",{class:"small muted",text:"Hours a week × 52 × 12.07%, at 8 hours a day, up to 28 days, plus anything carried over. Rounded down to half a day, so nobody is promised too much. People on fixed hours or a salary aren’t here, because theirs is already set."})],[btnTo("Print",()=>window.print()),el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})],true);
   }
 
   /* One month, everyone at once */
@@ -117,5 +134,5 @@ const Holiday=(()=>{
     yr.addEventListener("change",()=>{ if(L.length) state(); }); go.disabled=true;
     openDlg("Bring in a spreadsheet",[el("p",{class:"muted",text:"Pick your holiday spreadsheet as an Excel file, with one sheet for each person. It’s read on this device, and nothing is saved until you press the button."}),field("The file",file),field("Which year",yr),out],[go,cancelBtn()],true);
   }
-  return {view,sums,left:h=>dayWord(sums(h).left),person,readSheet,sheets};
+  return {view,sums,pace,guess,allowance,left:h=>dayWord(sums(h).left),person,readSheet,sheets};
 })();
