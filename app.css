@@ -494,7 +494,7 @@ a.btn{text-decoration:none}
 .fhol{display:flex;flex-wrap:wrap;align-items:end;gap:.6rem;margin-bottom:.6rem} .fhol .f{flex:1;min-width:9rem} .ftalk{margin:.4rem 0;padding:.5rem .8rem;border-radius:12px;background:var(--sunk);overflow-wrap:anywhere} .ftalk.me{background:var(--soft);color:var(--soft-ink)} .ftalk span{display:block}
 
 /* view-only sign-ins */
-.looktag{margin-left:.5rem;flex:none} .lookline{display:none;margin:0 0 .6rem} @media (max-width:43.74rem){.looktag{display:none} .lookline{display:block}}
+.looktag{margin-left:.5rem;flex:none} .lookline{display:none;margin:0 0 .6rem} @media (max-width:43.74rem){.looktag{display:none} .lookline{display:block}} .lookfoot{margin:1.2rem 0 0;text-align:center}
 /* allergens page: a row of buttons, one section at a time */
 .algtabs{margin:.8rem 0 1rem} .algtabs .chip{display:inline-flex;align-items:center;gap:.45rem} .algtabs .chip[aria-pressed="true"] .count{background:var(--accent-ink);color:var(--accent)} .algtabs .count.due{background:var(--yolk-bg);color:var(--yolk-ink)}
 .algavoid{margin:0 0 1rem;border:1px solid var(--line);border-radius:18px;background:var(--surface)} .algavoid>summary::-webkit-details-marker{display:none} .algavoid>summary{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.2rem 1rem;padding:.8rem 1.1rem;font-weight:700;cursor:pointer} .algavoid>.chips{padding:0 1.1rem 1.1rem}

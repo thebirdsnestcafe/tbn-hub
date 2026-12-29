@@ -36,5 +36,6 @@ const Look=(()=>{
   new MutationObserver(soon).observe(document.body,{childList:true,subtree:true});
   const tag=()=>on()?el("span",{class:"tag plain looktag",text:asks()?"Needs approval":"View only"}):null;
   const line=()=>on()?el("div",{class:"lookline"},el("span",{class:"tag plain",text:asks()?"Changes need approval":"View only"})):null; /* a phone has no room for it beside the name */
-  return {on,asks,may,tag,line,WHY,why};
+  const foot=()=>asks()?el("div",{class:"lookfoot"},el("span",{class:"tag plain",text:"Changes need approval"})):null; /* the same words again at the end of each page, on every screen */
+  return {on,asks,may,tag,line,foot,WHY,why};
 })();

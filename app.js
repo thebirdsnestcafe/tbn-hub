@@ -1671,7 +1671,7 @@ function render(soft){
   const eye=$("figBtn"), dir=!!w&&!S.gate&&lvl()>=2; eye.hidden=!dir; eye.setAttribute("aria-label",S.figs?"Hide figures":"Show figures"); eye.title=S.figs?"Hide figures":"Show figures"; eye.lastElementChild.textContent=S.figs?"Hide figures":"Show figures"; eye.classList.toggle("on",!!S.figs); document.body.dataset.figs=figs()?"":"off";
   document.body.dataset.gate=S.gate||""; document.body.dataset.practice=S.practice?"on":""; document.body.dataset.view=S.view?"on":""; Try.bar(); if(typeof Bell!=="undefined") Bell.draw();
   const v=S.gate?viewGate():RecipePage.view()||Simple.view()||VIEWS[S.tab]();
-  const y=window.scrollY; const unfolded=[...document.querySelectorAll("#main details[data-k]")].map(d=>[d.dataset.k,d.open]); $("main").replaceChildren(...[out,v].flat(4).filter(Boolean)); window.scrollTo(0,y);
+  const y=window.scrollY; const unfolded=[...document.querySelectorAll("#main details[data-k]")].map(d=>[d.dataset.k,d.open]); $("main").replaceChildren(...[out,v,w&&!S.gate?Look.foot():null].flat(4).filter(Boolean)); window.scrollTo(0,y);
   document.querySelectorAll("#main details[data-k]").forEach(d=>{ const o=unfolded.find(x=>x[0]===d.dataset.k); if(o) d.open=o[1]; }); /* what was folded open stays open */
   How.put(); Art.top();
 }
