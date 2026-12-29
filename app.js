@@ -1204,7 +1204,7 @@ function viewSuppliers(){
 /* RotaCloud's own colour for each role. The names are in app.css as rc-1 to rc-8. Two of them share a colour in RotaCloud too. A role that isn't here, or a shift typed in by hand, stays teal. */
 const ROLECOL={"kitchen":1,"floor":2,"host":3,"coffee machine":4,"table clearer/runner":5,"potwash":6,"admin":7,"floor lead & support":8,"ipad server":8}, roleCls=a=>{ const k=String(a||"").toLowerCase().replace(/\s+/g," ").trim(), n=Object.prototype.hasOwnProperty.call(ROLECOL,k)&&ROLECOL[k]; return n?" rc rc-"+n:""; };
 /* A day with two roles shows each part in its own colour */
-const shiftBits=(s,txt)=>{ if(!s||!s.s) return [txt]; const P=(s.parts||[]).filter(p=>p.a); return P.length?s.parts.map(p=>el("span",{class:"on"+roleCls(p.a)},p.s+"–"+p.e,p.a&&el("span",{class:"area",text:p.a}))):[el("span",{class:"on"},txt)]; };
+const shiftBits=(s,txt)=>{ if(!s||!s.s) return [txt==="Holiday"?el("span",{class:"hol",text:txt}):txt]; const P=(s.parts||[]).filter(p=>p.a); return P.length?s.parts.map(p=>el("span",{class:"on"+roleCls(p.a)},p.s+"–"+p.e,p.a&&el("span",{class:"area",text:p.a}))):[el("span",{class:"on"},txt)]; };
 function viewRota(){
   const mon=mondayOf(daysAgo(-7*S.week)), wk=dayKey(mon), sh=(S.rota[wk]||{}).shifts||{}, mgr=boss(), dir=lvl()>=2;
   const end=new Date(mon); end.setDate(end.getDate()+6);
@@ -1215,11 +1215,11 @@ function viewRota(){
   if(!S.team.length){ out.push(el("div",{class:"sheet"},el("div",{class:"empty",text:"Add the team first, under HR, Staff profiles."}))); return out; }
   out.push(RotaIn.undoLine(wk));
   let total=0,cost=0;
-  const body=S.team.map(m=>{ let h=0; const cells=DAYS.map((d,idx)=>{ const off=onLeave(m.id,dayKey(new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+idx))); const s=off?null:(sh[m.id]||{})[idx]; h+=shiftHours(s); const txt=off?"Holiday":s&&s.off?"Time off":s&&s.s?s.s+"–"+s.e:"Off", ar=s&&s.parts?shiftAreas(s):"";
+  const body=S.team.map(m=>{ let h=0; const cells=DAYS.map((d,idx)=>{ const off=onLeave(m.id,dayKey(new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+idx))); const s=off?null:(sh[m.id]||{})[idx]; h+=shiftHours(s); const txt=off||s&&s.off?"Holiday":s&&s.s?s.s+"–"+s.e:"Off", ar=s&&s.parts?shiftAreas(s):"";
       return el("td",null,mgr?el("button",{type:"button",class:s&&s.s?"shift":"","aria-label":m.name+" "+d+" "+txt+(ar?" "+ar:""),onclick:()=>shiftDlg(wk,m,idx)},shiftBits(s,txt)):el("div",{class:s&&s.s?"shift":"muted"},shiftBits(s,txt))); });
     total+=h; cost+=h*((S.staff[m.id]||{}).rate||0);
     return el("tr",null,el("td",null,m.name),cells,el("td",null,r2(h)+" h")); });
-  out.push(el("div",{class:"scroll"},el("table",{class:"rota"},el("thead",null,el("tr",null,el("th",{text:"Name"}),DAYS.map(d=>el("th",{text:d})),el("th",{text:"Hours"}))),el("tbody",null,body))));
+  out.push(el("div",{class:"scroll"},el("table",{class:"rota"},el("thead",null,el("tr",null,el("th",{text:"Name"}),DAYS.map((d,i)=>{ const k=addDays(wk,i); return el("th",{class:k===today()?"now":null,"aria-label":longDate(k),text:d+" "+(+k.slice(8))}); }),el("th",{text:"Hours"}))),el("tbody",null,body))));
   out.push(el("p",{class:"muted",text:r2(total)+" hours planned after breaks"+(dir?", about "+cash(cost)+" in wages.":".")}));
   if(mgr){ const prev=new Date(mon); prev.setDate(prev.getDate()-7); const pk=dayKey(prev);
     if(S.rota[pk]&&!S.rota[wk]) out.push(el("div",{class:"bar"},el("button",{class:"btn ghost",type:"button",text:"Copy last week’s rota",onclick:async()=>{ if(await saveDoc("rota",wk,{week:wk,shifts:JSON.parse(JSON.stringify(S.rota[pk].shifts||{}))})) toast("Copied"); }}))); }
