@@ -22,17 +22,33 @@ const Holiday=(()=>{
   /* everyone who could have figures that year: those with a record, then the team */
   const crew=y=>{ const R=inYear(y); return R.concat(S.team.filter(m=>m.role!=="Director"&&!R.some(h=>h.whoId===m.id)).map(m=>{ const was=inYear(String(+y-1)).find(h=>h.whoId===m.id); return Object.assign({whoId:m.id,name:m.name,start:y+"-01-01",how:"month",built:[]},was&&fixed(was)&&!was.left?{how:"fixed",week:was.week,contract:was.contract}:{}); })).sort((a,b)=>a.name.localeCompare(b.name)); };
 
+  /* Last year's record for someone on the team now, and what it left them. Someone who had finished by then has nothing to bring over. */
+  const before=h=>{ const y=h.start.slice(0,4); return h.whoId&&S.team.some(m=>m.id===h.whoId)?inYear(String(+y-1)).find(x=>x.whoId===h.whoId&&!x.left)||null:null; };
+  const over=h=>{ const b=before(h); return b?r2(sums(b).left):0; };
+  /* The newest year lists the whole team from the start. Earlier years only list who has a record. */
+  const listed=y=>crew(y).filter(h=>h.id||fixed(h)||(y===years()[0]&&!inYear(String(+y-1)).some(x=>x.whoId===h.whoId&&x.left)));
+
   function yearChips(){ const n=pickChips(years().map(k=>[k,k])); n.classList.add("holyears"); return n; }
 
   function view(){
-    const y=S.cat=yearNow(), R=crew(y).filter(h=>h.id||fixed(h)), row=h=>{ const x=sums(h);
-      return el("button",{class:"row",type:"button",onclick:()=>person(h)},el("span",{class:"grow"},el("span",{class:"label",text:h.name}),el("div",{class:"small muted",text:(fixed(h)?f1(x.days)+" days for the year, fixed hours or salary. Taken ":"Built up "+f1(x.days)+" from "+f2(x.hours)+" hours. Taken ")+f1(x.taken)+"."+(h.carried?" Carried over "+f1(h.carried)+".":"")}),h.left&&el("span",{class:"tag plain",text:"Finished "+niceDate(h.left)})),
+    const y=S.cat=yearNow(), R=listed(y), owed=R.filter(h=>over(h)), wait=owed.filter(h=>h.carried==null), row=h=>{ const x=sums(h), o=h.carried==null?over(h):0;
+      return el("button",{class:"row",type:"button",onclick:()=>person(h)},el("span",{class:"grow"},el("span",{class:"label",text:h.name}),el("div",{class:"small muted",text:(fixed(h)?f1(x.days)+" days for the year, fixed hours or salary. Taken ":"Built up "+f1(x.days)+" from "+f2(x.hours)+" hours. Taken ")+f1(x.taken)+"."+(h.carried?" Carried over "+f1(h.carried)+".":"")}),o!==0&&el("div",{class:"small",text:o>0?days2(o)+" left from "+(+y-1)+", not carried over yet":days2(-o)+" too many taken in "+(+y-1)}),h.left&&el("span",{class:"tag plain",text:"Finished "+niceDate(h.left)})),
         el("span",{class:"left"},el("span",{class:"num"+(x.left<-.005?" over":""),text:dayWord(x.left)}),el("span",{class:"small muted",text:fixed(h)?"left":f1(x.leftH)+" hours left"}))); };
-    return [el("div",{class:"head"},el("h2",{text:"Holiday"}),el("div",{class:"bar"},btnTo("Add a month",()=>month(y),true),btnTo("Add someone",()=>add(y)),btnTo("Bring in a spreadsheet",()=>bring(y)),R.length>0&&btnTo("Print",()=>paper(y)))),
+    return [el("div",{class:"head"},el("h2",{text:"Holiday"}),el("div",{class:"bar"},btnTo("Add a month",()=>month(y),true),btnTo("Add someone",()=>add(y)),btnTo("Bring in a spreadsheet",()=>bring(y)),inYear(y).length>0&&btnTo("Print",()=>paper(y)))),
       el("p",{class:"muted",text:"Only you can see this page. 1 January to 31 December."}),yearChips(),
+      owed.length>0&&el("div",{class:"bar"},btnTo("Carry over from "+(+y-1),()=>carry(y),wait.length>0)),
       el("div",{class:"sheet"},R.length?R.map(row):emptyRow("Nothing for "+y+" yet. Add a month, or bring in your spreadsheet.")),
       ...Away.schoolAge(),
       el("details",{class:"more"},el("summary",{text:"How it’s worked out"}),el("ul",null,["Hours worked in a month × 12.07% is the holiday built up. 8 hours is one day.","Left is what’s built up, plus anything carried over, minus the days taken.","Someone on fixed hours or a salary gets 5.6 weeks a year instead, up to 28 days, or more if their contract says so. That includes bank holidays. If they start or finish part-way through the year, they get their share.","Time off sick, or on maternity or other family leave, still builds up holiday. These sums don’t add it, so put it in Carried over and say why in the notes.","The law rounds each month to the nearest whole hour. Here nothing is rounded, the same as your spreadsheet. Each person’s page shows both."].map(t=>el("li",{text:t}))))];
+  }
+
+  /* What everyone has left goes into the new year together. Nothing moves until this is saved, and saving again puts the newer figure in place of the old one. */
+  function carry(y){
+    const was=String(+y-1), L=listed(y).filter(h=>over(h)).map(h=>{ const n=over(h), on=el("input",{type:"checkbox",checked:h.carried==null&&n>0,"aria-label":"Carry over for "+h.name}), d=el("input",{type:"text",inputmode:"decimal",autocomplete:"off",value:String(n),"aria-label":"Days to carry over for "+h.name}); d.addEventListener("input",()=>{ on.checked=true; }); return {h,n,on,d}; });
+    const say=x=>(x.n>0?days2(x.n)+" left"+(fixed(before(x.h))?"":", "+f2(x.n*DAY)+" hours"):days2(-x.n)+" too many taken. Tick to take it off "+y)+(x.h.carried!=null?". Already carried over: "+f2(x.h.carried)+(Math.abs(x.h.carried-x.n)>.005?", so tick to change it":""):"")+".";
+    openDlg("Carry over from "+was,[el("p",{class:"muted",text:"This adds each person’s leftover days to "+y+". Do it once December’s hours and days off are right. If "+was+" changes afterwards, come back and do it again. It swaps the figure and never adds it twice."}),el("div",{class:"sheet"},L.map(x=>{ const n=el("div",{class:"holr"},el("label",{class:"c"},x.on,el("span",null,el("b",{text:x.h.name}),el("span",{class:"small muted",text:say(x)}))),x.d); n.style.gridTemplateColumns="minmax(0,1fr) 5.2rem"; return n; }))],
+      [btnTo("Carry over",()=>{ const D=L.filter(x=>x.on.checked), w=D.find(x=>num(x.d.value)===null||Math.abs(num(x.d.value))>60); if(!D.length){ toast("Tick who to carry over for."); return; } if(w){ toast("Check the days for "+w.h.name+"."); return; }
+        return send(D.map(x=>op(x.h,{whoId:x.h.id?undefined:x.h.whoId,year:y,...(!x.h.id&&fixed(x.h)?kindOf(x.h):{}),carried:num(x.d.value)})),"Carried over for "+D.length+(D.length===1?" person":" people")); },true),cancelBtn()],true);
   }
 
   /* One month, everyone at once */
