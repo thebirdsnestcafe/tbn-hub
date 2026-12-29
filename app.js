@@ -897,7 +897,7 @@ function qCard(q,a,set,locked,needText){
 const draftStore=()=>{ try{ S.draft?Dev.setItem("tbn-draft",JSON.stringify(S.draft)):Dev.removeItem("tbn-draft"); }catch(e){} };
 try{ const d=JSON.parse(Dev.getItem("tbn-draft")||"null"); if(d&&d.key&&d.a&&d.at>Date.now()-7*864e5) S.draft=d; }catch(e){}
 const draftFor=key=>S.draft&&S.draft.key===key?S.draft.a:{};
-function answer(key,info,id,v,redraw){ if(!needWho(()=>answer(key,info,id,v,redraw))) return; if(S.draft&&othersDraft()){ const again=()=>answer(key,info,id,v,redraw); return askDraft(S.draft.key===key?again:async()=>{ if(await saveDraft(true)) again(); }); } if(!S.draft||S.draft.key!==key) S.draft=Object.assign({key:key,a:{}},info); S.draft.at=Date.now(); S.draft.a[id]=v; if(S.me) S.draft.by={id:S.me.id,name:S.me.name}; draftStore(); if(redraw) render(); }
+function answer(key,info,id,v,redraw){ if(!needWho(()=>answer(key,info,id,v,redraw))) return; if(S.draft&&othersDraft()){ const again=()=>answer(key,info,id,v,redraw); return askDraft(S.draft.key===key?again:async()=>{ if(await saveDraft(true)) again(); }); } if(S.draft&&S.draft.key!==key) return askOwn(); if(!S.draft) S.draft=Object.assign({key:key,a:{}},info); S.draft.at=Date.now(); S.draft.a[id]=v; if(S.me) S.draft.by={id:S.me.id,name:S.me.name}; draftStore(); if(redraw) render(); }
 /* Answers somebody else left without saving. They'd go down under the wrong name, so whoever is here now has to say what to do with them first. */
 const othersDraft=()=>{ const d=S.draft; return !!(d&&d.by&&S.me&&d.by.id!==S.me.id); };
 function askDraft(then){
@@ -906,11 +906,20 @@ function askDraft(then){
     el("button",{class:"btn",type:"button",text:"I’ve checked, keep "+(n===1?"it":"them"),onclick:()=>{ d.by={id:S.me.id,name:S.me.name}; draftStore(); closeDlg(); render(true); if(then) then(); }}),
     el("button",{class:"btn quiet",type:"button",text:"Clear "+(n===1?"it":"them"),onclick:()=>{ S.draft=null; draftStore(); closeDlg(); render(true); }})]);
 }
+/* Your own answers on another list, typed and never saved, such as when the phone closed HQ. Starting a new list would wipe them, so they are saved, finished or cleared first. */
+function askOwn(){
+  const d=S.draft, n=Object.keys(d.a).length, them=n===1?"it":"them", open=()=>{ S.ck=d.delivery?{page:"delivery",id:d.delivery}:{page:"list",day:d.day,list:d.list}; closeDlg(); render(); window.scrollTo(0,0); };
+  openDlg("You didn’t save",el("p",{text:"You filled in "+n+(n===1?" answer":" answers")+(d.list?" on "+((Simple.on()?Simple.nameOf(d.list):CK[d.list])||"a checklist"):" on a delivery")+" and didn’t press Save."}),[
+    el("button",{class:"btn",type:"button",text:"Save "+them,onclick:async()=>{ const bad=Object.keys(d.a).map(id=>badAnswer(d,id,d.a[id])).find(Boolean); if(bad||otherSay(d)){ open(); toast(bad||"Check these, then press Save."); return; } closeDlg(); if(await saveDraft(true)){ toast("Saved. Now carry on."); render(); } }}),
+    el("button",{class:"btn quiet",type:"button",text:"Go back to "+them,onclick:open}),
+    el("button",{class:"btn quiet",type:"button",text:"Clear "+them,onclick:()=>{ S.draft=null; draftStore(); closeDlg(); render(true); }})]);
+}
 function questions(list,key,info,saved,locked){
   const mine=draftFor(key);
   return el("div",{class:"qs"},ckItems(list).map(q=>qCard(q,mine[q.id]||saved(q.id),(v,redraw)=>answer(key,info,q.id,v,redraw),locked,list==="deep")));
 }
-const saveBtn=()=>S.draft?el("button",{class:"btn savefab",type:"button",text:"Save",onclick:()=>saveDraft()}):null;
+/* Save is always there to see on a list that still has something to answer, pale until there is something to save */
+const saveBtn=left=>S.draft||left?el("button",{class:"btn savefab"+(S.draft?"":" idle"),type:"button",text:"Save",onclick:()=>S.draft?saveDraft():toast("Nothing to save yet. Answer a question first.")}):null;
 const badAnswer=(d,id,v)=>v.s==="fail"&&!(DayGaps.says(v.d)&&DayGaps.says(v.x))?"For each “No”, say what’s wrong and what needs doing, in words.":d.list==="deep"&&v.s==="ok"&&!v.d.trim()?"Say what was deep cleaned.":"";
 /* Answers in the draft that would take the place of one somebody else has already given */
 function otherSay(d){ if(d.delivery||!who()) return ""; const en=enOf(d.day), E=Object.keys(d.a).filter(id=>!badAnswer(d,id,d.a[id])).map(id=>[d.a[id],en["c_"+id]]).filter(([v,e])=>e&&e.byId!==who().id&&(e.status||"ok")!==v.s).map(x=>x[1]); if(!E.length) return "";
@@ -945,7 +954,7 @@ function listPage(c){
   const {day,list}=c, so=dayClosed(day), locked=!canFill(day), sub=longDate(day)+(so?" · closed":""), en=enOf(day);
   const top=Law.under(crumb(Simple.on()?Simple.nameOf(list):CK[list],sub,()=>openDay(day),!!so),list);
   if(QLISTS.includes(list)){ const saved=id=>{const e=en["c_"+id]; return e?{s:e.status||"ok",d:e.reason||"",x:e.action||"",by:e.by,at:e.at}:null;};
-    return [top,list==="deep"&&Deep.top(),questions(list,day+"/"+list,{day:day,list:list},saved,locked),saveBtn()]; }
+    return [top,list==="deep"&&Deep.top(),questions(list,day+"/"+list,{day:day,list:list},saved,locked),saveBtn(!locked&&ckItems(list).some(q=>!saved(q.id)))]; }
   if(list==="temps"&&!locked&&Fridges.on()) return [top,...Fridges.page(day)];
   const food=EXTRA.includes(list), its=ckItems(list), on=its.filter(x=>!en["n_"+x.id]).length, need=ckNeed(list);
   const sw=(checked,label,fn)=>el("label",{class:"sw"},el("input",{type:"checkbox",role:"switch",checked:checked,disabled:locked,"aria-label":label,onchange:fn}),el("span"));
@@ -1009,7 +1018,7 @@ function deliveryPage(c){
   const d=S.deliveries[c.id]; if(!d) return [crumb("Delivery",null,openWeek),el("p",{class:"muted",text:"Pick your name to see this delivery."})];
   const by={}; (d.answers||[]).forEach(a=>{by[a.id]=a;}); const top=Law.under(crumb(d.supplier,stamp(d.by,d.at)+(d.done?" · finished":""),openWeek,d.done),"delivery");
   if(d.done) return [top,el("div",{class:"qs"},d.answers.map(a=>qCard({text:a.t},a,()=>{},true)))];
-  return [top,questions("delivery","delivery/"+c.id,{delivery:c.id,list:"delivery"},id=>by[id]||null,false),saveBtn()];
+  return [top,questions("delivery","delivery/"+c.id,{delivery:c.id,list:"delivery"},id=>by[id]||null,false),saveBtn(ckItems("delivery").some(q=>!by[q.id]))];
 }
 /* ----- signing off ----- */
 const ANS={yes:"Yes",no:"No",na:"Not applicable"};
@@ -1192,6 +1201,10 @@ function viewSuppliers(){
 }
 
 /* ---------- views: team ---------- */
+/* RotaCloud's own colour for each role. The names are in app.css as rc-1 to rc-8. Two of them share a colour in RotaCloud too. A role that isn't here, or a shift typed in by hand, stays teal. */
+const ROLECOL={"kitchen":1,"floor":2,"host":3,"coffee machine":4,"table clearer/runner":5,"potwash":6,"admin":7,"floor lead & support":8,"ipad server":8}, roleCls=a=>{ const k=String(a||"").toLowerCase().replace(/\s+/g," ").trim(), n=Object.prototype.hasOwnProperty.call(ROLECOL,k)&&ROLECOL[k]; return n?" rc rc-"+n:""; };
+/* A day with two roles shows each part in its own colour */
+const shiftBits=(s,txt)=>{ if(!s||!s.s) return [txt]; const P=(s.parts||[]).filter(p=>p.a); return P.length?s.parts.map(p=>el("span",{class:"on"+roleCls(p.a)},p.s+"–"+p.e,p.a&&el("span",{class:"area",text:p.a}))):[el("span",{class:"on"},txt)]; };
 function viewRota(){
   const mon=mondayOf(daysAgo(-7*S.week)), wk=dayKey(mon), sh=(S.rota[wk]||{}).shifts||{}, mgr=boss(), dir=lvl()>=2;
   const end=new Date(mon); end.setDate(end.getDate()+6);
@@ -1203,7 +1216,7 @@ function viewRota(){
   out.push(RotaIn.undoLine(wk));
   let total=0,cost=0;
   const body=S.team.map(m=>{ let h=0; const cells=DAYS.map((d,idx)=>{ const off=onLeave(m.id,dayKey(new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+idx))); const s=off?null:(sh[m.id]||{})[idx]; h+=shiftHours(s); const txt=off?"Holiday":s&&s.off?"Time off":s&&s.s?s.s+"–"+s.e:"Off", ar=s&&s.parts?shiftAreas(s):"";
-      return el("td",null,mgr?el("button",{type:"button",class:s&&s.s?"on":"","aria-label":m.name+" "+d+" "+txt+(ar?" "+ar:""),onclick:()=>shiftDlg(wk,m,idx)},txt,ar&&el("span",{class:"area",text:ar})):el("span",{class:s&&s.s?"on":"muted"},txt,ar&&el("span",{class:"area",text:ar}))); });
+      return el("td",null,mgr?el("button",{type:"button",class:s&&s.s?"shift":"","aria-label":m.name+" "+d+" "+txt+(ar?" "+ar:""),onclick:()=>shiftDlg(wk,m,idx)},shiftBits(s,txt)):el("div",{class:s&&s.s?"shift":"muted"},shiftBits(s,txt))); });
     total+=h; cost+=h*((S.staff[m.id]||{}).rate||0);
     return el("tr",null,el("td",null,m.name),cells,el("td",null,r2(h)+" h")); });
   out.push(el("div",{class:"scroll"},el("table",{class:"rota"},el("thead",null,el("tr",null,el("th",{text:"Name"}),DAYS.map(d=>el("th",{text:d})),el("th",{text:"Hours"}))),el("tbody",null,body))));
@@ -1673,7 +1686,7 @@ function render(soft){
   const v=S.gate?viewGate():RecipePage.view()||Simple.view()||VIEWS[S.tab]();
   const y=window.scrollY; const unfolded=[...document.querySelectorAll("#main details[data-k]")].map(d=>[d.dataset.k,d.open]); $("main").replaceChildren(...[out,v,w&&!S.gate?Look.foot():null].flat(4).filter(Boolean)); window.scrollTo(0,y);
   document.querySelectorAll("#main details[data-k]").forEach(d=>{ const o=unfolded.find(x=>x[0]===d.dataset.k); if(o) d.open=o[1]; }); /* what was folded open stays open */
-  How.put(); Art.top();
+  How.put(); Art.top(); if(typeof Stay!=="undefined") Stay.put();
 }
 $("whoBtn").addEventListener("click",()=>guard(()=>pickWho()));
 const goHome=()=>{ Day.reset(); if(Simple.on()&&S.me) Simple.home(); else go(S.me?"home":"kitchen",S.me?"home":"today"); };

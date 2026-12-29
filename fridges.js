@@ -38,14 +38,14 @@ const Fridges=(()=>{
   }
 
   function page(day){
-    const D=mine(day), units=S.units, w=who(), boxes=[], count=el("p",{class:"frcount","aria-live":"polite"}), slot=el("div"), head=el("div",{class:"frhead"},count); requestAnimationFrame(()=>{ const t=document.querySelector(".top"); if(t) head.style.top=t.offsetHeight+"px"; });
+    const D=mine(day), units=S.units, w=who(), boxes=[], count=el("p",{class:"frcount","aria-live":"polite"}), slot=el("div"), head=el("div",{class:"frhead"},count);
     const others=Object.entries(all()).filter(([id,p])=>(!w||id!==w.id)&&p.days[day]).map(([,p])=>{ const n=Object.keys(p.days[day].a).length; return p.name.split(" ")[0]+" typed "+n+(n===1?" number":" numbers")+" here and hasn’t saved "+(n===1?"it":"them")+". Only "+p.name.split(" ")[0]+" can save "+(n===1?"it":"them")+"."; });
     const edit=(u,k,v)=>{ change(who(),day,b=>{ const a=b.a[u.id]=Object.assign({},b.a[u.id]); a[k]=v; if(k!=="did"||!a.at) a.at=Date.now(); }); };
     function tally(){
       const T=new Set(typed(day).map(u=>u.id)), need=inUse(day).filter(u=>due(u,day)), blank=need.filter(u=>!T.has(u.id)).length, r1=inUse(day).flatMap(u=>{ const r=readings("temps",u.id,day); return r.length&&DayGaps.rounds(r.map(e=>e.at))<2?[r[0].at+DayGaps.APART]:[]; }).sort((a,b)=>a-b);
       const warm=inUse(day).filter(u=>{ const r=readings("temps",u.id,day); return r.length&&r[r.length-1].status!=="ok"&&!T.has(u.id); }).length, redo=warm===1?"1 is outside its target. Check it again":warm+" are outside their target. Check them again";
-      count.textContent=!inUse(day).length?"Every one is marked as not in use":need.length?(blank?blank+" left to fill in":"All filled in. Now press Save"):T.size?"Now press Save":warm?redo:r1.length?"All done for now. The second check counts from "+time(r1[0]):"Both checks are done"; count.classList.toggle("ok",!blank&&(T.size>0||!warm));
-      slot.replaceChildren(...(T.size?[el("button",{class:"btn savefab",type:"button",text:"Save "+T.size+(T.size===1?" temperature":" temperatures"),onclick:()=>save(day)})]:[]));
+      count.textContent=!inUse(day).length?"Every one is marked as not in use":need.length?(blank?blank+" left to fill in":"All filled in. Now press Save"):T.size?"Now press Save":warm?redo:r1.length?"All done for now. The second check counts from "+time(r1[0]):"Both checks are done"; count.dataset.short=need.length?(blank?blank+" left":"All filled in"):T.size?"Press Save":warm?warm+" to recheck":"Done"; count.classList.toggle("ok",!blank&&(T.size>0||!warm)); if(typeof Stay!=="undefined") Stay.tell();
+      slot.replaceChildren(...(T.size?[el("button",{class:"btn savefab",type:"button",text:"Save "+T.size+(T.size===1?" temperature":" temperatures"),onclick:()=>save(day)})]:need.length||warm?[el("button",{class:"btn savefab idle",type:"button",text:"Save",onclick:()=>save(day)})]:[]));
     }
     const next=from=>{ const i=boxes.indexOf(from), n=boxes.slice(i+1).find(b=>!b.closest("[hidden]")&&(b.dataset.did!==undefined||!b.value)); if(n){ n.focus(); n.scrollIntoView({block:"center",behavior:"smooth"}); } else { from.blur(); const s=slot.firstChild; if(s) s.focus(); } };
     const keys=e=>{ if(e.key!=="Enter") return; e.preventDefault(); next(e.target); }, ask=e=>{ if(!who()){ e.target.blur(); needWho(()=>render()); } };

@@ -1,0 +1,8 @@
+/* Back and Save stay on the screen on the check pages */
+.stay{position:sticky;top:var(--stuck,0px);z-index:5;height:0;visibility:hidden} .stay.on{visibility:visible}
+.stayin{position:absolute;top:0;left:calc(var(--gut)*-1);right:calc(var(--gut)*-1);display:flex;align-items:center;gap:.7rem;padding:.4rem var(--gut);background:var(--bg);border-bottom:1px solid var(--line);box-shadow:0 8px 14px -12px rgba(29,43,41,.45)}
+.stayb{flex:none;width:2.75rem;height:2.75rem;border:0;border-radius:50%;background:var(--soft);color:var(--soft-ink);font-size:1.7rem;line-height:1;padding-bottom:.25rem} .stayt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--display);font-weight:700} .stayn{flex:none;padding:.35rem .8rem;border-radius:999px;background:var(--yolk-bg);color:var(--yolk-ink);font-weight:700} .stayn.ok{background:var(--ok-bg);color:var(--ok)}
+.savefab.idle{background:var(--surface);color:var(--muted);border:1px solid var(--line)}
+html:has(.stay){scroll-padding:calc(var(--stuck,0px) + 4.2rem) 0 9rem}
+.keys .savefab{bottom:calc(var(--keys) + .6rem)}
+@media print{.stay{display:none}}

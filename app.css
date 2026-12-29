@@ -340,6 +340,11 @@ body[data-figs="off"] .figc .in{visibility:hidden}
 @media (max-width:29.99rem){.idea{flex-wrap:wrap}.idea .grow{flex-basis:100%}}
 
 table.rota .area{display:block;font-weight:400;font-size:.8rem;line-height:1.25}
+/* ---- a shift in RotaCloud's colour for the role: a bar down the side and a pale wash, with the words still there ---- */
+.rc-1{--rc:#F79986} .rc-2{--rc:#95B7DE} .rc-3{--rc:#408775} .rc-4{--rc:#F0ACCE} .rc-5{--rc:#F48893} .rc-6{--rc:#FFDD89} .rc-7{--rc:#8DD4C2} .rc-8{--rc:#486A91}
+table.rota .shift{display:flex;flex-direction:column;gap:.25rem;justify-content:center} table.rota .shift .on{display:block;padding:.3rem .35rem;border-radius:8px}
+table.rota .rc{background:var(--surface);color:var(--ink);box-shadow:inset .32rem 0 var(--rc);border-radius:8px;padding:.3rem .35rem .3rem .6rem} @supports(background:color-mix(in srgb,red,blue)){table.rota .rc{background:color-mix(in srgb,var(--rc) 38%,var(--surface))}} table.rota .rc .muted{color:inherit}
+@media print{table.rota .rc{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .rotain td{vertical-align:top;font-size:.88rem} .rotain td>div+div{margin-top:.3rem} .rotain select{display:block;margin-top:.3rem;max-width:11rem;min-height:2.75rem}
 
 /* ---- HR, noticeboard and the rest ---- */
