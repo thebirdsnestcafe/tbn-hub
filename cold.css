@@ -1,0 +1,2 @@
+/* Chilled and frozen temperatures on a delivery */
+.cold{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.9rem;margin:.5rem 0;text-align:left} .coldn{margin-bottom:.35rem;font-weight:700} .coldbox p{margin:.35rem 0 0} .coldsaid{margin:.7rem 0 0}

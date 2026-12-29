@@ -150,7 +150,7 @@ const Cal=(()=>{
       P.length>0&&section("What went wrong",P.length,P.map(p=>row(p,true)),""),
       ["open","temps","cook","cool","hothold","clean","deep","close"].map(check),
       per.length>0&&section("Weekly and monthly jobs",per.length,per.map(e=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:e.label}),el("div",{class:"small muted",text:stamp(e.by,e.at)})))),""),
-      came.length>0&&section("Deliveries",came.length,came.map(d=>ckRow(dotOf(d.done,true),d.supplier,stamp(d.by,d.at)+(d.done?"":" · questions not finished"),()=>ck({page:"delivery",id:d.id}))),""),
+      came.length>0&&section("Deliveries",came.length,came.map(d=>ckRow(dotOf(d.done,true),d.supplier,deliveryReads(d).map(r=>r.what+" "+deg(r.v)+(r.out?", too warm":"")+" · ").join("")+stamp(d.by,d.at)+(d.done?"":" · questions not finished"),()=>ck({page:"delivery",id:d.id}))),""),
       so&&el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:"Signing off"})),el("div",{class:"in"},el("p",null,DAYQ+" ",el("b",{text:ANS[so.answer]||""}),so.details?" "+so.details:""),(Array.isArray(so.answers)?so.answers:[]).filter(a=>a&&(a.a||a.d)).map(a=>el("p",null,a.t+" ",a.a&&el("b",{text:ANS[a.a]+" "}),a.d||""))))].flat()).filter(Boolean);
   }
 

@@ -161,7 +161,7 @@ const RecipePage=(()=>{
         spice:prep?"":spice.value,allergenNote:algNote.value.trim(),menuName:prep?"":mname.value.trim(),storage:storage.value.trim(),shelf:shelf.value.trim(),tillName:till.value.trim(),prepPar:num(par.value)||0};
       if(prep){ data.live=true; } if(!costs()) delete data.price; if(!costs()||lvl()<2) ["wastage","targetGP","zeroVat"].forEach(k=>{ delete data[k]; });
       saveBtn.disabled=true; const was=rec&&(Alg.waitFor("recipes",rec.id)||{}).v, ok=await saveDoc("recipes",rec&&rec.id,data,rec&&{exists:true,v:rec.v}); saveBtn.disabled=false; if(!ok) return false;
-      me.dirty=false; if(!stay&&page===me) back(); if(rec) Alg.sent("recipes",rec.id,closeDlg,said||"Recipe saved",was); else toast(said||"Recipe saved"); return true;
+      me.dirty=false; if(!stay&&page===me) back(); if(rec) Alg.sent("recipes",rec.id,closeDlg,said||"Recipe saved",was); else toast(said||"Recipe saved"); if(!stay&&data.onMenu&&!(rec&&onMenu(rec))&&!$("dlg").open) PrepMenu.switched(rec?rec.id:ok,true); return true;
     }
     const upWrap=field("Where is it up to?",live), draftBar=el("div",{class:"banner"},el("p",{text:"This is a draft, so only you can see it. When it’s costed and right, mark it finished and the chefs can see it."}),el("button",{class:"btn ghost",type:"button",text:"Mark it finished",onclick:async()=>{ live.value="off"; calc(); if(!await save(false,"Finished. The chefs can see it now.")){ live.value="dev"; calc(); } }})); calc();
     me.save=save; const saveBtn=el("button",{class:"btn savefab",type:"button",text:"Save recipe",onclick:()=>save()});

@@ -585,7 +585,9 @@ const inState=r=>!S.ms||menuState(r)===S.ms;
 const stateSel=fill=>{ const s=el("select",{"aria-label":"Which dishes"},[["","All dishes"],["on","On the menu"],["dev","Drafts"],["off","Not on the menu"]].filter(x=>x[0]!=="dev"||S.me.prices).map(([v,t])=>el("option",{value:v,text:t,selected:(S.ms||"")===v}))); s.addEventListener("change",()=>{ S.ms=s.value; fill(); }); return s; };
 /* Every ingredient that ends up in something on the menu, through any sub-recipes */
 function menuIngs(){ const out=new Set(); S.recipes.filter(onMenu).forEach(r=>recipeCalc(r).ids.forEach(id=>out.add(id))); return out; }
-async function menuSwitch(r,on){ if(!needWho(()=>menuSwitch(r,on))) return; if(await save([{op:"merge",col:"recipes",id:r.id,v:r.v||0,data:on&&menuState(r)==="dev"?{onMenu:on,status:""}:{onMenu:on}}])) toast(r.name+(on?" is on the menu":" is off the menu")); }
+async function menuSwitch(r,on){ if(!needWho(()=>menuSwitch(r,on))) return; if(await save([{op:"merge",col:"recipes",id:r.id,v:r.v||0,data:on&&menuState(r)==="dev"?{onMenu:on,status:""}:{onMenu:on}}])) PrepMenu.switched(r.id,on)||toast(r.name+(on?" is on the menu":" is off the menu")); }
+/* Straight to “Put a dish on”, showing that part of the menu if it has any dishes waiting */
+function goPutOn(sec){ go("menu","onmenu",S.recipes.some(r=>r.type==="dish"&&!onMenu(r)&&r.section===sec)?sec:""); const h=$("putOn"); if(h) h.scrollIntoView(); }
 /* What customers are being offered now. Nothing gets here by itself. */
 function viewOnMenu(){
   const items=allergenItems().sort((a,b)=>(a.section||"").localeCompare(b.section||"")||a.name.localeCompare(b.name)), un=items.filter(d=>!d.checked), rest=S.recipes.filter(r=>r.type==="dish"&&!onMenu(r)), todo=[...new Set(un.filter(d=>d.src==="recipe").flatMap(d=>[...recipeCalc(d.raw).unchecked]))].filter(ingById);
@@ -597,9 +599,9 @@ function viewOnMenu(){
       el("span",{class:"tag "+(d.checked?"ok":"warn"),text:d.checked?"Allergens checked":"Not checked"}),
       !d.checked&&(d.waits.length?btnTo("Waiting for sign-off",()=>Alg.open(d)):d.ready?(Alg.maySign(d)?el("button",{class:"btn",type:"button",text:"Mark as checked",onclick:()=>checkedDlg(d)}):null):need.length?btnTo("Check "+need.length+" packet"+(need.length===1?"":"s"),()=>ingDlg(ingById(need[0]),need.slice(1))):btnTo("Open it",()=>r?recipeDlg(r):dishDlg(d.raw))),
       r&&el("button",{class:"btn quiet",type:"button","aria-label":"Take "+d.name+" off the menu",text:"Take off",onclick:()=>menuSwitch(r,false)})); }),"Nothing is on the menu yet. Find a dish below and switch it on."));
-  const list=el("div",{class:"sheet"}), fill=()=>{ const all=rest.filter(r=>(!S.cat||r.section===S.cat)&&matchQ(r.name)).sort((a,b)=>a.name.localeCompare(b.name)), L=all.slice(0,S.q?200:20);
-    list.replaceChildren(...(L.length?L.map(r=>el("div",{class:"row"},el("button",{class:"grow plain",type:"button",onclick:()=>recipeDlg(r)},el("span",{text:r.name}),el("div",{class:"small muted",text:[r.section,menuState(r)==="dev"&&"draft",algReady(recipeCalc(r))?"packets checked":"packets to check"].filter(Boolean).join(" · ")})),el("button",{class:"btn ghost",type:"button","aria-label":"Put "+r.name+" on the menu",text:"Put on",onclick:()=>menuSwitch(r,true)}))):[emptyRow(rest.length?"Nothing matches.":"Every dish is on the menu.")]),...(all.length>L.length?[emptyRow((all.length-L.length)+" more. Type part of the name above to find one.")]:[])); };
-  fill(); out.push(el("h2",{text:"Put a dish on"}),el("div",{class:"bar"},searchBox("Search recipes",fill),btnTo("Add a bought-in item",()=>dishDlg(null))),pickChips(catOpts(rest,r=>r.section)),list);
+  const list=el("div",{class:"sheet"}), fill=()=>{ const all=rest.filter(r=>(!S.cat||r.section===S.cat||!r.section)&&matchQ(r.name)).sort((a,b)=>a.name.localeCompare(b.name)), L=all.slice(0,S.q?200:20);
+    list.replaceChildren(...(L.length?L.map(r=>el("div",{class:"row"},el("button",{class:"grow plain",type:"button",onclick:()=>recipeDlg(r)},el("span",{text:r.name}),el("div",{class:"small muted",text:[r.section||(S.cat&&"not in a menu section"),menuState(r)==="dev"&&"draft",algReady(recipeCalc(r))?"packets checked":"packets to check"].filter(Boolean).join(" · ")})),el("button",{class:"btn ghost",type:"button","aria-label":"Put "+r.name+" on the menu",text:"Put on",onclick:()=>menuSwitch(r,true)}))):[emptyRow(rest.length?"Nothing matches.":"Every dish is on the menu.")]),...(all.length>L.length?[emptyRow((all.length-L.length)+" more. Type part of the name above to find one.")]:[])); };
+  fill(); out.push(el("h2",{id:"putOn",text:"Put a dish on"}),el("div",{class:"bar"},searchBox("Search recipes",fill),btnTo("Add a bought-in item",()=>dishDlg(null))),pickChips(catOpts(rest,r=>r.section)),list);
   const N=ncassPart(); if(N.length) out.push(el("details",{class:"more","data-k":"ncass"},el("summary",{text:"The old allergen list from NCASS, to look back at"}),N.slice(1))); return out;
 }
 function checkedDlg(d){ openDlg(d.name,[el("p",null,el("b",{text:"Contains: "}),d.contains.map(aName).join(", ")||"none of the 14"),el("p",null,el("b",{text:"May contain: "}),d.may.map(aName).join(", ")||"none of the 14"),el("p",{class:"muted",text:"Every packet in this dish has been read. If the recipe is right too, mark it as checked."})],[btnTo("Mark as checked",async()=>{ if(await save([{op:"checkDish",src:d.src,id:d.id,sig:d.sig}])){ closeDlg(); toast("Marked as checked"); } },true),cancelBtn()]); }
@@ -884,11 +886,12 @@ function dayPage(c){
 /* One question with Yes, No and Not applicable */
 function qCard(q,a,set,locked,needText){
   const box=el("div",{class:"q"}), s=a&&a.s;
-  const pick=(v,t)=>el("button",{type:"button",class:"a-"+v,"aria-pressed":String(s===v),disabled:!!locked,text:t,onclick:()=>{ if(s!==v) set({s:v,d:s==="fail"||v==="fail"?"":a&&a.d||"",x:""},true); }});
+  const cold=needText==="cold"&&!locked, pick=(v,t)=>el("button",{type:"button",class:"a-"+v,"aria-pressed":String(s===v),disabled:!!locked,text:t,onclick:()=>{ if(s!==v) set({...(cold?Cold.keep(a,v):{}),s:v,d:s==="fail"||v==="fail"?"":a&&a.d||"",x:""},true); }});
   box.append(el("h3",{text:q.text}),el("div",{class:"yn",role:"group","aria-label":q.text},pick("ok","Yes"),pick("fail","No"),pick("na","Not applicable")));
   const inp=(k,label,ph,area)=>field(label,el(area?"textarea":"input",{type:area?null:"text",maxlength:"400",value:a[k]||"",placeholder:ph,disabled:!!locked,oninput:e=>set(Object.assign({},a,{[k]:e.target.value}),false,a=Object.assign({},a,{[k]:e.target.value}))}));
+  if(cold&&(s==="ok"||s==="fail")) box.append(...Cold.boxes(()=>a,n=>set(n,false,a=n),s)); else if(coldReads(a).length) box.append(Cold.shown(a));
   if(s==="fail") box.append(inp("d","What’s wrong?","Such as: probe battery has run out"),inp("x","What needs doing?","Such as: replace the batteries"),!locked&&el("p",{class:"small muted",text:"This goes on the Actions list when you save."}));
-  else if(needText&&s==="ok"){ const f=inp("d","Details: what was cleaned?","",true); f.lastChild.value=a.d||""; box.append(f); if(!locked) box.append(Deep.chips(f.lastChild)||""); }
+  else if(needText===true&&s==="ok"){ const f=inp("d","Details: what was cleaned?","",true); f.lastChild.value=a.d||""; box.append(f); if(!locked) box.append(Deep.chips(f.lastChild)||""); }
   else if(s==="ok"&&/^[A-Z][a-z ]{2,24}: /.test(q.text)&&(!locked||a.d)){ const f=inp("d","Details, if needed","",true); f.lastChild.value=a.d||""; box.append(f); }
   if(a&&a.by) box.append(el("div",{class:"small muted by",text:stamp(a.by,a.at)}));
   return box;
@@ -916,11 +919,11 @@ function askOwn(){
 }
 function questions(list,key,info,saved,locked){
   const mine=draftFor(key);
-  return el("div",{class:"qs"},ckItems(list).map(q=>qCard(q,mine[q.id]||saved(q.id),(v,redraw)=>answer(key,info,q.id,v,redraw),locked,list==="deep")));
+  return el("div",{class:"qs"},ckItems(list).map(q=>qCard(q,mine[q.id]||saved(q.id),(v,redraw)=>answer(key,info,q.id,v,redraw),locked,list==="delivery"&&coldQ(q.text)?"cold":list==="deep")));
 }
 /* Save is always there to see on a list that still has something to answer, pale until there is something to save */
 const saveBtn=left=>S.draft||left?el("button",{class:"btn savefab"+(S.draft?"":" idle"),type:"button",text:"Save",onclick:()=>S.draft?saveDraft():toast("Nothing to save yet. Answer a question first.")}):null;
-const badAnswer=(d,id,v)=>v.s==="fail"&&!(DayGaps.says(v.d)&&DayGaps.says(v.x))?"For each “No”, say what’s wrong and what needs doing, in words.":d.list==="deep"&&v.s==="ok"&&!v.d.trim()?"Say what was deep cleaned.":"";
+const badAnswer=(d,id,v)=>d.list==="delivery"&&Cold.bad(id,v)||(v.s==="fail"&&!(DayGaps.says(v.d)&&DayGaps.says(v.x))?"For each “No”, say what’s wrong and what needs doing, in words.":d.list==="deep"&&v.s==="ok"&&!v.d.trim()?"Say what was deep cleaned.":"");
 /* Answers in the draft that would take the place of one somebody else has already given */
 function otherSay(d){ if(d.delivery||!who()) return ""; const en=enOf(d.day), E=Object.keys(d.a).filter(id=>!badAnswer(d,id,d.a[id])).map(id=>[d.a[id],en["c_"+id]]).filter(([v,e])=>e&&e.byId!==who().id&&(e.status||"ok")!==v.s).map(x=>x[1]); if(!E.length) return "";
   const by=[...new Set(E.map(e=>(e.by||"someone").split(" ")[0]))].join(", "); return (E.length===1?"One of these was":E.length+" of these were")+" already answered by "+by+". Your answer and your name will take "+(E.length===1?"its":"their")+" place."; }
@@ -930,7 +933,7 @@ async function saveDraft(quiet,sure){
   if(!quiet&&!sure&&otherSay(d)){ confirmDlg("Change someone else’s answer?",otherSay(d),"Change it",()=>{ closeDlg(); saveDraft(false,true); }); return false; }
   const good=Object.keys(d.a).filter(id=>!badAnswer(d,id,d.a[id])), rest={}; Object.keys(d.a).forEach(id=>{ if(!good.includes(id)) rest[id]=d.a[id]; });
   S.draft=Object.keys(rest).length?Object.assign({},d,{a:rest}):null; draftStore(); if(!good.length) return true; let ok;
-  if(d.delivery) ok=await save([{op:"delivery",id:d.delivery,data:{answers:good.map(id=>({id:id,s:d.a[id].s,d:d.a[id].d.trim(),x:d.a[id].x.trim()}))}}]);
+  if(d.delivery) ok=await save([{op:"delivery",id:d.delivery,data:{answers:good.map(id=>({id:id,s:d.a[id].s,d:d.a[id].d.trim(),x:d.a[id].x.trim(),...Cold.send(d.a[id])}))}}]);
   else { const at=Date.now(), w=who(), en=(S.days[d.day]=S.days[d.day]||{day:d.day,entries:{}}).entries, was={}, ops=good.map(id=>{ const v=d.a[id], q=checkList().find(c=>c.id===id)||{text:""}, e={kind:"check",list:d.list,label:q.text,status:v.s,reason:v.d.trim(),action:v.s==="fail"?v.x.trim():""}, key="c_"+id;
       if(v.s==="fail") e.resolved=false; was[key]=en[key]; en[key]=Object.assign({},e,{by:w.name,byId:w.id,at:at}); return {op:"entry",key:key,day:d.day,data:e,at:at}; });
     if(!quiet){ S.ck={page:"day",day:d.day}; render(); window.scrollTo(0,0); }
@@ -1114,7 +1117,7 @@ function reportText(n){
       else if(e.kind==="temp"||e.kind==="probe") L.push("  "+time(e.at)+" "+e.label+(e.kind==="probe"?" ("+PROBE_TYPES[e.type]+(e.qty?", "+e.qty:"")+")":"")+": "+deg(e.value)+" "+STATUS_WORD[e.status||"ok"]+(e.action?". Action: "+e.action:"")+" ("+e.by+")");
       else if(e.kind==="problem"||e.kind==="log") L.push("  "+time(e.at)+" "+e.label+(e.value!=null?" "+deg(e.value):"")+(e.reason?" ["+e.reason+"]":"")+(e.action?". Action: "+e.action:"")+(e.resolved===false?". Still open":"")+" ("+e.by+")"); });
     goneOf(k).forEach(e=>L.push("  Removed afterwards: "+e.label+", "+deg(e.value)+". "+goneSay(e)));
-    dl.forEach(d=>{ L.push("  Delivery from "+d.supplier+", "+time(d.at)+(d.done?"":", check not finished")+" ("+d.by+"):"); (d.answers||[]).forEach(a=>L.push("    "+QN[a.s]+": "+a.t+(a.d?" ["+a.d+"]":""))); }); }
+    dl.forEach(d=>{ L.push("  Delivery from "+d.supplier+", "+time(d.at)+(d.done?"":", check not finished")+" ("+d.by+"):"); (d.answers||[]).forEach(a=>L.push("    "+QN[a.s]+": "+a.t+(coldReads(a).length?" ("+Cold.say(a)+")":"")+(a.d?" ["+a.d+"]":""))); }); }
   Object.values(S.signoffs).filter(x=>x.kind!=="day"&&x.day>=dayKey(daysAgo(n+31))).forEach(x=>L.push("\n"+(x.kind==="week"?"Weekly":"Monthly")+" review, "+revName(x.kind,x.day)+": signed by "+x.by+". All issues resolved? "+ANS[x.answer]+"."+(x.details?" "+x.details:"")+(x.answers||[]).map(a=>"\n    "+(a.a?ANS[a.a]+": ":"")+a.t+(a.d?" ["+a.d+"]":"")).join("")));
   return L.join("\n");
 }

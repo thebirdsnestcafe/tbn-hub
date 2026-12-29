@@ -11,6 +11,15 @@ function judge(type,v){
   if(type==="cooling") return v<=8?"ok":"fail";
   return "ok";
 }
+/* ---- Temperatures on a delivery ----
+   They sit on the delivery question that asks about chilled or frozen food, as c (chilled) and f (frozen).
+   Chilled: 8°C or colder, the legal limit and the café's own plan. Frozen: −18°C or colder, and the law lets quick-frozen food rise to −15°C for a short time on the road, so it is only out when warmer than that. */
+var coldQ=function(t){ return /\b(chilled|frozen)\b/i.test(String(t||"")); };
+var COLD={c:"Chilled food",f:"Frozen food"};
+var coldOut=function(k,v){ return k==="f"?v>-15:v>8; };
+/* The readings on one answer, or on every answer of a delivery */
+function coldReads(a){ return ["c","f"].filter(function(k){ return a&&typeof a[k]==="number"; }).map(function(k){ return {k:k,what:COLD[k],v:a[k],out:coldOut(k,a[k]),by:a.by,at:a.at,x:a.x||""}; }); }
+function deliveryReads(d){ return (d&&Array.isArray(d.answers)?d.answers:[]).reduce(function(L,a){ return L.concat(coldReads(a)); },[]); }
 /* True only when all 14 allergens have an answer. A blank is "not checked", never "no". */
 function allAnswered(d){ return ALLERGEN_KEYS.every(function(k){ return (d.contains||[]).indexOf(k)>=0||(d.may||[]).indexOf(k)>=0||(d.no||[]).indexOf(k)>=0; }); }
 var labelChecked=function(i){ return !!(i&&i.algOk&&allAnswered(i)); };

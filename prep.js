@@ -6,8 +6,9 @@ const Prep=(()=>{
   let opened=new Set(), whose=""; /* the sections open now. Everyone starts with them all closed */
   const AHEAD=7, KEY="pr_s-", ROWS=36, isMark=k=>String(k).startsWith(KEY), sheet=()=>S.prepSheet, at=()=>day&&day!==today()?day:today(), past=()=>at()<today();
   const markOf=(k,id)=>{ const d=S.days[k], e=d&&d.entries&&d.entries[KEY+id]; return e&&!e.removed?e:null; }, stateOf=(k,id)=>{ const e=markOf(k,id); return e&&["todo","done"].includes(e.list)?e.list:""; };
-  const items=which=>sheet()?sheet()[which].flatMap(g=>g.items):[];
-  function tally(k,which){ let all=0, done=0; for(const i of which?items(which):items("dishes")){ const s=stateOf(k,i.id); if(s) all++; if(s==="done") done++; } return {all,done}; }
+  const marked=k=>g=>g.items.some(i=>stateOf(k,i.id)), now=(which,k)=>!sheet()?[]:which==="shops"?sheet().shops:sheet().dishes.filter(g=>PrepMenu.shows(g,k,marked(k))); /* a dish that comes off the menu comes off here too */
+  const items=(which,k)=>now(which,k).flatMap(g=>g.items);
+  function tally(k,which){ let all=0, done=0; for(const i of items(which||"dishes",k)){ const s=stateOf(k,i.id); if(s) all++; if(s==="done") done++; } return {all,done}; }
   const WORD={dishes:{"":"",todo:"To do",done:"Done"},shops:{"":"",todo:"To order",done:"Ordered"}}, mayChange=()=>lvl()>=1;
   const sameDay=k=>k===today()?undefined:k;
 
@@ -44,7 +45,7 @@ const Prep=(()=>{
     return el("section",{class:"card pcard"},el("div",{class:"cardh"},el("h3",{text:g.name}),changing?el("button",{class:"btn ghost",type:"button",text:"Change","aria-label":"Change "+g.name,onclick:()=>edit(which,g)}):null),
       g.items.length?el("div",{class:"plist"},g.items.map(i=>el("p",{class:"pword",text:i.t}))):el("p",{class:"muted pword",text:which==="shops"?"Nothing listed yet":"Nothing to prep"}));
   }
-  const folds=()=>sheet()?sheet()[part].filter(g=>g.items.length):[], allOpen=()=>folds().every(g=>opened.has(g.id));
+  const folds=()=>now(part,at()).filter(g=>g.items.length), allOpen=()=>folds().every(g=>opened.has(g.id));
   function allBtn(){ const b=$("prepAll"); if(b) b.textContent=allOpen()?"Close all":"Open all"; }
   function view(){
     const me=S.me?S.me.id:""; if(me!==whose){ whose=me; opened=new Set(); unsent.clear(); }
@@ -58,7 +59,8 @@ const Prep=(()=>{
     out.push(el("div",{class:"chips"},tab("dishes","Prep jobs"),tab("shops","To order")));
     if(!changing) out.push(el("div",{class:"pall"},el("p",{class:"muted phow",text:past()?"This day has gone, so it can’t be changed.":"Press a name to open it. "+(part==="shops"?"Tap once if it needs ordering, again when it’s ordered, and again to clear it.":"Tap once if it needs doing, again when it’s done, and again to clear it.")}),folds().length?el("button",{class:"btn ghost",id:"prepAll",type:"button",text:allOpen()?"Close all":"Open all",onclick:()=>{ const on=!allOpen(); folds().forEach(g=>on?opened.add(g.id):opened.delete(g.id)); redraw(); render(); }}):null));
     let grid=el("div",{class:"pgrid2"}); const push=()=>{ if(grid.childNodes.length) out.push(grid); grid=el("div",{class:"pgrid2"}); };
-    sh[part].forEach(g=>{ if(!g.head){ grid.append(group(k,part,g)); return; } push(); if(g.items.length||changing) grid.append(group(k,part,g)); else out.push(el("h3",{class:"phead3",text:g.name})); }); push();
+    if(part==="dishes"&&!past()){ const c=PrepMenu.looseCard(); if(c) out.push(c); }
+    now(part,k).forEach(g=>{ if(!g.head){ grid.append(group(k,part,g)); return; } push(); if(g.items.length||changing) grid.append(group(k,part,g)); else out.push(el("h3",{class:"phead3",text:g.name})); }); push(); if(changing&&part==="dishes") out.push(...PrepMenu.offCard(edit));
     if(!changing&&part==="dishes"){ const n=markOf(k,"note"), kept=unsent.get(k), t=el("textarea",{rows:"3",maxlength:"2000",disabled:past()}); let seen=kept?kept.was:n?n.action||"":""; t.value=kept?kept.t:seen;
       t.addEventListener("change",async()=>{ const mine=t.value.trim(), was=seen; if(!who()||mine===was) return; seen=mine; unsent.delete(k);
         if(!await typed(k,"note",{kind:"prep",label:"Notes for the day",type:"note",action:mine,was:{action:was}})){ seen=was; unsent.set(k,{t:mine,was:was}); render("bg"); return; }
@@ -68,12 +70,12 @@ const Prep=(()=>{
 
   /* ---------- changing what is on it ---------- */
   function edit(which,g){
-    const shop=which==="shops", L=sheet()[which], v=sheet().v, name=el("input",{type:"text",maxlength:"40",value:g?g.name:""}), t=el("textarea",{rows:"9"}), head=el("input",{type:"checkbox",checked:!!(g&&g.head)}), i0=g?L.indexOf(g):L.length;
+    const shop=which==="shops", L=sheet()[which], v=sheet().v, name=el("input",{type:"text",maxlength:"40",value:g?g.name:""}), t=el("textarea",{rows:"9"}), head=el("input",{type:"checkbox",checked:!!(g&&g.head)}), goes=PrepMenu.ticks(shop?null:g), live=shop||!g?[]:PrepMenu.rids(g).filter(PrepMenu.on), i0=g?L.indexOf(g):L.length;
     t.value=g?g.items.map(i=>i.t).join("\n"):""; const where=el("select",null,el("option",{value:"0",text:"At the top"}),L.filter(x=>x!==g).map((x,i)=>el("option",{value:String(i+1),text:"After "+x.name}))); where.value=String(i0);
-    const send=async next=>{ const plain=a=>a.map(x=>({id:x.id,name:x.name,head:!!x.head,items:x.items.map(i=>i.t||i)})), data={shops:plain(shop?next:sheet().shops),dishes:plain(shop?sheet().dishes:next)}; if(await save([{op:"prepSave",v:v,data:data}])){ closeDlg(); toast("Prep sheet saved"); } };
-    const keep=()=>{ if(!name.value.trim()){ toast("Type a name."); return; } const next=L.filter(x=>x!==g); next.splice(Number(where.value),0,{id:g&&g.id,name:name.value.trim(),head:head.checked,items:t.value.split("\n").map(x=>x.trim()).filter(Boolean)}); return send(next); };
-    openDlg(g?"Change "+g.name:shop?"Add a shop":"Add a dish",[field(shop?"Shop or supplier":"Dish",name),field(shop?"What we buy there, one on each line":"Prep jobs, one on each line",t),field("Where it goes",where),shop?null:el("label",{class:"c"},head,"This is a heading, like Breakfast or Lunch")],
-      [el("button",{class:"btn",type:"button",text:"Save",onclick:keep}),g&&el("button",{class:"btn quiet",type:"button",text:"Take it off",onclick:()=>confirmDlg("Take "+g.name+" off the prep sheet?","It goes from every day’s sheet, with everything listed under it.","Take it off",()=>send(L.filter(x=>x!==g)))}),cancelBtn()]);
+    const send=async next=>{ const plain=a=>a.map(x=>({id:x.id,name:x.name,head:!!x.head,rids:x.rids||[],items:x.items.map(i=>i.t||i)})), data={shops:plain(shop?next:sheet().shops),dishes:plain(shop?sheet().dishes:next)}; if(await save([{op:"prepSave",v:v,data:data}])){ closeDlg(); toast("Prep sheet saved"); } };
+    const keep=()=>{ if(!name.value.trim()){ toast("Type a name."); return; } const next=L.filter(x=>x!==g); next.splice(Number(where.value),0,{id:g&&g.id,name:name.value.trim(),head:head.checked,rids:goes.ids(),items:t.value.split("\n").map(x=>x.trim()).filter(Boolean)}); return send(next); };
+    openDlg(g?"Change "+g.name:shop?"Add a shop":"Add a dish",[field(shop?"Shop or supplier":"Dish",name),field(shop?"What we buy there, one on each line":"Prep jobs, one on each line",t),field("Where it goes",where),shop?null:el("label",{class:"c"},head,"This is a heading, like Breakfast or Lunch"),goes.node],
+      [el("button",{class:"btn",type:"button",text:"Save",onclick:keep}),live.length?el("button",{class:"btn quiet",type:"button",text:"Take it off",onclick:()=>confirmDlg("Take "+g.name+" off the prep sheet?","It stays on the menu, with nothing to prep. Its jobs are kept, so you can put it back.","Take it off",()=>PrepMenu.leaveOff(live,g.name+" is off the prep sheet"))}):g&&el("button",{class:"btn quiet",type:"button",text:"Take it off",onclick:()=>confirmDlg("Take "+g.name+" off the prep sheet?","It goes from every day’s sheet, with everything listed under it.","Take it off",()=>send(L.filter(x=>x!==g)))}),cancelBtn()]);
   }
 
   /* ---------- on paper: shops on the left, dishes and their jobs on the right, one page for each day ---------- */
@@ -83,10 +85,10 @@ const Prep=(()=>{
   }
   function dishRows(dishes){ const out=[]; let gap=false; dishes.forEach(d=>{ const n=Math.max(1,Math.ceil(d.items.length/3)); if(out.length&&(d.head||n>1||gap)) out.push(null); gap=n>1; for(let r=0;r<n;r++) out.push({name:r?"":d.name,head:d.head,jobs:d.items.slice(r*3,r*3+3)}); }); return out; }
   function page(k,marks){
-    const c=columns(sheet().shops), D=dishRows(sheet().dishes), n=Math.max(ROWS,D.length+1,...c.map(x=>x.length)), rows=[], note=marks&&markOf(k,"note");
+    const c=columns(sheet().shops), D=dishRows(now("dishes",k)), n=Math.max(ROWS,D.length+1,...c.map(x=>x.length)), rows=[], note=marks&&markOf(k,"note"), more=k<today()?"":PrepMenu.paperNote();
     const cell=i=>{ if(!i) return el("td"); if(i.head) return el("td",{class:"ph",text:i.head}); const s=marks?stateOf(k,i.id):"", e=s&&markOf(k,i.id); return el("td",{class:s},(s==="done"?"✓ ":s==="todo"?"○ ":"")+i.t,e&&e.qty?el("b",{text:" "+e.qty}):null); };
     for(let r=0;r<n;r++){ const d=r?D[r-1]:null; rows.push(el("tr",null,c.map(x=>cell(x[r])),r?el("td",{class:"pd"+(d&&d.head&&d.name?" ph":""),text:d?d.name:""}):el("td",{class:"ph",text:"Dish"}),r?[0,1,2].map(j=>cell(d&&d.jobs[j])):[el("td",{class:"ph",text:"Prep"}),el("td"),el("td")])); }
-    return el("div",{class:"psheet"+(marks?"":" blank")},el("div",{class:"ptop"},el("img",{src:"bird.png",alt:""}),el("b",{text:"Prep sheet"}),el("span",{text:longDate(k)+" "+k.slice(0,4)})),el("table",null,el("colgroup",null,[17,12.5,14.5,11.5,14.8,14.8,14.9].map(w=>el("col",{style:"width:"+w+"%"}))),el("tbody",null,rows)),note&&note.action?el("p",{class:"pnb",text:"Notes: "+note.action}):null);
+    return el("div",{class:"psheet"+(marks?"":" blank")},el("div",{class:"ptop"},el("img",{src:"bird.png",alt:""}),el("b",{text:"Prep sheet"}),el("span",{text:longDate(k)+" "+k.slice(0,4)})),el("table",null,el("colgroup",null,[17,12.5,14.5,11.5,14.8,14.8,14.9].map(w=>el("col",{style:"width:"+w+"%"}))),el("tbody",null,rows)),note&&note.action?el("p",{class:"pnb",text:"Notes: "+note.action}):null,more?el("p",{class:"pnb",text:more}):null);
   }
   /* From this day to the end of the week, leaving out the days we're shut */
   function week(k){ const out=[], open=x=>openOn(x); for(let i=0,x=k;i<7;i++,x=addDays(x,1)){ if(i&&wday(x)===1&&out.length) break; if(open(x)) out.push(x); } return out.length?out:[k]; }
