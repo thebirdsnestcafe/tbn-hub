@@ -73,6 +73,8 @@ function showFigs(on){ S.figs=!!on; document.body.dataset.figs=on||lvl()<2?"":"o
 const hiddenNote=t=>el("div",{class:"hush"},el("p",{class:"muted",text:t||"Figures are hidden."}),btnTo("Show figures",()=>showFigs(true)));
 document.addEventListener("visibilitychange",()=>{ if(document.hidden&&S.figs) showFigs(false); });
 function num(s){ if(typeof s==="number") return s; s=String(s==null?"":s).trim().replace(/[£$€\s]/g,"").replace("−","-").replace(/,(?=\d{3}(\D|$))/g,"").replace(",","."); return s===""||isNaN(Number(s))?null:Number(s); }
+/* A temperature as people type it: 4, 4.5, −18, or 4 °C */
+const degIn=s=>num(String(s==null?"":s).replace(/\s*[°º]?\s*c?\s*$/i,""));
 function mondayOf(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()); x.setDate(x.getDate()-((x.getDay()+6)%7)); return x;}
 /* An open pop-up covers everything else on the page, so the message has to go inside it or nobody sees why something didn't save. */
 let toastT; const toastBox=$("toast");
@@ -239,7 +241,7 @@ function tempDlg(opts){
   const verdict=el("p",{class:"muted","aria-live":"polite"}), did=el("textarea",{maxlength:"400"});
   const didWrap=el("label",{class:"f",hidden:true},el("span",{text:"What did you do about it?"}),did);
   const curType=()=>opts.unit?opts.unit.type:type.value, H=holdBox();
-  const rd=()=>{const v=num(val.value); return v===null?null:Math.round(v*10)/10;};
+  const rd=()=>{const v=degIn(val.value); return v===null?null:Math.round(v*10)/10;};
   function refresh(){const v=rd(); if(v===null){targetLine(verdict,curType(),v,"","Target: "+TARGET[curType()]); didWrap.hidden=true; H.show(curType(),v); return;}
     const st=judge(curType(),v); H.show(curType(),v); targetLine(verdict,curType(),v,st,deg(v)+" is "+(st==="ok"?(needsHold(curType())?"hot enough.":"fine."):st==="warn"?"warmer than we want. Check again within the hour.":"outside the safe limit.")+" Target: "+TARGET[curType()]); didWrap.hidden=st!=="fail";}
   val.addEventListener("input",refresh); type.addEventListener("change",refresh); refresh();
@@ -249,7 +251,7 @@ function tempDlg(opts){
     const v=rd(); if(v===null){toast("Type the temperature as a number."); return;}
     if(v<-40||v>250){toast("That reading doesn’t look right."); return;}
     if(!opts.unit&&!food.value.trim()){toast("Say which food it was."); return;}
-    const st=judge(curType(),v); if(st==="fail"&&!did.value.trim()){toast("Say what you did about it."); return;} if(!H.ok()) return;
+    const st=judge(curType(),v); if(st==="fail"&&!DayGaps.says(did.value)){toast("Say what you did about it, in words."); return;} if(!H.ok()) return;
     const e=opts.unit?{kind:"temp",unit:opts.unit.id,label:opts.unit.name,type:opts.unit.type,value:v,status:st}:{kind:"probe",label:food.value.trim(),type:type.value,value:v,status:st};
     if(st==="fail") e.action=did.value.trim(); H.put(e);
     if(await logEntry((opts.unit?"t_"+opts.unit.id:"p")+"_"+Date.now(),e)){closeDlg(); toast("Reading saved");}
@@ -909,7 +911,7 @@ function questions(list,key,info,saved,locked){
   return el("div",{class:"qs"},ckItems(list).map(q=>qCard(q,mine[q.id]||saved(q.id),(v,redraw)=>answer(key,info,q.id,v,redraw),locked,list==="deep")));
 }
 const saveBtn=()=>S.draft?el("button",{class:"btn savefab",type:"button",text:"Save",onclick:()=>saveDraft()}):null;
-const badAnswer=(d,id,v)=>v.s==="fail"&&(!v.d.trim()||!v.x.trim())?"For each “No”, say what’s wrong and what needs doing.":d.list==="deep"&&v.s==="ok"&&!v.d.trim()?"Say what was deep cleaned.":"";
+const badAnswer=(d,id,v)=>v.s==="fail"&&!(DayGaps.says(v.d)&&DayGaps.says(v.x))?"For each “No”, say what’s wrong and what needs doing, in words.":d.list==="deep"&&v.s==="ok"&&!v.d.trim()?"Say what was deep cleaned.":"";
 /* Answers in the draft that would take the place of one somebody else has already given */
 function otherSay(d){ if(d.delivery||!who()) return ""; const en=enOf(d.day), E=Object.keys(d.a).filter(id=>!badAnswer(d,id,d.a[id])).map(id=>[d.a[id],en["c_"+id]]).filter(([v,e])=>e&&e.byId!==who().id&&(e.status||"ok")!==v.s).map(x=>x[1]); if(!E.length) return "";
   const by=[...new Set(E.map(e=>(e.by||"someone").split(" ")[0]))].join(", "); return (E.length===1?"One of these was":E.length+" of these were")+" already answered by "+by+". Your answer and your name will take "+(E.length===1?"its":"their")+" place."; }
@@ -971,7 +973,7 @@ function readingDlg(list,x,day,start){
   if(!needWho(()=>readingDlg(list,x,day,start))) return;
   let type=list==="temps"?x.type:list==="cook"?"cook":list==="hothold"?"hot":start?"cooling":"start", minus=list==="temps"&&x.type==="freezer";
   const val=el("input",{type:"text",inputmode:"decimal",autocomplete:"off"}), tm=el("input",{type:"time",value:day===today()?time(Date.now()):""}), did=el("textarea",{maxlength:"400"}), didW=el("label",{class:"f",hidden:true},el("span",{text:"What did you do about it?"}),did), verdict=el("p",{class:"muted","aria-live":"polite"}), t0=Date.now(), was=tm.value, H=holdBox();
-  const rd=()=>{ let v=num(val.value); if(v===null) return null; if(minus&&v>0) v=-v; return Math.round(v*10)/10; };
+  const rd=()=>{ let v=degIn(val.value); if(v===null) return null; if(minus&&v>0) v=-v; return Math.round(v*10)/10; };
   const at=()=>{ if(!tm.value) return null; if(day===today()&&tm.value===was) return t0; const [h,m]=tm.value.split(":").map(Number), d=keyDate(day); d.setHours(h,m,0,0); return d.getTime(); };
   const mins=()=>start&&at()?Math.floor(at()/60000)-Math.floor(start.at/60000):0;
   const st=v=>type==="start"?"ok":type==="cooling"?(judge("cooling",v)==="ok"&&mins()<=90?"ok":"fail"):judge(type,v);
@@ -983,7 +985,7 @@ function readingDlg(list,x,day,start){
   openDlg(x.name||x.text,[list==="temps"&&seg([[true,"−°C"],[false,"+°C"]],()=>minus,k=>{minus=k;}),list==="cook"&&seg([["cook","Cooking"],["reheat","Reheating"]],()=>type,k=>{type=k;}),el("div",{class:"two"},field(start?"Finish temperature, °C":list==="cool"?"Start temperature, °C":"Temperature, °C",val),field(start?"Finish time":"Time",tm)),verdict,H.node,didW],
    [el("button",{class:"btn",type:"button",text:"Save reading",onclick:async()=>{
       const v=rd(), a=at(); if(v===null){toast("Type the temperature as a number."); return;} if(v<-40||v>250){toast("That reading doesn’t look right."); return;} if(!a){toast("Put in the time."); return;} if(a>Date.now()+60000){toast("That time hasn’t happened yet."); return;} if(start&&mins()<0){toast("The finish time is before the start time."); return;}
-      const s=st(v); if(s==="fail"&&!did.value.trim()){toast("Say what you did about it."); return;} if(!H.ok()) return;
+      const s=st(v); if(s==="fail"&&!DayGaps.says(did.value)){toast("Say what you did about it, in words."); return;} if(!H.ok()) return;
       const n=Date.now(), e={kind:list==="temps"?"temp":list==="cool"?"cool":"probe",unit:x.id,label:x.name||x.text,type:list==="cool"?(start?"finish":"start"):type,value:v,status:s}; if(s==="fail") e.action=did.value.trim(); if(start) e.qty=mins()+" minutes"; H.put(e);
       const key=list==="temps"?"t_"+x.id+"_"+n:list==="cool"?(start?"cf_"+start.key.slice(3):"co_"+x.id+"_"+n):"p_"+x.id+"_"+n;
       closeDlg(); S.ckOpen.add(day+list+x.id); if(await logEntry(key,e,{day:day,at:Math.min(a,Date.now()),typed:true})) toast("Reading saved"); }}),cancelBtn()]);
@@ -1073,7 +1075,7 @@ function logDlg(){
   const type=el("select",null,Object.keys(LOG_TYPES).map(k=>el("option",{value:k,text:LOG_TYPES[k][0]})));
   const what=el("input",{type:"text",maxlength:"140"}), whatLab=el("span",{text:LOG_TYPES.maintenance[1]}), temp=el("input",{type:"text",inputmode:"decimal",autocomplete:"off"});
   const tempLab=el("span"), tempWrap=el("label",{class:"f"},tempLab,temp), did=el("textarea",{maxlength:"500"}), done=el("input",{type:"checkbox"}), doneW=dealtBox(done), verdict=el("p",{class:"muted"});
-  const st=()=>{ const v=num(temp.value); if(v===null||tempWrap.hidden) return null; return type.value==="delivery"?judge("delivery",v):(v<=8?"ok":"fail"); };
+  const st=()=>{ const v=degIn(temp.value); if(v===null||tempWrap.hidden) return null; return type.value==="delivery"?judge("delivery",v):(v<=8?"ok":"fail"); };
   const refresh=()=>{ const t=type.value; whatLab.textContent=LOG_TYPES[t][1]; doneW.hidden=t==="training"; tempWrap.hidden=!(t==="delivery"||t==="cooling");
     tempLab.textContent=t==="delivery"?"Temperature of chilled food in °C (leave blank if none)":"Temperature after 90 minutes in °C"; const s=st();
     verdict.textContent=s==="fail"?(t==="delivery"?"Too warm. Chilled food should arrive at 8°C or colder. Reject it or say what you did.":"Food should be 8°C or colder within 90 minutes. Say what you did."):s==="warn"?"Warmer than we want. Chill it straight away.":""; };
@@ -1081,8 +1083,8 @@ function logDlg(){
   openDlg("Add to the log book",[field("What kind of entry?",type),el("label",{class:"f"},whatLab,what),tempWrap,verdict,field("What did you do, or what needs doing?",did),doneW],
    [el("button",{class:"btn",type:"button",text:"Save entry",onclick:async()=>{
       if(!what.value.trim()){toast("Fill in the first box."); return;}
-      const s=st(), ok=done.checked||type.value==="training", bad=s==="fail"||!ok; if(bad&&!did.value.trim()){toast(ok?"Say what was done about it.":"Say what needs doing, or tick “This is dealt with”."); return;}
-      const e={kind:"log",type:type.value,label:LOG_TYPES[type.value][0]+": "+what.value.trim(),action:did.value.trim(),status:bad?"fail":"ok",resolved:ok}; const v=num(temp.value); if(v!==null&&!tempWrap.hidden) e.value=Math.round(v*10)/10;
+      const s=st(), ok=done.checked||type.value==="training", bad=s==="fail"||!ok; if(bad&&!DayGaps.says(did.value)){toast(ok?"Say what was done about it.":"Say what needs doing, or tick “This is dealt with”."); return;}
+      const e={kind:"log",type:type.value,label:LOG_TYPES[type.value][0]+": "+what.value.trim(),action:did.value.trim(),status:bad?"fail":"ok",resolved:ok}; const v=degIn(temp.value); if(v!==null&&!tempWrap.hidden) e.value=Math.round(v*10)/10;
       if(await logEntry("l_"+Date.now(),e)){closeDlg(); toast("Saved to the log book");}
    }}),cancelBtn()]); what.focus();
 }
