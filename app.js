@@ -178,9 +178,9 @@ const field=(label,node)=>el("label",{class:"f"},el("span",{text:label}),node);
 const dropField=(label,file)=>el("label",{class:"f drop"},el("span",{text:label}),el("span",{class:"drophint small muted",text:file.multiple?"Drag the files here, or pick them below.":"Drag the file here, or pick it below."}),file);
 ["dragover","dragleave","drop"].forEach(ev=>document.addEventListener(ev,e=>{
   const box=document.querySelector("#dlg[open] .drop"); if(!box||!e.dataTransfer||![...e.dataTransfer.types].includes("Files")) return; e.preventDefault(); box.classList.toggle("over",ev==="dragover"); if(ev!=="drop") return;
-  const file=box.querySelector("input"), all=[...e.dataTransfer.files], pdf=all.filter(f=>f.type==="application/pdf"||/\.pdf$/i.test(f.name)); if(file.disabled) return;
-  if(!pdf.length){ toast(all.length?"That isn’t a PDF.":"Nothing was dropped. Try again."); return; } if(!file.multiple&&pdf.length>1){ toast("One file at a time here."); return; }
-  const t=new DataTransfer(); pdf.forEach(f=>t.items.add(f)); file.files=t.files; file.dispatchEvent(new Event("change",{bubbles:true})); if(pdf.length<all.length) toast("Only the PDFs were used.");
+  const file=box.querySelector("input"), all=[...e.dataTransfer.files], takes=file.accept.toLowerCase().split(","), pdf=all.filter(f=>f.type==="application/pdf"||/\.pdf$/i.test(f.name)||takes.includes("."+f.name.toLowerCase().split(".").pop())), csv=takes.some(t=>/csv|json|xlsx/.test(t)); if(file.disabled) return;
+  if(!pdf.length){ toast(all.length?csv?"That isn’t a file HQ can use here.":"That isn’t a PDF.":"Nothing was dropped. Try again."); return; } if(!file.multiple&&pdf.length>1){ toast("One file at a time here."); return; }
+  const t=new DataTransfer(); pdf.forEach(f=>t.items.add(f)); file.files=t.files; file.dispatchEvent(new Event("change",{bubbles:true})); if(pdf.length<all.length) toast(csv?"Only the files HQ can use here were taken.":"Only the PDFs were used.");
 }));
 async function setWho(m,pin,then){ if(S.practice){ closeDlg(); if(await Hub.swap(true,m.id)) go("home","home"); return true; } if(await Hub.login(m,pin)){ closeDlg(); if(then){ render(); then(); } else go("home","home"); return true; } return false; }
 /* In practice everyone is made up, so each button says whose view it shows */
@@ -1337,7 +1337,7 @@ const SHORTCUTS=[
   ["An ingredient","Name, pack size and price",()=>ingDlg()],
   ["An invoice","Drop in the PDFs, or pick them",()=>Bills.add(),()=>!!S.me.prices&&Bills.ready],
   ["The rota","Drop in the RotaCloud PDF, or pick it",()=>RotaIn.dlg()],
-  ["The week’s hours","Drop in RotaCloud’s payroll summary once the week has finished",()=>Hours.dlg(),()=>Hours.can()]
+  ["The week’s hours","Drop in RotaCloud’s payroll file and the Sage report",()=>Hours.dlg(),()=>Hours.can()]
 ];
 function addSomething(){
   if(lvl()<2) return quickDlg();
@@ -1808,7 +1808,7 @@ function codeDlg(code){ const t=el("input",{type:"text",readonly:true,value:code
 function gateBtn(label,fn){ const b=el("button",{class:"btn",type:"button",text:label}); b.addEventListener("click",async()=>{ b.disabled=true; try{await fn();}finally{b.disabled=false;} }); return b; }
 function viewGate(){
   const wrap=(...k)=>[el("div",{class:"gate"},S.gate==="loading"?Art.img("art-run"):el("img",{src:"bird.png",alt:""}),el("span",{class:"logo stack",role:"img","aria-label":"The Bird’s Nest Café"}),...k)];
-  if(S.gate==="pair"){ const c=el("input",{type:"password",autocomplete:"off",maxlength:"60"}); return wrap(el("h2",{text:"Welcome to TBN HQ",style:"margin:0"}),el("p",{class:"muted",text:"This phone or tablet is new here. Type the café code once and it will remember. Ask a manager if you don’t have it."}),Who.box("Café code",c,"code"),gateBtn("Open HQ",()=>Hub.enter({do:"pair",code:c.value}))); }
+  if(S.gate==="pair"){ const c=el("input",{type:"password",autocomplete:"off",maxlength:"60"}); return wrap(el("h2",{text:"Welcome to TBN HQ",style:"margin:0"}),el("p",{class:"muted",text:"This phone or tablet is new here. Type the café code once and it will remember. Ask a manager if you don’t have it."}),Who.box("Café code",c,"code"),gateBtn("Open HQ",()=>Hub.enter({do:"pair",code:c.value})),AlgPdf.button()); }
   if(S.gate==="setup"){ const k=el("input",{type:"text",autocomplete:"off"}), n=el("input",{type:"text",autocomplete:"off"}), p=el("input",{type:"password",inputmode:"numeric",autocomplete:"new-password",maxlength:"12"});
     return wrap(el("h2",{text:"First-time set-up",style:"margin:0"}),field("Set-up key",k),field("Your full name",n),Who.box("Choose your PIN, at least 6 numbers",p),gateBtn("Finish set-up",()=>Hub.enter({do:"setup",key:k.value,name:n.value,pin:p.value}))); }
   if(S.gate==="setup0"||S.gate==="noapi") return wrap(el("p",{text:"HQ isn’t connected to its Google Sheet yet."}));

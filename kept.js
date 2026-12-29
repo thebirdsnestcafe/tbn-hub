@@ -26,11 +26,11 @@ const Kept=(()=>{
     if(!S.offline&&Date.now()-from<SLOW){ clearTimeout(timer); timer=setTimeout(()=>{ if(S.gate==="loading") render("bg"); },SLOW-(Date.now()-from)+50); return null; }
     const k=get(); if(!k) return null; up=true; if(!was) requestAnimationFrame(()=>window.scrollTo(0,0)); /* the page before may have been scrolled down, which would hide the date */ const days=Math.floor((Date.now()-k.at)/864e5), un=k.dishes.filter(d=>!d.ok).length;
     const secs=Alg.SECTIONS.concat("Everything else").map(t=>[t,k.dishes.filter(d=>d.s===t).sort((a,b)=>a.n.localeCompare(b.n))]).filter(x=>x[1].length);
-    return [el("div",{class:"kept"},el("h2",{class:"kepth",text:S.offline?"No connection":"HQ is slow to open"}),el("p",{class:"muted",text:"This is the allergen list this device kept. HQ opens by itself when it gets through. Until then nobody can sign in, so use the paper sheet for checks and temperatures."}),
+    return [el("div",{class:"kept"},el("h2",{class:"kepth",text:S.offline?"No connection":"HQ is slow to open"}),el("p",{class:"muted",text:"This is the allergen list this device kept. HQ opens by itself when it gets through. Until then nobody can sign in, so use the paper sheet for checks and temperatures."}),AlgPdf.button(),
       el("div",{class:"banner keptwarn"},el("b",{class:"keptat",text:"Last updated "+when(k.at)}),days>=1&&el("p",{text:"That’s "+(days===1?"a day":days+" days")+" old."}),el("p",{text:"It may have changed. Ask the kitchen and read the packets before you answer a customer."})),
       un?el("p",{class:"banner",text:un+" of the "+k.dishes.length+" "+(un===1?"hasn’t":"haven’t")+" been checked against the labels, so a blank there doesn’t mean free from."}):null,
       el("h2",{text:"Allergens on the menu"}),secs.length?secs.map(([t,L])=>el("section",{"data-sec":t},el("h3",{text:t}),el("div",{class:"sheet"},L.map(row)))):el("p",{class:"banner",text:"Nothing was on the menu. Read the packet of every ingredient before you answer a customer."}),
       k.names.length?[el("h2",{text:"Signing in"}),el("p",{class:"muted",text:"Signing in needs the connection. Use the paper sheet until it’s back."}),Who.names(k.names.map(p=>({name:p.n,under:p.g})),"door",m=>el("button",{class:"btn ghost",type:"button",onclick:()=>tap(m.name)},el("span",{class:"av","aria-hidden":"true",text:m.name[0]}),el("span",{class:"nm",text:m.name})))]:null)];
   }
-  return {keep,drop,view,line,SORRY};
+  return {keep,drop,view,line,list:get,SORRY};
 })();
