@@ -1,0 +1,5 @@
+/* The recipe archive: the tick list, and what a recipe cost then and now */
+.archpicks{margin:.4rem 0 1rem;border:1px solid var(--line);border-radius:16px;overflow:hidden} .archpick{display:flex;align-items:center;gap:.8rem;min-height:2.9rem;padding:.5rem .9rem;border-top:1px solid var(--line);cursor:pointer} .archpick:first-child{border-top:0} .archpick .grow{flex:1;min-width:0;overflow-wrap:anywhere} .archpick input{flex:none}
+.archnote p{margin:0}
+.tn{display:grid;grid-template-columns:minmax(0,1fr) 5.4rem 5.4rem;gap:.5rem;align-items:baseline;padding:.45rem 0;border-top:1px solid var(--line)} .tn.head{border-top:0;padding-top:0} .tn .grow{overflow-wrap:anywhere} .tn .num{text-align:right;font-size:1.02rem;font-variant-numeric:tabular-nums} .tn.tot{font-weight:700} .tn:not(.tot)+.tot{border-top:2px solid var(--accent)}
+.tn .up{color:var(--fail);font-weight:700} .tn .down{color:var(--ok);font-weight:700}

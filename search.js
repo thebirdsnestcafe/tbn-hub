@@ -34,6 +34,7 @@ const Find=(()=>{
     if(page("hrdocs")||page("training")||page("starters")||page("sheets")) Hr.list().filter(d=>!d.empty).forEach(d=>add("HR",d.name,"hr "+(d.about||""),d.kind==="train"?"Training":d.kind==="start"?"New starters":d.kind==="sheet"?"Check sheet":"HR",null,()=>Hr.open(d.id))); /* only what this person has been let into, and never the filled-in records */
     if(page("recipes")) S.recipes.filter(r=>r.type==="dish"&&!onMenu(r)).forEach(r=>add("Dishes",r.name,r.section,"Not on the menu",null,()=>openDish(r)));
     if(page("subs")) S.recipes.filter(r=>r.type!=="dish").forEach(r=>add("Sub-recipes",r.name,r.section,"Sub-recipe",null,()=>openDish(r)));
+    if(page("recipes")) Arch.list().forEach(r=>add("Archived",r.name,(r.section||"")+" archive old",r.type==="prep"?"Archived sub-recipe":"Archived",null,()=>openDish(r)));
     if(page("ingredients")) S.ingredients.forEach(i=>add("Ingredients",i.name,[i.supplier,i.category,i.desc,i.sku].join(" "),[i.supplier,(costs()||!/£/.test(i.pack||""))&&i.pack].filter(Boolean).join(" · "),labelChecked(i)?null:tag("warn","Label not checked"),()=>ingDlg(i)));
     if(page("today")){
       const lists=Object.keys(CK); lists.forEach(l=>add("Checks",CK[l],"list today","Today",null,()=>guard(()=>{ to("today")(); openList(today(),l); })));
@@ -47,7 +48,7 @@ const Find=(()=>{
     if(page("suppliers")) [...new Set(S.ingredients.map(i=>i.supplier).concat(Object.values(S.suppliers).map(s=>s.name)).filter(Boolean))].forEach(n=>add("Suppliers",n,"supplier","Supplier",null,()=>supplierDlg(n)));
     return out;
   }
-  const ORDER=["Pages","Dishes","Labels","Jobs","Checks","Ingredients","Sub-recipes","Requests","People","Suppliers","Documents","HR","Equipment","Noticeboard","Food safety plan","Problems"], FEW=4;
+  const ORDER=["Pages","Dishes","Labels","Jobs","Checks","Ingredients","Sub-recipes","Requests","People","Suppliers","Documents","HR","Equipment","Noticeboard","Food safety plan","Problems","Archived"], FEW=4;
   let all=[], more=new Set(), hits=[];
   const d=el("dialog",{id:"find","aria-label":"Search HQ"}), box=el("input",{type:"search",id:"findBox",placeholder:"Search HQ","aria-label":"Search HQ",autocomplete:"off",autocapitalize:"off",spellcheck:"false",enterkeyhint:"search",maxlength:"80"}), list=el("div",{class:"found"}), said=el("p",{class:"small muted",role:"status"});
   d.append(el("div",{class:"findtop"},el("span",{class:"ic","aria-hidden":"true"}),box,el("button",{class:"btn quiet",type:"button",text:"Close",onclick:()=>shut()})),said,list); document.body.append(d);

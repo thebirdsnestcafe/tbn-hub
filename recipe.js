@@ -72,7 +72,7 @@ const RecipePage=(()=>{
   const card=(title,...kids)=>el("section",{class:"card pad1"},el("div",{class:"cardh"},el("h3",{text:title})),el("div",{class:"in stack"},kids));
 
   function open(rec,asType,from){ /* from: what a new recipe starts filled in with */
-    if(!mayBuild()){ if(rec) read(rec); return; }
+    if(!mayBuild()||Arch.is(rec)){ if(rec) read(rec); return; }
     if(page) return leave(()=>open(rec,asType,from)); closeDlg(); const mine=!!S.me.prices; /* drafts belong to whoever does the costing */
     const d=rec||Object.assign({status:mine?"Developing":"",name:"",type:asType||"dish",section:"",portions:1,price:0,lines:[],also:[],method:"",tillName:"",prepPar:0,zeroVat:false,onMenu:false},from);
     const me={node:null,save:null,dirty:!!from,y:window.scrollY}, touch=()=>{ me.dirty=true; };
@@ -166,13 +166,14 @@ const RecipePage=(()=>{
     const upWrap=field("Where is it up to?",live), draftBar=el("div",{class:"banner"},el("p",{text:"This is a draft, so only you can see it. When it’s costed and right, mark it finished and the chefs can see it."}),el("button",{class:"btn ghost",type:"button",text:"Mark it finished",onclick:async()=>{ live.value="off"; calc(); if(!await save(false,"Finished. The chefs can see it now.")){ live.value="dev"; calc(); } }})); calc();
     me.save=save; const saveBtn=el("button",{class:"btn savefab",type:"button",text:"Save recipe",onclick:()=>save()});
     const extra=el("div",{class:"bar"},rec&&btnTo("See the recipe card",()=>recipeCard(rec)),
+      rec&&Arch.can()&&btnTo("Archive",()=>{ const go=then=>Arch.away(recById(rec.id)||rec,then); me.dirty?leave(()=>go()):go(()=>{ if(page===me) back(); }); }),
       rec&&lvl()>=2&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+rec.name+"?","It comes off the costing, allergen list and prep list.","Remove",async()=>{ if(await delDoc("recipes",rec.id)&&page===me) back(); })}));
     me.node=el("div",{class:"recpage"},crumb(rec?rec.name:d.type==="prep"?"Add a sub-recipe":"Add a recipe",rec?"Edit recipe":"",()=>leave(()=>{ render(); window.scrollTo(0,me.y); })),Tweak.note(rec),draftBar,
       el("div",{class:"rcols"},
         el("div",null,card("The basics",field("Name",name),el("div",{class:"two"},field("What is it?",type),field("Category",section)),dls,el("div",{class:"two"},el("label",{class:"f"},makes,portions),yWrap),spiceW,upWrap),
           el("section",{class:"card pad1"},el("div",{class:"cardh"},whatGoes),el("div",{class:"in stack"},whatFor,linesBox,el("div",{class:"bar"},btnTo("Add a line",()=>{addLine(null); rows[rows.length-1].sel.box.focus();})),sum,foot)),
           card("How to make it",field("Method",method),field("Plating and service",plating),el("div",{class:"two"},field("Storage",storage),field("Shelf life",shelf)),field("Keep this many ready each day (puts it on the prep list)",par))),
-        el("div",null,card("Allergens",algSay,algs.node,field("Allergen and must-know notes",algNote)),costCard,sell)),extra,saveBtn);
+        el("div",null,card("Allergens",algSay,algs.node,field("Allergen and must-know notes",algNote)),costCard,rec&&Arch.compare(rec),sell)),extra,saveBtn);
     me.node.addEventListener("input",touch); me.node.addEventListener("change",touch);
     page=me; render(); window.scrollTo(0,0); if(!rec) name.focus({preventScroll:true});
   }
@@ -197,14 +198,14 @@ const RecipePage=(()=>{
       const r=recById(id); if(!r) return el("div",{class:"recpage"},crumb("Recipe","",out),el("div",{class:"sheet"},emptyRow("That recipe isn’t here any more.")));
       const c=recipeCalc(r), parts=[], seen=new Set([id]), n=r.portions||1; (function walk(x,top){ (x.lines||[]).forEach(l=>{ const s=l.k==="r"&&recById(l.id); if(!s||seen.has(s.id)) return; seen.add(s.id); parts.push({s,l,by:top?null:x}); walk(s,false); }); })(r,true);
       const makes=(x,q)=>{ const k=x.portions||1, u=x.yieldUnit||"portion"; return "One batch makes "+k+" "+u+(u==="portion"&&k!==1?"s":"")+"."+(q||""); };
-      return el("div",{class:"recpage read"},crumb(r.name,[r.section,r.type==="prep"?"Used in other dishes":onMenu(r)?"On the menu":"Not on the menu"].filter(Boolean).join(" · "),out),
+      return el("div",{class:"recpage read"},crumb(r.name,[r.section,Arch.is(r)?"Archived":r.type==="prep"?"Used in other dishes":onMenu(r)?"On the menu":"Not on the menu"].filter(Boolean).join(" · "),out),Arch.is(r)&&Arch.note(r),
         el("div",{class:"rcols"},el("div",null,
           card(r.type==="prep"?"What goes in one batch":"The finished dish",el("p",{class:"muted",text:r.type==="prep"?makes(r):n===1?"Makes one portion.":"Makes "+n+" portions."}),...goods(r,true),...how(r)),
           parts.map(p=>card(p.s.name,el("p",{class:"muted",text:makes(p.s," "+(p.by?p.by.name:"This dish")+" uses "+amt(p.l,p.s)+".")}),...goods(p.s),...how(p.s)))),
         el("div",null,card("Allergens",el("p",null,el("b",{text:"Contains: "}),[...c.contains].map(aName).join(", ")||(algReady(c)?"none of the 14 allergens":"not known yet")),
-          c.may.size?el("p",null,el("b",{text:"May contain: "}),[...c.may].map(aName).join(", ")):null,!algReady(c)&&el("p",{class:"banner",text:"Allergens not checked for "+uncheckedNames(c).join(", ")+". Read the labels before you serve anyone with an allergy."}),(r.asked||[]).length>0&&el("p",{class:"small muted",text:r.asked.map(aName).join(", ")+(r.asked.length===1?" has":" have")+" been suggested and "+(r.asked.length===1?"is":"are")+" waiting for an answer. Treat it as in there."}),(r.askedMay||[]).length>0&&el("p",{class:"small muted",text:"“May contain” "+r.askedMay.map(aName).join(", ")+(r.askedMay.length===1?" has":" have")+" been suggested and "+(r.askedMay.length===1?"is":"are")+" waiting for an answer."}),r.allergenNote&&el("p",null,el("b",{text:"Must know: "}),r.allergenNote),r.type==="dish"&&el("p",null,el("b",{text:"Spicy? "}),Learn.spiceWord(r.spice))),Tweak.box(r,parts.map(p=>p.s)))),
-        el("div",{class:"bar noprint"},el("button",{class:"btn ghost",type:"button",text:"Print this recipe",onclick:()=>window.print()}),mayBuild()&&btnTo("Edit recipe",()=>recipeDlg(r)),r.type==="dish"&&onMenu(r)&&btnTo("See it on the Allergens page",()=>leave(()=>{ S.avoid.clear(); S.q=""; go("kitchen","allergens"); Alg.open({src:"recipe",id:r.id}); })),lvl()>=1&&btnTo("Keep ready each day",()=>readyDlg(r))),
-        !mayBuild()&&lvl()>=1&&el("p",{class:"small muted noprint",text:(S.me.priceNames||"A director")+" writes and costs the recipes."+(S.me.look?"":" If something needs putting right, suggest a change above.")}));
+          c.may.size?el("p",null,el("b",{text:"May contain: "}),[...c.may].map(aName).join(", ")):null,!algReady(c)&&el("p",{class:"banner",text:"Allergens not checked for "+uncheckedNames(c).join(", ")+". Read the labels before you serve anyone with an allergy."}),(r.asked||[]).length>0&&el("p",{class:"small muted",text:r.asked.map(aName).join(", ")+(r.asked.length===1?" has":" have")+" been suggested and "+(r.asked.length===1?"is":"are")+" waiting for an answer. Treat it as in there."}),(r.askedMay||[]).length>0&&el("p",{class:"small muted",text:"“May contain” "+r.askedMay.map(aName).join(", ")+(r.askedMay.length===1?" has":" have")+" been suggested and "+(r.askedMay.length===1?"is":"are")+" waiting for an answer."}),r.allergenNote&&el("p",null,el("b",{text:"Must know: "}),r.allergenNote),r.type==="dish"&&el("p",null,el("b",{text:"Spicy? "}),Learn.spiceWord(r.spice))),Arch.compare(r),!Arch.is(r)&&Tweak.box(r,parts.map(p=>p.s)))),
+        el("div",{class:"bar noprint"},el("button",{class:"btn ghost",type:"button",text:"Print this recipe",onclick:()=>window.print()}),mayBuild()&&!Arch.is(r)&&btnTo("Edit recipe",()=>recipeDlg(r)),!mayBuild()&&!Arch.is(r)&&Arch.can()&&btnTo("Archive",()=>Arch.away(r)),r.type==="dish"&&onMenu(r)&&btnTo("See it on the Allergens page",()=>leave(()=>{ S.avoid.clear(); S.q=""; go("kitchen","allergens"); Alg.open({src:"recipe",id:r.id}); })),lvl()>=1&&!Arch.is(r)&&btnTo("Keep ready each day",()=>readyDlg(r))),
+        !mayBuild()&&!Arch.is(r)&&lvl()>=1&&el("p",{class:"small muted noprint",text:(S.me.priceNames||"A director")+" writes and costs the recipes."+(S.me.look?"":" If something needs putting right, suggest a change above.")}));
     };
     page=me; render(); window.scrollTo(0,0);
   }

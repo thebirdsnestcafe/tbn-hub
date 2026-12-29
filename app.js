@@ -38,7 +38,7 @@ const NAV=[
 
 /* ---------- state ---------- */
 const S={db:null,user:null,canEdit:false,confirmed:false,slow:false,dead:false,
-  team:[],units:[],checks:[],dishes:[],ingredients:[],recipes:[],days:{},stock:{},staff:{},sales:{},rota:{},settings:{},
+  team:[],units:[],checks:[],dishes:[],ingredients:[],recipes:[],archived:[],days:{},stock:{},staff:{},sales:{},rota:{},settings:{},
   whoId:null,group:"kitchen",tab:"today",avoid:new Set(),open:new Set(),week:0,q:"",cat:"",sup:"",sort:"gap",inv:null,invTried:false,orders:{},sun:null,todos:{},requests:{},ideas:{},counts:{},leave:{},cashups:{},signoffs:{},deliveries:{},files:{},ncass:{},algchanges:{},tweaks:{},people:{},hr:{},hrlog:{},menutests:{},menudone:{},training:{},posts:{},gear:{},tips:{},hols:{},mails:{},family:{},plan:{},waits:{},payweeks:{},backup:null,rev:null,ck:{page:"week"},ckView:"0",ckAdd:{},ckOpen:new Set(),draft:null,sig:null,suppliers:{},banking:null,costs:{},costImport:null,imap:new Map(),rmap:new Map()};
 const $=id=>document.getElementById(id);
 function el(tag,props,...kids){
@@ -111,7 +111,7 @@ const costW=r=>portionCost(r)*(1+wasteOf(r));
 const recPrice=r=>costW(r)/(1-tgtOf(r))*((vatOn()&&!r.zeroVat)?1.2:1);
 function gpOf(r){const ex=exVat(r); return ex>0?(ex-costW(r))/ex:null;}
 function gpTag(g,r){ if(g==null) return el("span",{class:"tag plain",text:"No price"}); const t=tgtOf(r); return el("span",{class:"tag "+(g>=t?"ok":g>=t-0.05?"warn":"fail"),text:pct(g)+" profit"}); }
-function matchRec(n){n=String(n||"").trim().toLowerCase(); if(!n) return undefined; return S.recipes.find(r=>(r.tillName||"").trim().toLowerCase()===n)||S.recipes.find(r=>r.name.trim().toLowerCase()===n)||S.recipes.find(r=>onMenu(r)&&(r.menuName||"").trim().toLowerCase()===n);}
+function matchRec(n){n=String(n||"").trim().toLowerCase(); if(!n) return undefined; return S.recipes.find(r=>(r.tillName||"").trim().toLowerCase()===n)||S.recipes.find(r=>r.name.trim().toLowerCase()===n)||S.recipes.find(r=>onMenu(r)&&(r.menuName||"").trim().toLowerCase()===n)||S.archived.find(r=>(r.tillName||"").trim().toLowerCase()===n||r.name.trim().toLowerCase()===n);} /* an archived dish still explains the days it was sold on */
 function hoursFor(key){ /* clocked hours per member for a day */
   const by={}, out={};
   entriesOf(key).forEach(e=>{ if(e.kind==="clock") (by[e.byId]=by[e.byId]||[]).push(e); });
@@ -599,9 +599,9 @@ function viewOnMenu(){
       el("span",{class:"tag "+(d.checked?"ok":"warn"),text:d.checked?"Allergens checked":"Not checked"}),
       !d.checked&&(d.waits.length?btnTo("Waiting for sign-off",()=>Alg.open(d)):d.ready?(Alg.maySign(d)?el("button",{class:"btn",type:"button",text:"Mark as checked",onclick:()=>checkedDlg(d)}):null):need.length?btnTo("Check "+need.length+" packet"+(need.length===1?"":"s"),()=>ingDlg(ingById(need[0]),need.slice(1))):btnTo("Open it",()=>r?recipeDlg(r):dishDlg(d.raw))),
       r&&el("button",{class:"btn quiet",type:"button","aria-label":"Take "+d.name+" off the menu",text:"Take off",onclick:()=>menuSwitch(r,false)})); }),"Nothing is on the menu yet. Find a dish below and switch it on."));
-  const list=el("div",{class:"sheet"}), fill=()=>{ const all=rest.filter(r=>(!S.cat||r.section===S.cat||!r.section)&&matchQ(r.name)).sort((a,b)=>a.name.localeCompare(b.name)), L=all.slice(0,S.q?200:20);
+  const list=el("div",{class:"sheet"}), fill=()=>{ if(Arch.on()){ const A=Arch.list("dish").filter(r=>matchQ(r.name)); list.replaceChildren(...(A.length?A.map(Arch.row):[emptyRow("Nothing here.")])); return; } const all=rest.filter(r=>(!S.cat||r.section===S.cat||!r.section)&&matchQ(r.name)).sort((a,b)=>a.name.localeCompare(b.name)), L=all.slice(0,S.q?200:20);
     list.replaceChildren(...(L.length?L.map(r=>el("div",{class:"row"},el("button",{class:"grow plain",type:"button",onclick:()=>recipeDlg(r)},el("span",{text:r.name}),el("div",{class:"small muted",text:[r.section||(S.cat&&"not in a menu section"),menuState(r)==="dev"&&"draft",algReady(recipeCalc(r))?"packets checked":"packets to check"].filter(Boolean).join(" · ")})),el("button",{class:"btn ghost",type:"button","aria-label":"Put "+r.name+" on the menu",text:"Put on",onclick:()=>menuSwitch(r,true)}))):[emptyRow(rest.length?"Nothing matches.":"Every dish is on the menu.")]),...(all.length>L.length?[emptyRow((all.length-L.length)+" more. Type part of the name above to find one.")]:[])); };
-  fill(); out.push(el("h2",{id:"putOn",text:"Put a dish on"}),el("div",{class:"bar"},searchBox("Search recipes",fill),btnTo("Add a bought-in item",()=>dishDlg(null))),pickChips(catOpts(rest,r=>r.section)),list);
+  fill(); out.push(el("h2",{id:"putOn",text:"Put a dish on"}),el("div",{class:"bar"},searchBox("Search recipes",fill),btnTo("Add a bought-in item",()=>dishDlg(null))),pickChips([...catOpts(rest,r=>r.section),Arch.chip("dish")]),list);
   const N=ncassPart(); if(N.length) out.push(el("details",{class:"more","data-k":"ncass"},el("summary",{text:"The old allergen list from NCASS, to look back at"}),N.slice(1))); return out;
 }
 function checkedDlg(d){ openDlg(d.name,[el("p",null,el("b",{text:"Contains: "}),d.contains.map(aName).join(", ")||"none of the 14"),el("p",null,el("b",{text:"May contain: "}),d.may.map(aName).join(", ")||"none of the 14"),el("p",{class:"muted",text:"Every packet in this dish has been read. If the recipe is right too, mark it as checked."})],[btnTo("Mark as checked",async()=>{ if(await save([{op:"checkDish",src:d.src,id:d.id,sig:d.sig}])){ closeDlg(); toast("Marked as checked"); } },true),cancelBtn()]); }
@@ -648,12 +648,14 @@ function recipeList(type,emptyText){
   fill(); return {all,list,fill};
 }
 function viewRecipes(){
+  const chips=()=>pickChips([...catOpts(S.recipes.filter(r=>r.type==="dish"),r=>r.section),Arch.chip("dish")]); if(Arch.on()) return Arch.page("dish",find=>[el("h2",{text:"Recipes"}),el("div",{class:"bar"},find),chips()]);
   const v=recipeList("dish","No recipes yet. Add your ingredients first, then build each dish.");
-  return [el("h2",{text:"Recipes"}),Tweak.card(),el("div",{class:"bar"},searchBox("Search recipes",v.fill),stateSel(v.fill),mayBuild()&&el("button",{class:"btn",type:"button",text:"Add a recipe",onclick:()=>recipeDlg(null,"dish")}),mayBuild()&&Sheets.button()),pickChips(catOpts(v.all,r=>r.section)),el("p",{class:"small muted",text:v.all.length+" recipes. This is where dishes get worked on. Old ones, ideas and practice versions can stay here: customers only see what’s switched on under On the menu."}),v.list];
+  return [el("h2",{text:"Recipes"}),Tweak.card(),el("div",{class:"bar"},searchBox("Search recipes",v.fill),stateSel(v.fill),mayBuild()&&el("button",{class:"btn",type:"button",text:"Add a recipe",onclick:()=>recipeDlg(null,"dish")}),mayBuild()&&Sheets.button(),Arch.can()&&btnTo("Archive several",Arch.several)),chips(),el("p",{class:"small muted",text:v.all.length+" recipes. This is where dishes get worked on. Ideas and practice versions can stay here, and old ones can go in “Archived”: customers only see what’s switched on under On the menu."}),v.list];
 }
 function viewSubs(){
+  const chips=()=>pickChips([...catOpts(S.recipes.filter(r=>r.type==="prep"),r=>r.section),Arch.chip("prep")]); if(Arch.on()) return Arch.page("prep",find=>[el("h2",{text:"Sub-recipes"}),el("div",{class:"bar"},find),chips()]);
   const v=recipeList("prep","No sub-recipes yet. Use these for sauces, cooked meats, dressings and other batch prep.");
-  return [el("h2",{text:"Sub-recipes"}),el("div",{class:"bar"},searchBox("Search sub-recipes",v.fill),mayBuild()&&el("button",{class:"btn",type:"button",text:"Add a sub-recipe",onclick:()=>recipeDlg(null,"prep")})),pickChips(catOpts(v.all,r=>r.section)),el("p",{class:"small muted",text:v.all.length+" sub-recipes. Change one here and every dish that uses it updates."}),v.list];
+  return [el("h2",{text:"Sub-recipes"}),el("div",{class:"bar"},searchBox("Search sub-recipes",v.fill),mayBuild()&&el("button",{class:"btn",type:"button",text:"Add a sub-recipe",onclick:()=>recipeDlg(null,"prep")})),chips(),el("p",{class:"small muted",text:v.all.length+" sub-recipes. Change one here and every dish that uses it updates."}),v.list];
 }
 function viewIngredients(){
   const out=[el("h2",{text:costs()?"Ingredients and prices":"Ingredients"})], um=usageMap(), list=el("div",{class:"sheet"}), foot=el("p",{class:"small muted"});
@@ -1727,7 +1729,8 @@ const Hub=(()=>{
     for(const c of SLIST) if(r.data[c]) S[c]=Object.keys(r.data[c]).map(id=>Object.assign({id:id},r.data[c][id])).sort((a,b)=>c==="checks"||c==="units"?0:(a.name||a.text||"").localeCompare(b.name||b.text||"")); /* checks and fridges stay in the order of the sheet */
     for(const c in SMAP) if(r.data[c]) S[c]=older&&(c==="days"||c==="deliveries")?Object.assign({},older[c],r.data[c]):r.data[c];
     if(r.data.settings){ S.settings=r.data.settings.main||{}; S.prepSheet=r.data.settings.prepsheet||null; S.costImport=r.data.settings.costingImport||null; }
-    S.imap=new Map(S.ingredients.map(i=>[i.id,i])); S.rmap=new Map(S.recipes.map(x=>[x.id,x])); calcCache=new Map();
+    if(r.data.recipes){ S.archived=S.recipes.filter(Arch.is); S.recipes=S.recipes.filter(x=>!Arch.is(x)); }
+    S.imap=new Map(S.ingredients.map(i=>[i.id,i])); S.rmap=new Map(S.recipes.concat(S.archived).map(x=>[x.id,x])); calcCache=new Map();
     /* put back anything still waiting to save, so a tick never flickers off */
     queue.forEach(q=>{ if(q.op.op!=="entry"||!sameP(q.p,now())||(!q.session&&StaffOn.isOff(q.by.id))) return; /* someone switched off can’t come back to finish it, so it shows as still to do */ const k=q.op.day||dayKey(new Date(q.op.at)), d=S.days[k]=S.days[k]||{day:k,entries:{}}; if(q.op.data===null) takeOff(d,q.op.key,q.by.name,q.op.at||Date.now()); else d.entries[q.op.key]=Object.assign({},q.op.data,{by:q.by.name,byId:q.by.id,at:q.op.at}); });
     Kept.keep();
@@ -1757,7 +1760,7 @@ const Hub=(()=>{
     if(S.me&&S.me.id!==r.me.id) forget(); S.avoid.clear(); ViewAs.set(null); session=r.session; S.me=r.me; S.figs=false; queue.forEach(q=>{ if(!q.session&&q.by.id===r.me.id) q.session=session; }); S.gate=null; take(r); keepQ(); run(); return true;
   }
   /* What one customer can’t have is never left on for the next person, whether HQ was locked, signed itself out or somebody else signed in */
-  function wipe(){ epoch++; forget(); S.avoid.clear(); RecipePage.drop(); S.algchanges={}; S.ingredients=[]; S.recipes=[]; S.imap=new Map(); S.rmap=new Map(); S.gate="loading"; }
+  function wipe(){ epoch++; forget(); S.avoid.clear(); RecipePage.drop(); S.algchanges={}; S.ingredients=[]; S.recipes=[]; S.archived=[]; S.imap=new Map(); S.rmap=new Map(); S.gate="loading"; }
   function lock(){ wipe(); session=null; S.me=null; S.figs=false; S.practice=false; S.as=null; S.mayNote=false; S.mayView=false; ViewAs.set(null); render(); return sync(); }
   /* Into practice, out of it, or on to another made-up person. Everything on the screen is fetched again, so the two never mix. */
   async function swap(on,as,view){ if(running){ toast("Still saving. Try again in a moment."); return false; } wipe(); if(on&&!S.practice) S.likes=S.team.filter(m=>m.role!=="Director").map(m=>({role:m.role,name:m.name.split(" ")[0]})); S.practice=!!on; S.as=as||null; S.team=[]; if(S.view||view) ViewAs.set(view); else S.draft=null; S.sig=null; S.sun=null; S.costImport=null; S.days={}; S.rota={}; S.leave={}; S.signoffs={}; S.stock={}; render(); await sync(); return true; }
