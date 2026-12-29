@@ -239,5 +239,7 @@ const Simple=(()=>{
   function progress(c){ const s=ckItems(c.list).filter(x=>c.day!==today()||mine(c.list,x)||!ckItems(c.list).some(y=>mine(c.list,y))), en=enOf(c.day), draft=draftFor(c.day+"/"+c.list), n=s.filter(q=>draft[q.id]||en["c_"+q.id]).length; return el("span",{class:"tag "+(n===s.length?"ok":"plain"),"aria-live":"polite",text:n+" of "+s.length+" answered"}); }
   /* One list, split by whose it is, for the bar everyone sees */
   const shares=(l,k)=>{ const m=new Map(); items(l,k).forEach(x=>{ const w=heading(l,[x])||"Anyone", o=m.get(w)||{who:w,n:0,total:0}; o.total++; if(did(l,x,k)) o.n++; m.set(w,o); }); return [...m.values()]; };
-  return {on,trying,shares,nameOf:plain,route,where,under,view,home,checks,more,week,open:id=>{ const p=find(id); if(p) open(p); },jobsPage,dayBar,checksOn:k=>pastPage(k).slice(1)};
+  /* for the Back button: which of these pages is showing, and going back to one */
+  const place=()=>[at,day,costing,newDish,weekFrom], goPlace=p=>{ [at,day,costing,newDish,weekFrom]=p; };
+  return {place,goPlace,on,trying,shares,nameOf:plain,route,where,under,view,home,checks,more,week,open:id=>{ const p=find(id); if(p) open(p); },jobsPage,dayBar,checksOn:k=>pastPage(k).slice(1)};
 })();
