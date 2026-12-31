@@ -1,0 +1,54 @@
+/* The new look: Todoist's calm layout for the working pages, a slim bird banner on the dashboard. fresh.js moves the dashboard's parts about.
+   The light teal colours are here. The other colour schemes and dark keep their own. */
+:root{--r:10px;--lift:none}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]):not([data-look]){
+  --bg:#FDFBF7;--surface:#FFFFFF;--sunk:#F3EFE7;--line:#E4DFD5;--soft:#DCE9E5;--lift:none;--r:10px;--lip:#A9CEC4;--navline:#E4DFD5;
+  --nav:#F7F3EB;--nav-ink:#4F5C59;--nav-on:#1D2B29;--nav-pill:#DCE9E5;--logo:#DCE9E5;--logo-ink:#17403C;--tabbg:#F3EFE7;
+}}
+:root[data-theme="light"][data-look="teal"]{
+  --bg:#FDFBF7;--surface:#FFFFFF;--sunk:#F3EFE7;--line:#E4DFD5;--soft:#DCE9E5;--lift:none;--r:10px;--lip:#A9CEC4;--navline:#E4DFD5;
+  --nav:#F7F3EB;--nav-ink:#4F5C59;--nav-on:#1D2B29;--nav-pill:#DCE9E5;--logo:#DCE9E5;--logo-ink:#17403C;--tabbg:#F3EFE7;
+}
+/* ---- header and menu ---- */
+.top{background:var(--bg);border-bottom:4px solid var(--sec)} .sub,.sub:not(:empty){background:var(--bg)!important;border-radius:0!important;padding-top:1rem;padding-bottom:.2rem}
+main{margin-top:0;border-radius:0!important}
+.sub button,.sub:not(:empty) button{border:0;background:var(--tabbg);border-radius:12px;padding-inline:1.1rem;min-height:2.75rem}
+.sub button[aria-current],.sub:not(:empty) button[aria-current]{background:var(--sec);color:var(--ink);font-weight:700}
+.navg>button{border-radius:10px!important}
+@media (min-width:43.75rem){.nav{border-right:1px solid var(--navline,transparent)} .nav .navs+.navs{border-top-color:var(--navline,rgba(255,255,255,.14))!important} .navg>button:hover,button.navh:hover{background:var(--nav-pill)!important}}
+@media (min-width:43.75rem) and (max-width:68.74rem){.nav .bird{background-color:var(--nav-pill);border-radius:15px}}
+.dayprog button{border-radius:12px} .find,.eye,.bell,.top .who{border-radius:12px}
+/* ---- buttons ---- */
+.btn{border-radius:15px} .btn:not(.ghost,.quiet,.danger){box-shadow:0 4px 0 var(--lip,rgba(0,0,0,.18))} .btn:not(.ghost,.quiet,.danger):active{transform:translateY(3px);box-shadow:0 1px 0 var(--lip,rgba(0,0,0,.18))} .btn:disabled{box-shadow:none!important}
+.btn.ghost{border-width:1px} .chip,.dailyb,.backbtn,.howbtn{border-radius:12px} .howto{border-radius:12px}
+/* ---- lists and cards ---- */
+.nextup,.hero,.howcard,.daybar,.theirs,.algavoid,.bankbox{border-radius:var(--r)} .tag{border-radius:8px;padding:.2rem .7rem}
+.cardh{padding-top:.9rem} .cardh h3{font-size:1.25rem}
+.ckline{min-height:4.4rem} .ckline .label{font-weight:700} .ckline>.tag{flex:none!important;min-width:5.2rem;text-align:center}
+.cdot{position:relative} .ckline>.cdot{width:1.9rem;height:1.9rem;background:none;border:2px solid var(--edge)}
+.ckline>.cdot.fail{border-color:var(--fail)} .ckline>.cdot.warn{border-color:var(--yolk);background:linear-gradient(90deg,var(--yolk) 50%,transparent 50%)}
+.ckline>.cdot.ok{background:var(--ok);border-color:var(--ok)} .ckline>.cdot.ok::after{content:"";position:absolute;left:.55rem;top:.2rem;width:.45rem;height:.85rem;border:solid var(--surface);border-width:0 .18rem .18rem 0;rotate:42deg}
+.frcard,.unit,.q{border-radius:var(--r)} .frin input,.frsign{border-radius:12px}
+/* ---- the bird banner ---- */
+.fb{--fb:#17403C;--fbp:#CFE2DC;--fbi:#17534D} :root:is([data-look="blue"],[data-look="purple"],[data-look="berry"],[data-look="grey"]) .fb{--fb:var(--nav);--fbp:var(--logo);--fbi:var(--logo-ink)}
+.fb{display:flex;overflow:hidden;margin:0 0 1.4rem;border-radius:15px;background:var(--fb);color:#fff} .fbt{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:1.2rem 1.5rem;padding:1.2rem 1.7rem}
+.fb .hi{font:700 2rem/1.15 var(--display);letter-spacing:-.01em} .fb :is(.muted,.dayline,.fbsay){margin:.25rem 0 0;color:var(--fbp);font-size:1.0625rem} .fb .fbsay{color:#fff;font-weight:700}
+.fb .btn{flex:none;min-height:3.25rem;background:#fff!important;color:var(--fbi);box-shadow:none!important;border-color:transparent;max-width:20rem} .fb :focus-visible{outline-color:#fff}
+.fbb{flex:none;width:13rem;display:grid;place-items:end center;padding-top:.5rem;background:var(--fbp)} .fbb img{display:block;width:auto;height:7.4rem;max-width:96%;object-fit:contain;object-position:bottom}
+@media (max-width:68.74rem){.fbt{padding:1.1rem 1.3rem} .fbb{width:10rem}}
+@media (max-width:43.74rem){.fb{margin:-1.2rem calc(var(--gut)*-1) 1.2rem;border-radius:0} .fbt{flex-direction:column;align-items:flex-start;justify-content:center;padding:1.1rem 1rem} .fb .hi{font-size:1.6rem} .fbb{width:7rem} .fbb img{height:5.6rem}}
+/* ---- the quote, below the checks ---- */
+.fq{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem 1.5rem;margin:0 0 1.1rem;padding:1.1rem 1.4rem;border-radius:15px;background:var(--sunk)} .fq .homeq{flex:1 1 20rem;margin:0} .fq .daily{display:contents} .fq .dailybs{flex:0 1 auto;max-width:100%;margin:0} .fq .dailysay{flex:1 1 100%;margin:0;box-shadow:none}
+.inbanner{display:none!important} .daybar .howto{float:none;margin:0} .card.today5{margin-bottom:1.1rem}
+.ckline{flex-wrap:nowrap!important} .ckline>.tag.plain{background:var(--sunk);color:var(--muted)}
+.savefab.idle{box-shadow:0 6px 16px -10px rgba(16,45,42,.5)!important}
+@media (max-width:43.74rem){.daybar .howto{font-size:0;gap:0;padding:.3rem} .daybar .howto span{font-size:1.05rem} .ckline>.tag{min-width:0;padding-inline:.5rem}}
+.fbb img{filter:none!important}
+/* the next job, inside the banner: a white button, or plain words when there is nothing to do yet */
+.hello.fb{flex-direction:row;justify-content:flex-start;min-height:0;padding-right:0} .hello.fb::after{content:none}
+.fb .nextup{flex:0 1 20rem;width:auto;margin:0;padding:.7rem 1.1rem;min-height:3.25rem;gap:.7rem;border-radius:15px;background:#fff;color:var(--fbi)} .fb .nextup .big{font:700 1.1rem/1.25 var(--display);margin:0} .fb .nextup .big+span{font-size:.95rem;line-height:1.3} .fb .nextup .small:empty{display:none} .fb .nextup .small{font-size:.85rem} .fb .nextup .chev{font-size:1.6rem}
+.fb .nextup.done{background:none;color:#fff;padding:0;min-height:0} .fb .nextup img{display:none}
+.fbt{flex-wrap:wrap} .fbt>.grow{flex:1 1 15rem} .fb .hi{overflow-wrap:anywhere}
+@media (max-width:43.74rem){.fbt{flex-wrap:nowrap} .fbt>.grow{flex:none} .fb .nextup{flex:none;width:100%}}
+@media (max-width:23rem){.fbb{width:4.6rem} .fbb img{height:4rem} .fb .hi{font-size:1.55rem}}
+@media (max-width:43.74rem){.fq{padding:1rem} .fq .dailysay{padding:.7rem .8rem}}

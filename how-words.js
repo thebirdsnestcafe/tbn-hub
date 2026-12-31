@@ -8,7 +8,7 @@
    Food safety limits repeat what HQ asks for and what law.js quotes from the official pages. Change those first, never only here. */
 const HOW_WORDS={
   /* ---------- the team's day ---------- */
-  now:{title:"Your day in HQ",jobs:[{name:"Your day in HQ",steps:["Do the big green box first. It’s always the next job.","Answer each question, then press “Save”.","A green dot means finished. Orange is part done, red isn’t started and grey is for later today.","Need something else? Tap “More” in the menu."]},
+  now:{title:"Your day in HQ",jobs:[{name:"Your day in HQ",steps:["If there’s a white button at the top, press it first. It’s the next job.","Answer each question, then press “Save”.","A green dot means finished. Orange is part done, red isn’t started and grey is for later today.","Need something else? Tap “More” in the menu."]},
     {name:"Change your colours",steps:["Tap your name at the top.","Tap “Your colours” and pick one. It only changes HQ for you."]},
     {name:"Change your PIN",change:true,steps:["Tap your name at the top.","Tap “Change your PIN”. It’s there once you have one.","The button in the box shows what you’re typing.","Forgotten it? A director can let you pick a new one."]}]},
   checks:{title:"How to do your checks",jobs:[{change:true,steps:["Tap a check to open it.","Answer it, then press “Save”.","A green dot means finished. Orange is part done and red isn’t started."]}]},
