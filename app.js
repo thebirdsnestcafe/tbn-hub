@@ -902,7 +902,7 @@ function qCard(q,a,set,locked,needText){
 const draftStore=()=>{ try{ S.draft?Dev.setItem("tbn-draft",JSON.stringify(S.draft)):Dev.removeItem("tbn-draft"); }catch(e){} };
 try{ const d=JSON.parse(Dev.getItem("tbn-draft")||"null"); if(d&&d.key&&d.a&&d.at>Date.now()-7*864e5) S.draft=d; }catch(e){}
 const draftFor=key=>S.draft&&S.draft.key===key?S.draft.a:{};
-function answer(key,info,id,v,redraw){ if(!needWho(()=>answer(key,info,id,v,redraw))) return; if(S.draft&&othersDraft()){ const again=()=>answer(key,info,id,v,redraw); return askDraft(S.draft.key===key?again:async()=>{ if(await saveDraft(true)) again(); }); } if(S.draft&&S.draft.key!==key) return askOwn(); if(!S.draft) S.draft=Object.assign({key:key,a:{}},info); S.draft.at=Date.now(); S.draft.a[id]=v; if(S.me) S.draft.by={id:S.me.id,name:S.me.name}; draftStore(); if(redraw) render(); }
+function answer(key,info,id,v,redraw){ if(!needWho(()=>answer(key,info,id,v,redraw))) return; if(S.draft&&othersDraft()){ const again=()=>answer(key,info,id,v,redraw); return askDraft(S.draft.key===key?again:async()=>{ if(await saveDraft(true)) again(); }); } if(S.draft&&S.draft.key!==key) return askOwn(); if(!S.draft) S.draft=Object.assign({key:key,a:{}},info); S.draft.at=Date.now(); if(!(id in S.draft.a)) (S.draft.saw=S.draft.saw||{})[id]=sawIt(S.draft,id); S.draft.a[id]=v; if(S.me) S.draft.by={id:S.me.id,name:S.me.name}; draftStore(); if(redraw) render(); }
 /* Answers somebody else left without saving. They'd go down under the wrong name, so whoever is here now has to say what to do with them first. */
 const othersDraft=()=>{ const d=S.draft; return !!(d&&d.by&&S.me&&d.by.id!==S.me.id); };
 function askDraft(then){
@@ -929,20 +929,23 @@ const badAnswer=(d,id,v)=>d.list==="delivery"&&Cold.bad(id,v)||(v.s==="fail"&&!(
 /* Answers in the draft that would take the place of one somebody else has already given */
 function otherSay(d){ if(d.delivery||!who()) return ""; const en=enOf(d.day), E=Object.keys(d.a).filter(id=>!badAnswer(d,id,d.a[id])).map(id=>[d.a[id],en["c_"+id]]).filter(([v,e])=>e&&e.byId!==who().id&&(e.status||"ok")!==v.s).map(x=>x[1]); if(!E.length) return "";
   const by=[...new Set(E.map(e=>(e.by||"someone").split(" ")[0]))].join(", "); return (E.length===1?"One of these was":E.length+" of these were")+" already answered by "+by+". Your answer and your name will take "+(E.length===1?"its":"their")+" place."; }
+/* The answer this screen is showing for a question, and when it was given: 0 if nobody has answered yet */
+const saidOf=(d,id)=>d.delivery?((S.deliveries[d.delivery]||{}).answers||[]).find(a=>a.id===id):enOf(d.day)["c_"+id], sawIt=(d,id)=>(saidOf(d,id)||{}).at||0;
 async function saveDraft(quiet,sure){
   const d=S.draft; if(!d) return true; if(!who()){ if(!quiet) needWho(()=>saveDraft()); return false; } if(othersDraft()){ if(!quiet) askDraft(()=>saveDraft()); return false; }
   const bad=Object.keys(d.a).map(id=>badAnswer(d,id,d.a[id])).find(Boolean); if(bad&&!quiet){ toast(bad); return false; }
   if(!quiet&&!sure&&otherSay(d)){ confirmDlg("Change someone else’s answer?",otherSay(d),"Change it",()=>{ closeDlg(); saveDraft(false,true); }); return false; }
+  const seen=Object.fromEntries(Object.keys(d.a).map(id=>[id,!sure&&d.saw&&id in d.saw?d.saw[id]:sawIt(d,id)])), hear=()=>{ if(S.draft) for(const id of Object.keys(S.draft.a)){ const e=saidOf(d,id); if(e&&id in seen&&(e.at||0)!==seen[id]&&(e.byId?e.byId!==who()?.id:e.by!==who()?.name)&&(e.s||e.status)==="fail") delete S.draft.a[id]; } if(S.draft&&!Object.keys(S.draft.a).length) S.draft=null; draftStore(); }; /* a No that came in meanwhile shows instead of the answer it stopped */
   const good=Object.keys(d.a).filter(id=>!badAnswer(d,id,d.a[id])), rest={}; Object.keys(d.a).forEach(id=>{ if(!good.includes(id)) rest[id]=d.a[id]; });
   S.draft=Object.keys(rest).length?Object.assign({},d,{a:rest}):null; draftStore(); if(!good.length) return true; let ok;
-  if(d.delivery) ok=await save([{op:"delivery",id:d.delivery,data:{answers:good.map(id=>({id:id,s:d.a[id].s,d:d.a[id].d.trim(),x:d.a[id].x.trim(),...Cold.send(d.a[id])}))}}]);
+  if(d.delivery) ok=await save([{op:"delivery",id:d.delivery,data:{answers:good.map(id=>({id:id,s:d.a[id].s,d:d.a[id].d.trim(),x:d.a[id].x.trim(),...Cold.send(d.a[id]),saw:seen[id]}))}}]);
   else { const at=Date.now(), w=who(), en=(S.days[d.day]=S.days[d.day]||{day:d.day,entries:{}}).entries, was={}, ops=good.map(id=>{ const v=d.a[id], q=checkList().find(c=>c.id===id)||{text:""}, e={kind:"check",list:d.list,label:q.text,status:v.s,reason:v.d.trim(),action:v.s==="fail"?v.x.trim():""}, key="c_"+id;
-      if(v.s==="fail") e.resolved=false; was[key]=en[key]; en[key]=Object.assign({},e,{by:w.name,byId:w.id,at:at}); return {op:"entry",key:key,day:d.day,data:e,at:at}; });
+      if(v.s==="fail") e.resolved=false; was[key]=en[key]; en[key]=Object.assign({},e,{by:w.name,byId:w.id,at:at}); return {op:"entry",key:key,day:d.day,data:e,at:at,saw:seen[id]}; });
     if(!quiet){ S.ck={page:"day",day:d.day}; render(); window.scrollTo(0,0); }
     const p=save(ops); if(!quiet) toast("Checklist saved"); ok=await p;
-    if(!ok){ const now=(S.days[d.day]||{entries:{}}).entries; for(const k in was) if(was[k]) now[k]=was[k]; else delete now[k]; S.draft=S.draft||d; draftStore(); render(true); return false; }
+    if(!ok){ const now=(S.days[d.day]||{entries:{}}).entries; for(const k in was){ const c=now[k]; if(c&&!(c.byId===w.id&&c.at===at)) continue; /* the real answer has come in since */ if(was[k]) now[k]=was[k]; else delete now[k]; } S.draft=S.draft||d; hear(); render(true); return false; }
     return true; }
-  if(!ok){ S.draft=d; draftStore(); render(true); return false; }
+  if(!ok){ S.draft=d; hear(); render(true); return false; }
   if(!quiet){ toast("Checklist saved"); S.ck={page:"week"}; render(); window.scrollTo(0,0); } return true;
 }
 /* Leaving with unsaved answers asks first */
@@ -952,7 +955,7 @@ function guard(fn){
   if(!S.draft||S.tab!=="today"||!["list","delivery"].includes(S.ck.page)) return fn();
   if(othersDraft()) return fn(); /* left where they are, for that person to save */
   openDlg("Unsaved changes",[el("p",{text:"Would you like to save your changes?"}),otherSay(S.draft)&&el("p",{class:"banner",text:otherSay(S.draft)})],[
-    el("button",{class:"btn",type:"button",text:"Save changes",onclick:async()=>{ const d=S.draft, bad=Object.keys(d.a).map(id=>badAnswer(d,id,d.a[id])).find(Boolean); if(bad){closeDlg(); toast(bad); return;} closeDlg(); const p=saveDraft(true); toast("Checklist saved"); fn(); await p; }}),
+    el("button",{class:"btn",type:"button",text:"Save changes",onclick:async()=>{ const d=S.draft, bad=Object.keys(d.a).map(id=>badAnswer(d,id,d.a[id])).find(Boolean); if(bad){closeDlg(); toast(bad); return;} const known=!!otherSay(d); closeDlg(); const p=saveDraft(true,known); toast("Checklist saved"); fn(); await p; }}),
     el("button",{class:"btn quiet",type:"button",text:"Don’t save",onclick:()=>{ S.draft=null; draftStore(); closeDlg(); fn(); }}),cancelBtn()]);
 }
 function listPage(c){
