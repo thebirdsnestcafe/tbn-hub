@@ -1,0 +1,5 @@
+/* Pay rises on a staff profile */
+.risenow{background:var(--sec);border-radius:var(--r);padding:.9rem 1.1rem;margin:0 0 .8rem} .risenow .big{font-family:var(--display);font-weight:800;font-size:1.7rem;line-height:1.2;font-feature-settings:"lnum" 1}
+.risechart{margin:0 0 .8rem} .risechart svg{touch-action:pan-y;cursor:pointer} .risechart .chartsay{min-height:1.5em}
+.risediff p{margin:0 0 .6rem}
+.risehead{margin:0} .riserow{padding:.9rem 1rem} .riserow .cardh{padding:0;margin:0 0 .5rem} .risegrid{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:.7rem;align-items:end} @media (max-width:43.74rem){.risegrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
