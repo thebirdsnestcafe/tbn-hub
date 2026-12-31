@@ -53,13 +53,15 @@ const RotaIn=(()=>{
     if(!week) throw fail("I couldn’t find a Monday to Sunday week on that file. Open the week’s rota in RotaCloud, print it, and choose Save as PDF.");
     /* the seven columns come from the day headings, wherever they appear */
     let cols=null; const people=[], notes=[], odd=[], says={}; let cur=null, times=0, placed=0;
+    /* “10 shifts (£400.00)” is too wide for the column, so its end drops to a line of its own. The week’s own total above them does the same. A name has two letters together and no £. */
+    const under=s=>/£|^shifts?\b/i.test(s)||!/\p{L}{2}/u.test(s);
     P.forEach((p,n)=>{
       const H=[]; p.L.forEach(l=>{ const m=l.s.match(DAY); if(m) H.push({i:["mon","tue","wed","thu","fri","sat","sun"].indexOf(m[2].toLowerCase()),l:l,d:+(m[1]||m[3]||0)}); });
       const top=H.filter(h=>H.filter(o=>Math.abs(o.l.y-h.l.y)<2).length>=7).slice(0,7); let y0=1e9;
       if(top.length===7){ top.sort((a,b)=>a.i-b.i); if(!top.every((h,i)=>h.i===i&&(!i||h.l.x>top[i-1].l.x)&&(!h.d||h.d===+addDays(week,i).slice(8)))) throw fail("The days on that file don’t match its dates."); cols=top.map(h=>h.l.x); y0=top[0].l.y; }
       if(!cols) throw fail("I couldn’t find the days along the top of that rota.");
       const wide=(cols[6]-cols[0])/6, colOf=x=>{ for(let i=6;i>=0;i--) if(x>=cols[i]-wide*.09) return i; return -1; };
-      const body=p.L.filter(l=>l.y<y0-2), left=body.filter(l=>colOf(l.x)<0&&!/^(week\b|page\b|https?:)/i.test(l.s)&&!/^\d/.test(l.s)).sort((a,b)=>b.y-a.y), T=body.filter(l=>TIME.test(l.s)&&colOf(l.x)>=0), used=new Set();
+      const body=p.L.filter(l=>l.y<y0-2), left=body.filter(l=>colOf(l.x)<0&&!/^(week\b|page\b|https?:)/i.test(l.s)&&!/^\d/.test(l.s)&&!under(l.s)).sort((a,b)=>b.y-a.y), T=body.filter(l=>TIME.test(l.s)&&colOf(l.x)>=0), used=new Set();
       times+=body.filter(l=>TIME.test(l.s)).length; const names=[]; left.forEach(l=>{ const last=names[names.length-1]; if(last&&last.low-l.y<l.size*2&&last.low-l.y>0){ last.name+=(/-$/.test(last.name)?"":" ")+l.s; last.low=l.y; } else names.push({name:l.s,y:l.y,low:l.y}); });
       /* a row runs from its own name down to the next one, over the page if it has to */
       const own=y=>{ let r=null; for(const q of names) if(q.y>=y-3) r=q; return r; }, person=q=>{ if(!q) return cur; if(!q.p){ q.p=people.find(z=>z.name===q.name); if(!q.p){ q.p={name:q.name,days:{}}; people.push(q.p); } } return q.p; };
