@@ -105,10 +105,10 @@ const HOW_WORDS={
   social:{title:"How to plan a post",jobs:[{change:true,steps:["Pick an idea and tap “Use this”, or tap “Write my own”.","Change the words and pick a day.","On the day, copy it into Instagram or Facebook yourself. HQ never posts for you."]}]},
   family:{title:"How to use the home rota",jobs:[{name:"Add something",change:true,steps:["Tap a day.","Type who, what and when in one line, then tap “Add”.","Put a name first and it goes under that person."]},
     {name:"Swap it or move it",change:true,steps:["Tap the job.","Tap who’s doing it, or the day to move it to. It saves straight away.","If it repeats, only that one day changes."]}]},
-  home:{title:"Your dashboard",jobs:[{who:"D",name:"Find what needs you",steps:["Look under “Waiting for your answer” and “Needs your attention”. Tap one to deal with it.","Use the arrows by the date to look back at another day.","Money starts hidden. Tap “Show figures” to see it."]},
+  home:{title:"Your dashboard",jobs:[{who:"D",name:"Find what needs you",steps:["Look under “Waiting for your answer” and “Needs your attention”. Tap one to deal with it.","Use the arrows by the date to look back at another day.","Money starts hidden. Tap “Show figures” and type your 4-digit figures PIN. It hides again after 2 minutes."]},
     {who:"D",name:"Let someone start using HQ",change:true,steps:["Find “Who can use HQ” at the top and tap the switch by their name.","No PIN yet? Tap “Make a welcome code” and give it to them.","Tap the switch again to turn them off. Nothing of theirs is lost."]},
     {who:"D",name:"Change your colours",steps:["Tap your name at the top.","Tap “Your colours” and pick one. It only changes HQ for you."]},
-    {who:"D",name:"Change your PIN",change:true,steps:["Tap your name at the top.","Tap “Change your PIN”. It’s there once you have one.","The button in the box shows what you’re typing.","Forgotten it? A director can let you pick a new one."]}]},
+    {who:"D",name:"Change your PIN",change:true,steps:["Tap your name at the top.","Tap “Change your PIN”, or “Change your figures PIN” for the 4 numbers that show money.","The button in the box shows what you’re typing.","Forgotten it? A director can let you pick a new one."]}]},
 
   /* ---------- team and HR ---------- */
   rota:{title:"How to put the rota in",jobs:[{change:true,steps:["Save the week’s rota from RotaCloud as a PDF.","Tap “Bring in a RotaCloud rota” and pick the file.","Check the names match, then tap “Save this rota”."]}]},

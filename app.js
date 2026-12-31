@@ -68,9 +68,9 @@ const perWord=u=>u==="each"?" each":" per "+(u||"portion"), codeOf=s=>String(s||
 const pct=n=>n==null||!isFinite(n)?"–":Math.round(n*100)+"%";
 const r2=n=>Math.round(n*100)/100;
 /* A director can hide sales, wages and takings with one tap. They start hidden every time HQ is opened or unlocked. */
-const figs=()=>lvl()<2||!!S.figs, cash=v=>figs()?money(v):"£•••";
-function showFigs(on){ S.figs=!!on; document.body.dataset.figs=on||lvl()<2?"":"off"; render(true); }
-const hiddenNote=t=>el("div",{class:"hush"},el("p",{class:"muted",text:t||"Figures are hidden."}),btnTo("Show figures",()=>showFigs(true)));
+const figs=()=>lvl()<2||!!S.figs, cash=v=>figs()?money(v):"£•••"; /* the buttons go through FigPin, which asks for the PIN first */
+function showFigs(on){ S.figs=!!on; FigPin.shown(S.figs); document.body.dataset.figs=on||lvl()<2?"":"off"; render(true); }
+const hiddenNote=t=>el("div",{class:"hush"},el("p",{class:"muted",text:t||"Figures are hidden."}),btnTo("Show figures",()=>FigPin.show()));
 document.addEventListener("visibilitychange",()=>{ if(document.hidden&&S.figs) showFigs(false); });
 function num(s){ if(typeof s==="number") return s; s=String(s==null?"":s).trim().replace(/[£$€\s]/g,"").replace("−","-").replace(/,(?=\d{3}(\D|$))/g,"").replace(",","."); return s===""||isNaN(Number(s))?null:Number(s); }
 /* A temperature as people type it: 4, 4.5, −18, or 4 °C */
@@ -193,7 +193,7 @@ function pickWho(then){
       [lvl()>=2&&el("button",{class:"btn",type:"button",text:"Add people",onclick:()=>{closeDlg();go("hr","people");}}),cancelBtn()]);
     return;
   }
-  openDlg(S.practice?"See it as":"Who’s logging?",[!then&&ViewAs.row(),!then&&Who.row(),!then&&Colours.row(),...Who.names(StaffOn.inHQ(),"names",m=>el("button",{class:"btn ghost",type:"button",onclick:()=>Who.tap(m,then)},el("span",{text:m.name}),S.practice&&el("span",{class:"small like",text:likeWho(m)})))],
+  openDlg(S.practice?"See it as":"Who’s logging?",[!then&&ViewAs.row(),!then&&Who.row(),!then&&FigPin.row(),!then&&Colours.row(),...Who.names(StaffOn.inHQ(),"names",m=>el("button",{class:"btn ghost",type:"button",onclick:()=>Who.tap(m,then)},el("span",{text:m.name}),S.practice&&el("span",{class:"small like",text:likeWho(m)})))],
     [who()&&el("button",{class:"btn quiet",type:"button",text:"Lock HQ",onclick:()=>{closeDlg(); Hub.lock(); go("kitchen","today");}}),cancelBtn()]);
 }
 function pinDlg(m,then){
@@ -485,7 +485,7 @@ async function salesDetailDlg(key,got){
   openDlg(longDate(key)+" "+key.slice(0,4),[el("p",{text:"Sales before VAT: "+money(s.net)+(s.gross!=null?". With VAT: "+money(s.gross)+".":"")}),
     items.length?el("div",{class:"sheet"},items.map(it=>{const r=matchRec(it.n); return el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:it.n}),el("div",{class:"small muted",text:it.q+" sold"})),!r&&el("span",{class:"tag warn",text:"No recipe"}),el("span",{class:"num",text:money(it.t)}));}))
       :el("p",{class:"muted",text:s.trimmed?"The "+s.trimmed+" items sold that day couldn’t be loaded. Close this and try again.":"Only the day’s total was entered. Import the Lightspeed file to see each item."})],
-   [el("button",{class:"btn",type:"button",text:"Close",onclick:closeDlg}),el("button",{class:"btn ghost",type:"button",text:"Hide figures",onclick:()=>{closeDlg(); showFigs(false);}}),el("button",{class:"btn quiet",type:"button",text:"Delete this day",onclick:()=>confirmDlg("Delete sales for "+shortDate(key)+"?","Any stock these sales took off goes back on.","Delete",()=>delDoc("sales",key))})]);
+   [el("button",{class:"btn",type:"button",text:"Close",onclick:closeDlg}),el("button",{class:"btn ghost",type:"button",text:"Hide figures",onclick:()=>{closeDlg(); FigPin.hide();}}),el("button",{class:"btn quiet",type:"button",text:"Delete this day",onclick:()=>confirmDlg("Delete sales for "+shortDate(key)+"?","Any stock these sales took off goes back on.","Delete",()=>delDoc("sales",key))})]);
 }
 
 /* ---------- views: kitchen ---------- */
@@ -1687,7 +1687,7 @@ function render(soft){
   if(w&&!S.gate&&!RecipePage.on()&&(w.lvl>=2||S.tab!=="today")&&(!w.look||Fam.on())) out.push(el("button",{class:"fab",type:"button","aria-label":w.look?"Add to the home rota":w.lvl>=2?"Add something":"Quick add a job",title:w.look?"Add to the home rota":w.lvl>=2?"Add something":"Add a job",text:"+",onclick:Look.on()?()=>Fam.quick():addSomething}));
   if(!w&&!S.gate&&!Simple.on()) out.push(el("p",{class:"banner",text:"Tap “Who’s logging?” and pick your name to tick checks or see more."}));
   if(w&&!S.gate) out.push(Look.line(),Hr.kept());
-  const eye=$("figBtn"), dir=!!w&&!S.gate&&lvl()>=2; eye.hidden=!dir; eye.setAttribute("aria-label",S.figs?"Hide figures":"Show figures"); eye.title=S.figs?"Hide figures":"Show figures"; eye.lastElementChild.textContent=S.figs?"Hide figures":"Show figures"; eye.classList.toggle("on",!!S.figs); document.body.dataset.figs=figs()?"":"off";
+  const eye=$("figBtn"), dir=!!w&&!S.gate&&lvl()>=2; eye.hidden=!dir; if(!dir) FigPin.end(); eye.setAttribute("aria-label",S.figs?"Hide figures":"Show figures"); eye.title=S.figs?"Hide figures":"Show figures"; eye.lastElementChild.textContent=S.figs?"Hide figures":"Show figures"; eye.classList.toggle("on",!!S.figs); document.body.dataset.figs=figs()?"":"off";
   document.body.dataset.gate=S.gate||""; document.body.dataset.practice=S.practice?"on":""; document.body.dataset.view=S.view?"on":""; Try.bar(); if(typeof Bell!=="undefined") Bell.draw(); Glitch.draw();
   const v=S.gate?viewGate():RecipePage.view()||Simple.view()||VIEWS[S.tab]();
   const y=window.scrollY; const unfolded=[...document.querySelectorAll("#main details[data-k]")].map(d=>[d.dataset.k,d.open]); $("main").replaceChildren(...[out,v,w&&!S.gate?Look.foot():null].flat(4).filter(Boolean)); window.scrollTo(0,y);
@@ -1697,7 +1697,7 @@ function render(soft){
 $("whoBtn").addEventListener("click",()=>guard(()=>pickWho()));
 const goHome=()=>{ Day.reset(); if(Simple.on()&&S.me) Simple.home(); else go(S.me?"home":"kitchen",S.me?"home":"today"); };
 $("homeBtn").addEventListener("click",goHome);
-$("figBtn").addEventListener("click",()=>showFigs(!S.figs));
+$("figBtn").addEventListener("click",()=>S.figs?FigPin.hide():FigPin.show());
 let lastTouch=Date.now(); ["pointerdown","keydown"].forEach(ev=>document.addEventListener(ev,()=>{lastTouch=Date.now();},true));
 setInterval(()=>{ const w=who(), idle=Date.now()-lastTouch, most=(w&&w.lvl>0||S.view?5:10)*60*1000; /* an open box never stops it. One with something typed in it gets twice as long */
   if(w&&idle>most&&(Hr.leave()||!Typed.dirty()||idle>2*most)&&!RecipePage.busy()){ closeDlg(); if(S.draft&&!S.view&&!otherSay(S.draft)) saveDraft(true); S.sig=null; Hub.lock(); render(); } },30000);
@@ -1726,7 +1726,7 @@ const Hub=(()=>{
   function take(r){
     if(!r.data) return;
     if(r.me&&S.me){ if(r.me.role!==S.me.role||r.me.costs!==S.me.costs||r.me.cash!==S.me.cash) forget(); if(!r.me.fam) S.family={}; S.me=r.me; }
-    revs=r.revs; S.mayNote="feedback" in r.revs&&(!!S.view||!(S.me&&S.me.look)); S.mayView=!!r.mayView; if(r.practiceMade!=null) S.practiceMade=r.practiceMade; S.backup=r.backup||null; S.hrDown=r.hrDown||""; S.hrUrl=r.hrUrl||"";
+    revs=r.revs; S.mayNote="feedback" in r.revs&&(!!S.view||!(S.me&&S.me.look)); S.mayView=!!r.mayView; S.figPin=!!r.figPin; if(r.practiceMade!=null) S.practiceMade=r.practiceMade; S.backup=r.backup||null; S.hrDown=r.hrDown||""; S.hrUrl=r.hrUrl||"";
     for(const c of SLIST) if(r.data[c]) S[c]=Object.keys(r.data[c]).map(id=>Object.assign({id:id},r.data[c][id])).sort((a,b)=>c==="checks"||c==="units"?0:(a.name||a.text||"").localeCompare(b.name||b.text||"")); /* checks and fridges stay in the order of the sheet */
     for(const c in SMAP) if(r.data[c]) S[c]=older&&(c==="days"||c==="deliveries")?Object.assign({},older[c],r.data[c]):r.data[c];
     if(r.data.settings){ S.settings=r.data.settings.main||{}; S.prepSheet=r.data.settings.prepsheet||null; S.costImport=r.data.settings.costingImport||null; }
@@ -1758,7 +1758,7 @@ const Hub=(()=>{
     const known=S.me?null:revs, mine=++epoch;
     let r; try{ r=await post(Object.assign({do:"login",id:m.id,pin:pin,known:known},more)); }catch(e){ online(false); toast(more?"No connection. Try again in a moment.":Kept.SORRY); return false; }
     if(mine!==epoch) return false; if(!r.ok){ if(r.code==="device") problem(r); else { toast(r.message); if(r.code==="hello") sync(); /* this device hadn’t heard yet */ } return false; }
-    if(S.me&&S.me.id!==r.me.id) forget(); S.avoid.clear(); ViewAs.set(null); session=r.session; S.me=r.me; S.figs=false; queue.forEach(q=>{ if(!q.session&&q.by.id===r.me.id) q.session=session; }); S.gate=null; take(r); keepQ(); run(); return true;
+    if(S.me&&S.me.id!==r.me.id) forget(); S.avoid.clear(); ViewAs.set(null); session=r.session; S.me=r.me; S.figs=false; FigPin.end(); queue.forEach(q=>{ if(!q.session&&q.by.id===r.me.id) q.session=session; }); S.gate=null; take(r); keepQ(); run(); return true;
   }
   /* What one customer can’t have is never left on for the next person, whether HQ was locked, signed itself out or somebody else signed in */
   function wipe(){ epoch++; forget(); S.avoid.clear(); RecipePage.drop(); S.algchanges={}; S.ingredients=[]; S.recipes=[]; S.archived=[]; S.imap=new Map(); S.rmap=new Map(); S.gate="loading"; }

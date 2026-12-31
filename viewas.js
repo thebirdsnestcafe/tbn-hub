@@ -18,8 +18,8 @@ const ViewAs=(()=>{
   const sees={Director:"Everything, as a director",Manager:"What a manager sees",Chef:"What a chef sees","Kitchen assistant":"What a kitchen assistant sees",Team:"What the team sees"};
   /* The only place S.view changes */
   function set(v){
-    if(!S.view&&!v) return; if(!S.view) mine={draft:S.draft,rev:S.rev,figs:S.figs};
-    Dev.clear(); S.view=v||null; Object.assign(S,v?{draft:null,rev:null,figs:false}:mine,{sig:null,sun:null}); if(!v) mine=null;
+    if(!S.view&&!v) return; if(!S.view) mine={draft:S.draft,rev:S.rev};
+    Dev.clear(); S.view=v||null; Object.assign(S,v?{draft:null,rev:null}:mine,{sig:null,sun:null,figs:false}); if(!v) mine=null;
   }
   async function as(m){ closeDlg(); const me=S.view?S.view.from:{id:S.me.id,name:S.me.name,looks:S.team.filter(x=>x.look).map(x=>x.id)}; /* looks: who is view-only, because only directors are sent that */ if(await Hub.swap(false,null,{id:m.id,name:m.name,role:m.role,from:me})) go("home","home"); }
   async function back(){ closeDlg(); if(await Hub.swap(false)) go("home","home"); }
