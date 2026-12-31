@@ -514,7 +514,7 @@ function viewPrep(){
 }
 function prepDone(r,e){ if(!needWho(()=>prepDone(r,e))) return; logEntry("pr_"+r.id,{kind:"prep",label:r.name,have:e?e.have:0,make:e?e.make:r.prepPar,done:!(e&&e.done)}); }
 function allergenItems(){
-  const out=S.dishes.map(d=>{ const full=allAnswered(d); return {src:"dish",id:d.id,raw:d,name:d.name,section:d.section,contains:d.contains||[],may:d.may||[],notes:d.notes,ready:full,todo:full?[]:["its own label"],waits:[Alg.waitFor("dishes",d.id)].filter(Boolean),checked:full&&!!d.checkedAt,checkedBy:d.checkedBy,checkedAt:d.checkedAt}; });
+  const out=S.dishes.map(d=>{ const full=allAnswered(d)&&!d.unsure; return {src:"dish",id:d.id,raw:d,name:d.name,section:d.section,contains:d.contains||[],may:d.may||[],notes:d.notes,ready:full,todo:full?[]:["its own label"],waits:[Alg.waitFor("dishes",d.id)].filter(Boolean),checked:full&&!!d.checkedAt,checkedBy:d.checkedBy,checkedAt:d.checkedAt}; });
   S.recipes.forEach(r=>{ if(!onMenu(r)) return; const c=recipeCalc(r), sig=algSig(c), ready=algReady(c);
     out.push({src:"recipe",id:r.id,raw:r,name:r.menuName||r.name,section:r.section,contains:[...c.contains],may:[...c.may],notes:r.allergenNote||"",sig:sig,ready:ready,todo:uncheckedNames(c),waits:Alg.waitsIn(r),checked:ready&&!!r.checkedAt&&r.checkedSig===sig,checkedBy:r.checkedBy,checkedAt:r.checkedAt}); });
   return out;
