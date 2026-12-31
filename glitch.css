@@ -1,0 +1,9 @@
+/* Report a glitch. The button looks like the others in the top bar. */
+[data-g="glitches"]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='7.500' y='8' width='9' height='11.500' rx='4.500'/%3E%3Cpath d='M9 8a3 3 0 0 1 6 0M12 11.500v8M7.500 13.500H4M20 13.500h-3.500M7.900 10 5 7.500M16.100 10 19 7.500M7.900 17 5 19.500M16.100 17l2.900 2.500'/%3E%3C/svg%3E")}
+.glitchb .ic{--g:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='7.500' y='8' width='9' height='11.500' rx='4.500'/%3E%3Cpath d='M9 8a3 3 0 0 1 6 0M12 11.500v8M7.500 13.500H4M20 13.500h-3.500M7.900 10 5 7.500M16.100 10 19 7.500M7.900 17 5 19.500M16.100 17l2.900 2.500'/%3E%3C/svg%3E");-webkit-mask:var(--g) center/contain no-repeat;mask:var(--g) center/contain no-repeat}
+@media (min-width:43.75rem){.glitchfoot{display:none}}
+@media (min-width:48rem){[data-menu="staff"] .glitchb{width:auto;padding:0 1rem} [data-menu="staff"] .glitchb>span:last-child{position:static;width:auto;height:auto;clip-path:none}}
+@media (max-width:43.74rem){.glitchb{display:none}}
+.glitchfoot{position:relative;margin-top:-6rem;padding:0 1rem 7rem;text-align:center} /* in the space the page leaves at its end, above the copyright line */ .glitchfoot[hidden]{display:none}
+.glitchq>span{display:block;margin-bottom:.4rem;font-weight:700}
+@media (min-width:43.75rem) and (max-width:68.74rem){.find .long{display:none}} /* room for the button */

@@ -11,7 +11,7 @@ const Menu=(()=>{
     ["stock","Ordering",["sunday",["count","weekcount","orders"],"suppliers",["bills","prices"]]],
     ["team","Team",[["rota","hours","roles"],"holiday","leave","times","people",["hrhome","training","learn","starters","absence","sheets","hrdocs"],"board","requests"]],
     ["biz","Business",[["overview","weekrep"],"sales","costs","menugp","cash","tips","social"]],
-    ["end","",["ideas","setup"]]];
+    ["end","",["ideas","glitches","setup"]]];
   const HOLDS={home:"team",kitchen:"safety",stock:"stock",menu:"kitchen",team:"team",hr:"team",biz:"biz"};
   /* Everyone else: a short list of what they use most. The rest is under More. */
   const STAFF={
@@ -23,7 +23,7 @@ const Menu=(()=>{
   /* What fits along the bottom of a phone, in the menu's own order */
   const PHONE={D:["home","checks","todos","allergens","more"],T:["home","checks","allergens","more"],K:["home","checks","allergens","prep","more"],C:["home","checks","allergens","prep","recipes","more"],M:["home","checks","allergens","recipes","hrhome","more"],"-":["home","allergens"]};
   /* The menu's own words, where the page's title is too long or means something else on its own */
-  const NAME={home:"Dashboard",checks:"Checks and temps",more:"More",today:"This week’s checks",weekdone:"Finish the week",recipes:"Menu",count:"Stock",weekcount:"Stock counts",hrhome:"HR",records:"EHO inspection",bills:"Invoices",overview:"Overview",people:"Staff profiles",setup:"Settings",ideas:"Suggest"};
+  const NAME={home:"Dashboard",checks:"Checks and temps",more:"More",today:"This week’s checks",weekdone:"Finish the week",recipes:"Menu",count:"Stock",weekcount:"Stock counts",hrhome:"HR",records:"EHO inspection",bills:"Invoices",overview:"Overview",people:"Staff profiles",setup:"Settings",ideas:"Suggest",glitches:"Glitches"};
 
   const TOP={recipes:"Recipes",count:"Stock count",hrhome:"HR",rota:"Rota"};
 

@@ -36,14 +36,16 @@
 <link rel="stylesheet" href="learn.css">
 <link rel="stylesheet" href="art.css">
 <link rel="stylesheet" href="family.css">
+<link rel="stylesheet" href="glitch.css">
 <link rel="stylesheet" href="fresh.css">
 </head>
 <body>
 <header class="top"><div class="top-in">
-  <div class="brand"><h1><button class="homeb" id="homeBtn" type="button" aria-label="The Bird’s Nest Café HQ, go to the home page"><img class="art" src="bird.png" alt="" width="420" height="371"><span class="logo" aria-hidden="true"></span></button></h1><button class="find" id="findBtn" type="button" aria-label="Search HQ"><span class="ic" aria-hidden="true"></span><span>Search<span class="long"> HQ</span></span></button><span class="who" id="saving" role="status" hidden>Saving…</span><button class="eye" id="figBtn" type="button" hidden><span class="ic" aria-hidden="true"></span><span>Show figures</span></button><button class="bell" id="bellBtn" type="button" aria-haspopup="dialog" aria-label="Notifications" hidden><span class="ic" aria-hidden="true"></span><span class="belln" aria-hidden="true" hidden></span></button><button class="who" id="whoBtn" type="button">Who’s logging?</button></div></div><div class="dayprog" id="dayProg" hidden></div></header>
+  <div class="brand"><h1><button class="homeb" id="homeBtn" type="button" aria-label="The Bird’s Nest Café HQ, go to the home page"><img class="art" src="bird.png" alt="" width="420" height="371"><span class="logo" aria-hidden="true"></span></button></h1><button class="find" id="findBtn" type="button" aria-label="Search HQ"><span class="ic" aria-hidden="true"></span><span>Search<span class="long"> HQ</span></span></button><span class="who" id="saving" role="status" hidden>Saving…</span><button class="eye" id="figBtn" type="button" hidden><span class="ic" aria-hidden="true"></span><span>Show figures</span></button><button class="eye glitchb" id="glitchBtn" type="button" aria-label="Report a glitch" title="Report a glitch" hidden><span class="ic" aria-hidden="true"></span><span>Report a glitch</span></button><button class="bell" id="bellBtn" type="button" aria-haspopup="dialog" aria-label="Notifications" hidden><span class="ic" aria-hidden="true"></span><span class="belln" aria-hidden="true" hidden></span></button><button class="who" id="whoBtn" type="button">Who’s logging?</button></div></div><div class="dayprog" id="dayProg" hidden></div></header>
 <nav class="nav" id="tabs" aria-label="Sections"></nav>
 <nav class="sub" id="sub" aria-label="Pages"></nav>
 <main id="main"></main>
+<footer class="glitchfoot" id="glitchFoot" hidden><button class="btn ghost" type="button">Report a glitch</button></footer>
 <footer id="copy"></footer>
 <div id="try"></div>
 <dialog id="dlg"></dialog>
@@ -56,6 +58,7 @@
 <script src="lightspeed.js"></script>
 <script src="words.js"></script>
 <script src="try.js"></script>
+<script src="glitch.js"></script>
 <script src="law.js"></script>
 <script src="notice.js"></script>
 <script src="lines.js"></script>
