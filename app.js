@@ -29,7 +29,7 @@ const CLOCK=window.TBN_CLOCK===true;
 const TIMEOFF=window.TBN_TIMEOFF===true;
 const NAV=[
  ["home","Dashboard",[["home","Dashboard","TKCMD"],["family","Home rota","f"],["todos","To-do list","TKCMD"],["requests","Requests","CMD"],["ideas","Suggest","TKCMD"],["social","Social media","D"],["board","Noticeboard","TKCMD"]]],
- ["kitchen","Kitchen",[["today","Daily checks",ALL],["prep","Prep","KCMD"],["allergens","Allergens",ALL],["log","Problems",ALL],["calendar","Checks calendar","CMD"],["gear","Equipment log","CMD"],["plan","Food safety plan","p"]]],
+ ["kitchen","Kitchen",[["today","Daily checks",ALL],["prep","Prep","KCMD"],["allergens","Allergens",ALL],["log","Problems",ALL],["calendar","Checks calendar","CMD"],["weekdone","Finish the week","MD"],["gear","Equipment log","CMD"],["plan","Food safety plan","p"]]],
  ["stock","Stock",[["count","Count",ALL],["waste","Waste","KCMD"],["sunday","Weekly order","CMD"],["weekcount","End of week stock count","MD"],["orders","Low stock","CMD"],["suppliers","Suppliers","CMD"]]],
  ["menu","Menu",[["onmenu","On the menu","CMD"],["menugp","Menu profit","$"],["calc","Cost calculator","$"],["recipes","Recipes","CMD"],["subs","Sub-recipes","CMD"],["ingredients","Ingredients","CMD"],["prices","Prices","$"],["bills","Invoices","D"],["tocheck","To check","CMD"]]],
  ["team","Team",[["rota","Rota","D"],["hours","Weekly hours and pay","D"],["roles","Roles and tasks","D"],["holiday","Holiday","o"],["leave","Time off",TIMEOFF?ALL:"x"],["times","Timesheets",CLOCK?"MD":"x"]]],
@@ -854,7 +854,7 @@ function weekPage(){
   const v=S.ckView||"0", mon=dayKey(mondayOf(new Date())), out=v==="o", from=v==="0"?mon:v==="1"?addDays(mon,-7):v==="m"?monthOf(today()):addDays(mon,-28), to=v==="1"?addDays(mon,-1):today();
   const sel=el("select",{"aria-label":"Which days",onchange:e=>{S.ckView=e.target.value; e.target.blur(); render();}},[["0","This week"],["1","Last week"],["m","This month"],["4","Last 4 weeks"],["o","Everything not finished"]].map(([k,t])=>el("option",{value:k,text:t,selected:k===v})));
   const days=daysBetween(from,to).filter(k=>!out||!dayClosed(k)), dl=Object.keys(S.deliveries).map(id=>Object.assign({id:id},S.deliveries[id])).filter(d=>{const k=dayKey(new Date(d.at)); return k>=from&&k<=to&&!(out&&d.done);}).sort((a,b)=>b.at-a.at), old=out?[]:sortedRows(from,to);
-  const rk=v==="1"?addDays(mon,-7):mon, revs=[["month",monthOf(rk),"Monthly review"],["week",rk,"Weekly review"]], rota=rotaFor(new Date());
+  const rk=v==="1"?addDays(mon,-7):mon, revs=[["month",monthOf(rk),"Monthly review"],["week",rk,boss()?"Finish the week":"Weekly review"]], rota=rotaFor(new Date());
   return [el("div",{class:"bar viewbar"},el("span",{class:"small muted",text:"Showing"}),sel,lvl()>=1&&btnTo("Report",()=>go("biz","records"))),
     new Date().getDay()===1&&lvl()>=1&&S.ingredients.some(i=>i.weekly)&&!weekOrders().length&&el("p",{class:"banner"},"It’s Monday and the weekly order hasn’t been sent yet. ",btnTo("Start the weekly order",()=>go("stock","sunday"))),
     section("Checks and temperatures",days.length,days.map(dayRow),"Nothing recorded in these days.",btnTo("Open a day",startDayDlg,true)),
@@ -1044,7 +1044,7 @@ function reviewGap(){ let bad=false; for(const q of checkList().filter(c=>c.list
 const signedAnswers=so=>(so.answers||[]).length?el("div",{class:"qs"},so.answers.map(a=>el("div",{class:"q"},el("h3",{text:a.t}),a.a&&el("p",null,el("b",{text:ANS[a.a]})),a.d&&el("p",{text:a.d})))):null;
 const signedCard=(q,kind,so)=>el("div",null,signedAnswers(so),el("div",{class:"q"},el("h3",{text:q}),el("div",{class:"yn"},Object.keys(ANS).map(k=>el("button",{type:"button",disabled:true,class:"a-pick","aria-pressed":String(so.answer===k),text:ANS[k]}))),so.details&&el("p",{text:so.details}),so.missed?el("p",{class:"small",text:so.missed+" list"+(so.missed>1?"s were":" was")+" not finished when this was signed."}):null),
   el("div",{class:"signed"},el("div",{class:"small muted",text:"Signed off by"}),who()&&sigArt(so.signature,so.by),el("b",{text:so.by}),el("div",{class:"small muted",text:stamp("",so.at).replace("Someone, ","")})),
-  lvl()>=1&&el("div",{class:"bar"},el("button",{class:"btn quiet",type:"button",text:kind==="day"?"Open this day again":"Open this review again",onclick:()=>confirmDlg("Open it again?","The sign-off is removed so records can be changed. This is kept in the record of changes with your name.","Open again",async()=>{ if(await save([{op:"reopen",id:kind+"-"+so.day}])) toast("Opened again"); })})));
+  (kind==="week"?boss():lvl()>=1)&&el("div",{class:"bar"},el("button",{class:"btn quiet",type:"button",text:kind==="day"?"Open this day again":kind==="week"?"Open this week again":"Open this review again",onclick:()=>confirmDlg("Open it again?","The sign-off is removed so records can be changed. This is kept in the record of changes with your name.","Open again",async()=>{ if(await save([{op:"reopen",id:kind+"-"+so.day}])) toast("Opened again"); })})));
 function signForm(q,kind,start,missed,more){
   const id=kind+"-"+start; if(!S.sig||S.sig.id!==id) S.sig={id:id,ans:"",det:"",d:""}; const g=S.sig, bad=kind==="day"?"yes":"no";
   const card=el("div",{class:"q"},el("h3",{text:q}),el("div",{class:"yn",role:"group","aria-label":q},Object.keys(ANS).map(k=>el("button",{type:"button",class:k===bad?"a-fail":"a-ok","aria-pressed":String(g.ans===k),text:ANS[k],onclick:()=>{g.ans=k; render();}}))));
@@ -1056,11 +1056,11 @@ function signForm(q,kind,start,missed,more){
   svg.addEventListener("pointermove",e=>{ if(!last||g.d.length>5800) return; const p=pt(e); if(Math.hypot(p[0]-last[0],p[1]-last[1])<3) return; last=p; g.d+=" L"+p.join(" "); path.setAttribute("d",g.d); });
   ["pointerup","pointercancel"].forEach(ev=>svg.addEventListener(ev,()=>{last=null; S.signing=false;}));
   const hint=el("span",{class:"muted hint",text:g.d==="name"?S.me.name:"Sign here with your finger",hidden:!!g.d&&g.d!=="name"}); pad.append(hint);
-  return [card,pad,el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:kind==="day"?"Close the day":"Sign off this review",onclick:async()=>{
+  return [card,pad,el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:kind==="day"?"Close the day":kind==="week"?"Sign off the week":"Sign off this review",onclick:async()=>{
       if(kind==="month"){ const gap=reviewGap(); if(gap){ toast("Still to answer: "+gap.text.slice(0,70)+(gap.text.length>70?"…":"")); return; } }
       const miss=more&&more.check(); if(miss){ toast(miss); return; }
       if(!g.ans){toast("Answer the question first."); return;} if(g.ans===bad&&!DayGaps.says(g.det)){toast("Say what happened and what’s being done."); return;} if(!g.d){toast("Sign in the box first."); return;}
-      if(await save([{op:"close",kind:kind,day:start,data:{answer:g.ans,details:g.ans===bad?g.det.trim():"",signature:g.d,missed:missed||0,answers:kind==="month"?checkList().filter(c=>c.list==="mq").map(c=>Object.assign({id:c.id},S.rev.a[c.id])):more?more.answers():undefined}}])){ S.sig=null; if(more) more.done(); if(kind==="month"){ S.rev=null; revStore(); } toast(kind==="day"?"Day closed":"Review signed off"); render(); } else if(more) more.failed(); }}),
+      if(await save([{op:"close",kind:kind,day:start,data:{answer:g.ans,details:g.ans===bad?g.det.trim():"",signature:g.d,missed:missed||0,answers:kind==="month"?checkList().filter(c=>c.list==="mq").map(c=>Object.assign({id:c.id},S.rev.a[c.id])):more?more.answers():undefined}}])){ S.sig=null; if(more) more.done(); if(kind==="month"){ S.rev=null; revStore(); } toast(kind==="day"?"Day closed":kind==="week"?"Week signed off":"Review signed off"); render(); } else if(more) more.failed(); }}),
     el("button",{class:"btn ghost",type:"button",text:"Use my name instead",onclick:()=>{g.d="name"; render();}}),el("button",{class:"btn quiet",type:"button",text:"Clear",onclick:()=>{g.d=""; render();}}))];
 }
 /* ----- weekly and monthly reviews ----- */
@@ -1073,6 +1073,7 @@ function togglePeriodic(c,hit){ if(!needWho(()=>togglePeriodic(c,hit))) return;
   if(!hit) logEntry("c_"+c.id,{kind:"check",list:c.list,label:c.text,status:"ok"});
   else if(hit.day===today()) logEntry("c_"+c.id,null); else toast("Ticked on "+shortDate(hit.day)+" by "+(hit.by||"someone")+". It can’t be unticked now."); }
 function reviewPage(c){
+  if(c.kind==="week"&&boss()) return WeekSign.view(c.start); /* managers and directors finish the week on its own page */
   const {kind,start}=c, end=kind==="week"?addDays(start,6):addDays(monthOf(addDays(start,31)),-1), so=S.signoffs[kind+"-"+start], now=today()>=start&&today()<=end, days=daysBetween(start,end).filter(k=>k!==today()||dayClosed(k)||listsFor(k).some(l=>ckState(l,k).any)), open=days.filter(k=>!dayClosed(k));
   const move=async n=>{ const s=kind==="week"?addDays(start,7*n):monthOf(addDays(start,n<0?-1:31)); if(s<dayKey(daysAgo(34))&&!Hub.covers(s)&&!await Hub.history(s)) return; ck({page:"review",kind:kind,start:s}); };
   const items=checkList().filter(x=>x.list===kind), hits=items.map(x=>periodDone(x,start,end)), q="Has everything that went wrong this "+kind+" been put right?", early=today()<addDays(end,kind==="week"?-1:-2);
@@ -1081,7 +1082,7 @@ function reviewPage(c){
     section("Checks and temperatures",days.length,days.map(dayRow),"No checks were recorded."),
     section("Actions still open",openActions().length,actionRows(),"Nothing waiting to be sorted."),
     section(kind==="week"?"Weekly checks":"Monthly checks",hits.filter(Boolean).length+" of "+items.length,items.map((x,i)=>{const d=hits[i]; return el("button",{class:"row"+(d?" done":""),type:"button","aria-pressed":String(!!d),disabled:!now||!!so,onclick:()=>togglePeriodic(x,d)},el("span",{class:"tick","aria-hidden":"true",text:d?"✓":""}),el("span",{class:"grow"},el("span",{class:"label",text:x.text}),d&&el("div",{class:"small muted",text:(d.by||"Someone")+", "+shortDate(d.day)})));}),"No checks in this list. A director can add them in Set-up."),
-    ...(so?[signedCard(q,kind,so)]:lvl()<1?[el("p",{class:"muted",text:"A manager signs off this review."})]:open.length?[el("p",{class:"banner",text:"Close every day before you sign off this review. Still open: "+open.map(shortDate).join(", ")+"."})]:early?[el("p",{class:"muted",text:"You can sign this off at the end of the "+kind+"."})]:[kind==="month"?reviewQs(start):null,...signForm(q,kind,start,0)])];
+    ...(so?[signedCard(q,kind,so)]:lvl()<1||kind==="week"?[el("p",{class:"muted",text:"A manager signs off this review."})]:open.length?[el("p",{class:"banner",text:"Close every day before you sign off this review. Still open: "+open.map(shortDate).join(", ")+"."})]:early?[el("p",{class:"muted",text:"You can sign this off at the end of the "+kind+"."})]:[kind==="month"?reviewQs(start):null,...signForm(q,kind,start,0)])];
 }
 
 /* ---------- weekly and monthly checks, log book, reports, time off, timesheets, cash-up, suppliers ---------- */
@@ -1120,7 +1121,7 @@ function reportText(n){
       else if(e.kind==="problem"||e.kind==="log") L.push("  "+time(e.at)+" "+e.label+(e.value!=null?" "+deg(e.value):"")+(e.reason?" ["+e.reason+"]":"")+(e.action?". Action: "+e.action:"")+(e.resolved===false?". Still open":"")+" ("+e.by+")"); });
     goneOf(k).forEach(e=>L.push("  Removed afterwards: "+e.label+", "+deg(e.value)+". "+goneSay(e)));
     dl.forEach(d=>{ L.push("  Delivery from "+d.supplier+", "+time(d.at)+(d.done?"":", check not finished")+" ("+d.by+"):"); (d.answers||[]).forEach(a=>L.push("    "+QN[a.s]+": "+a.t+(coldReads(a).length?" ("+Cold.say(a)+")":"")+(a.d?" ["+a.d+"]":""))); }); }
-  Object.values(S.signoffs).filter(x=>x.kind!=="day"&&x.day>=dayKey(daysAgo(n+31))).forEach(x=>L.push("\n"+(x.kind==="week"?"Weekly":"Monthly")+" review, "+revName(x.kind,x.day)+": signed by "+x.by+". All issues resolved? "+ANS[x.answer]+"."+(x.details?" "+x.details:"")+(x.answers||[]).map(a=>"\n    "+(a.a?ANS[a.a]+": ":"")+a.t+(a.d?" ["+a.d+"]":"")).join("")));
+  Object.values(S.signoffs).filter(x=>x.kind!=="day"&&x.day>=dayKey(daysAgo(n+31))).forEach(x=>L.push("\n"+(x.kind==="week"?"Weekly":"Monthly")+" review, "+revName(x.kind,x.day)+": signed by "+x.by+". All issues resolved? "+ANS[x.answer]+"."+(x.details?" "+x.details:"")+(x.answers||[]).filter(a=>x.kind!=="week"||!WeekSign.PRIVATE.includes(a.id)).map(a=>"\n    "+(a.a?ANS[a.a]+": ":"")+a.t+(a.d?" ["+a.d+"]":"")).join("")));
   return L.join("\n");
 }
 function reportDlg(n){ const text=reportText(n);
@@ -1532,7 +1533,7 @@ function mondayCard(){
     row(false,"Wages for last week",a.hours>0?r2(a.hours)+" clocked hours, "+cash(a.labour)+(noRate?". "+noRate+" with no pay rate, so this is too low":""):CLOCK?"No clocked hours last week":"Not known, because clocking in is switched off",()=>CLOCK?go("team","times"):go("biz","overview")),
     t>=salesFrom()&&row(sl.n>0,"Last week’s sales",sl.n?cash(sl.net)+" before VAT over "+sl.n+" days":"Not added yet",()=>{S.per="last"; sl.n?render():go("biz","sales");}),
     row(false,"Read last week’s report","Sales, the till and the notes for each day",()=>{ S.repWk=f; go("biz","weekrep"); }),
-    row(!!so,"Food safety review",so?"Signed by "+so.by:"Last week isn’t signed yet",()=>ck({page:"review",kind:"week",start:f})),
+    row(!!so,"Finish the week",so?"Signed off by "+so.by:"Last week isn’t signed off yet",()=>go("kitchen","weekdone",f)),
     row(sh,"Next week’s rota",sh?"Started":"Not started",()=>go("team","rota")));
 }
 function costCard(){
@@ -1549,11 +1550,11 @@ function costCard(){
 }
 function homeDirector(){
   const o=(n,x)=>{ if(x) x.style.order=n; return x; };
-  return [el("div",{class:"cols"},el("div",null,o(1,mondayCard()),o(1,Waits.card()),!Fam.first()&&o(2,Fam.card()),o(2,planCard()),o(3,requestCard()),o(3,Urgent.card()),o(3,Mails.card()),o(6,weekAhead())),el("div",null,o(4,salesCard()),o(4,Day.sellers()),o(4,Week.card()),o(5,costCard()),el("h2",{text:"In the café today"}),homeChecks(),el("h3",{text:"Who’s on",style:"margin:1.2rem 0 .4rem"}),homeOn(),el("h2",{text:"Needs your attention"}),alertRows(alerts()),Changes.card()))];
+  return [el("div",{class:"cols"},el("div",null,o(1,WeekSign.card()),o(1,mondayCard()),o(1,Waits.card()),!Fam.first()&&o(2,Fam.card()),o(2,planCard()),o(3,requestCard()),o(3,Urgent.card()),o(3,Mails.card()),o(6,weekAhead())),el("div",null,o(4,salesCard()),o(4,Day.sellers()),o(4,Week.card()),o(5,costCard()),el("h2",{text:"In the café today"}),homeChecks(),el("h3",{text:"Who’s on",style:"margin:1.2rem 0 .4rem"}),homeOn(),el("h2",{text:"Needs your attention"}),alertRows(alerts()),Changes.card()))];
 }
 function homeManager(){
   const so=dayClosed(today());
-  return [homeChecks(),el("div",{class:"bar"},clockBtn(),btnTo("Report a problem",problemDlg),!so&&btnTo("Close the day",()=>openDay(today())),S.me.cash&&btnTo("Cash up",()=>go("biz","cash"))),
+  return [WeekSign.card(),homeChecks(),el("div",{class:"bar"},clockBtn(),btnTo("Report a problem",problemDlg),!so&&btnTo("Close the day",()=>openDay(today())),S.me.cash&&btnTo("Cash up",()=>go("biz","cash"))),
     Urgent.card(),planCard(),requestCard(),el("h2",{text:"Needs your attention"}),alertRows(alerts()),
     el("div",{class:"head"},el("h2",{text:"Who’s on today"})),homeOn(),
     el("h2",{text:"Jump to"}),el("div",{class:"bar"},TIMEOFF&&btnTo("Time off",()=>go("team","leave")),CLOCK&&btnTo("Timesheets",()=>go("team","times")),btnTo("Weekly order",()=>go("stock","sunday")),btnTo("EHO inspection",()=>go("biz","records")))];
@@ -1665,7 +1666,7 @@ function viewSetup(){
 }
 
 /* ---------- shell ---------- */
-const VIEWS={hours:()=>Hours.view(),hrhome:()=>Hr.home(),starters:()=>Hr.starters(),absence:()=>Away.view(),home:viewHome,family:()=>Fam.view(),todos:viewTodos,requests:viewRequests,ideas:()=>Ideas.view(),weekcount:()=>Counts.view(),social:()=>Social.view(),weekrep:()=>Week.report(),today:viewToday,prep:()=>Prep.view(),bills:()=>Bills.view(),onmenu:viewOnMenu,roles:viewRoles,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:()=>Cal.problems(),calendar:()=>Cal.view(),leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,calc:()=>Calc.view(),recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,hrdocs:()=>Hr.docs(),training:()=>Hr.training(),learn:()=>Learn.view(),sheets:()=>Hr.sheets(),board:()=>More.board(),gear:()=>More.gear(),plan:()=>More.plan(),tips:()=>More.tips(),holiday:()=>Holiday.view(),overview:viewOverview,sales:viewSales,costs:()=>Costs.view(),records:viewRecords,files:()=>Docs.view(),insure:()=>Insure.view(),setup:viewSetup};
+const VIEWS={weekdone:()=>WeekSign.view(),hours:()=>Hours.view(),hrhome:()=>Hr.home(),starters:()=>Hr.starters(),absence:()=>Away.view(),home:viewHome,family:()=>Fam.view(),todos:viewTodos,requests:viewRequests,ideas:()=>Ideas.view(),weekcount:()=>Counts.view(),social:()=>Social.view(),weekrep:()=>Week.report(),today:viewToday,prep:()=>Prep.view(),bills:()=>Bills.view(),onmenu:viewOnMenu,roles:viewRoles,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:()=>Cal.problems(),calendar:()=>Cal.view(),leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,calc:()=>Calc.view(),recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,hrdocs:()=>Hr.docs(),training:()=>Hr.training(),learn:()=>Learn.view(),sheets:()=>Hr.sheets(),board:()=>More.board(),gear:()=>More.gear(),plan:()=>More.plan(),tips:()=>More.tips(),holiday:()=>Holiday.view(),overview:viewOverview,sales:viewSales,costs:()=>Costs.view(),records:viewRecords,files:()=>Docs.view(),insure:()=>Insure.view(),setup:viewSetup};
 function go(group,tab,cat){ guard(()=>{ if(tab==="today") S.ck=cat==="temps"?{page:"list",day:today(),list:"temps"}:{page:"week"}; go2(group,tab,tab==="today"?"":cat); }); }
 function go2(group,tab,cat){S.group=group; S.tab=tab; S.q=""; S.cat=cat||""; S.sup=""; render(); window.scrollTo(0,0);}
 function render(soft){

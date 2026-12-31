@@ -6,6 +6,7 @@
 const Bell=(()=>{
   const DAY=864e5, KEEP=14*DAY, FEW=3, first=n=>String(n||"Someone").split(" ")[0], cut=(t,n)=>{ t=String(t||""); return t.length>n?t.slice(0,n-1).trimEnd()+"…":t; };
   const start=k=>{ const [y,m,d]=k.split("-").map(Number); return new Date(y,m-1,d).getTime(); }, at8=k=>start(k)+8*36e5, looks=()=>!!S.me.look;
+  const mondayBefore=n=>addDays(dayKey(mondayOf(new Date())),-7*n);
   const newest=L=>Math.max(...L.map(x=>x.at||0));
   let local={id:"",at:0}; const key=()=>(S.practice?"p|"+(S.as||""):Dev.mode())+S.me.id, seen=()=>Math.max(S.me.bell||0,local.id===key()?local.at:0);
 
@@ -38,6 +39,8 @@ const Bell=(()=>{
       if(open(today())){ const at=start(today())+((s.closeBy||18)+1)*36e5; if(at<=now) L.push({k:today(),at:at}); }
       each(1,L,x=>[x.k===today()?"Today hasn’t been signed off":keyDate(x.k).toLocaleDateString("en-GB",{weekday:"long"})+" wasn’t signed off",niceDate(x.k),()=>ck({page:"day",day:x.k,close:true})],n=>n+" days haven’t been signed off",()=>Simple.on()?Simple.week(""):go("kitchen","today"),true);
 
+      if(WeekSign.late()) put(1,[at8(mondayBefore(0))],"Last week hasn’t been signed off",revName("week",mondayBefore(1)),()=>go("kitchen","weekdone",mondayBefore(1)),true);
+
       /* ---------- certificates and documents ---------- */
       const ends=(name,date,every)=>{ const c=certState(date); if(c!=="fail"&&c!=="warn") return null; return {at:c==="fail"?start(date):start(addDays(date,-60)),bad:c==="fail",t:name+(every?(c==="fail"?" was due":" is due"):(c==="fail"?" has run out":" runs out soon")),s:niceDate(date)}; };
       const D=fileList().filter(f=>!f.missing).map(f=>{ const x=ends(cut(f.name,70),f.expires,f.every); if(x){ x.at=Math.max(x.at,f.at||0); x.go=page(...Docs.at(f)); } return x; }); /* one added late is new when it was saved */ 
@@ -53,6 +56,7 @@ const Bell=(()=>{
     each(0,todos().filter(t=>!t.done&&t.byId!==S.me.id&&t.area!=="home"&&mineToo(t)&&t.at>now-KEEP&&!(t.lastDone>=t.at)),t=>["New job: "+cut(t.text,90),t.due?"For "+niceDate(t.due):""],n=>n+" new jobs for you",()=>{ S.tv="lists"; S.area=""; go("home","todos"); }); /* the view that shows every job, whatever day it is for */
     if(boss2) each(0,Away.news(),x=>[first(x.by)+" has added "+x.t,"Open Staff profiles to read it"],n=>n+" new notes and forms on staff files",page("hr","people")); /* never says who it is about: the bell can be opened on a shared tablet */
     each(0,Object.values(S.posts||{}).filter(p=>(!p.until||p.until>=today())&&!(p.seen||{})[S.me.id]&&(!looks()||p.at>now-KEEP)),p=>["New notice: "+cut(p.title,90),"From "+first(p.by)],n=>n+" notices to read",page("home","board"));
+    if(boss2) each(0,Object.values(S.signoffs).filter(s=>s.kind==="week"&&s.byId!==S.me.id&&s.at>now-KEEP),s=>[first(s.by)+" has signed off the week",revName("week",s.day),()=>go("kitchen","weekdone",s.day)],n=>n+" weeks have been signed off",page("kitchen","weekdone"));
     if(boss2&&typeof Counts!=="undefined") each(0,Counts.sent().filter(c=>c.byId!==S.me.id&&c.at>now-KEEP),c=>[first(c.by)+" has sent a stock count",c.name,()=>Counts.see(c.id)],n=>n+" stock counts have been sent",page("stock","weekcount"));
     if(!boss2){
       each(0,reqs().filter(r=>r.byId===S.me.id&&["yes","no","done","back"].includes(r.status)).map(r=>Object.assign(r,{asked:r.at,at:r.decidedAt||newest((r.replies||[]).concat({at:r.at}))})),r=>[r.status==="back"?"A question about your request":"Your request has an answer",cut(r.text,90)],n=>n+" of your requests have an answer",page("home","requests"));

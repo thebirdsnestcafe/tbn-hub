@@ -60,6 +60,11 @@ const Week=(()=>{
   /* what's left and any changed amounts, kept on this device until the next week */
   const DK=()=>"tbn-use"+(S.practice?"-p":""); let D=null;
   function draft(from){ if(D&&D.from===from&&D.p===Dev.mode()) return D; let d=null; try{ d=JSON.parse(Dev.getItem(DK())||"null"); }catch(e){} D=d&&d.from===from&&d.have&&d.order?d:{from:from,have:{},order:{}}; D.p=Dev.mode(); return D; }
+  /* what was left at the end of that week, from the stock count sent on or after its Friday */
+  function counted(from,name){ const a=keyDate(addDays(from,4)).getTime(), b=keyDate(addDays(from,9)).getTime(), k=low(name), C=Object.values(S.counts||{}).filter(c=>c.kind==="count"&&c.at>=a&&c.at<b).sort((x,y)=>y.at-x.at); for(const c of C){ const r=(c.items||[]).find(i=>low(i.t)===k&&i.q!=null); if(r) return {q:r.q,by:c.by,at:c.at}; } return null; }
+  const leftOf=(d,l)=>d.have[l.id]!=null?num(d.have[l.id])||0:(counted(d.from,l.n)||{q:0}).q;
+  /* whole packs of one line sold in the latest week with every day in, for the stock counts page */
+  function per(name){ const c=cfg(), l=c&&c.lines.find(x=>low(x.n)===low(name)); if(!l) return null; const m=dayKey(mondayOf(new Date())), from=addDays(m,wday(today())===7?0:-7), w=sums(from); if(!w.days.length||w.days.length<w.open) return null; return rows(w).find(x=>x.l.id===l.id).packs; }
   const keep=()=>{ try{ Dev.setItem(DK(),JSON.stringify(D)); }catch(e){} };
   const buy=l=>{ if(!l.ing) return null; const w=low(l.sup).split(" ")[0], L=S.ingredients.filter(i=>rx(l.ing).test(i.name)&&low(i.supplier).includes(w)&&i.packCost>0); return L[L.length-1]||null; }, priceOf=l=>{ const i=buy(l); return i?i.packCost:null; };
   const orderId=sup=>today()+"-"+slug(sup)+"-week";
@@ -72,15 +77,16 @@ const Week=(()=>{
     if(w.days.length<w.open) body.append(el("p",{class:"banner",text:"Only "+w.days.length+" of "+w.open+" days of sales are in, so these amounts are too low."}));
     if([...Array(7).keys()].some(i=>(S.sales[addDays(from,i)]||{}).trimmed)) body.append(el("p",{class:"banner",text:"This week is too old: HQ only keeps what each day sold for five weeks."}));
     const sups=[...new Set(c.lines.map(l=>l.sup))];
-    sups.forEach(sup=>{ const L=R.filter(x=>x.l.sup===sup), foot=el("span",{class:"grow small muted"}), sent=S.orders[orderId(sup)], qty=x=>{ const o=d.order[x.l.id]; return o!=null&&o!==""?Math.max(0,num(o)||0):up(x.packs-(num(d.have[x.l.id])||0)); };
+    sups.forEach(sup=>{ const L=R.filter(x=>x.l.sup===sup), foot=el("span",{class:"grow small muted"}), sent=S.orders[orderId(sup)], qty=x=>{ const o=d.order[x.l.id]; return o!=null&&o!==""?Math.max(0,num(o)||0):up(x.packs-leftOf(d,x.l)); };
       const total=()=>{ const P=L.map(x=>({q:qty(x),c:priceOf(x.l)})).filter(x=>x.q>0), sum=P.reduce((t,x)=>t+x.q*(x.c||0),0), miss=P.filter(x=>x.c==null).length; foot.textContent=!P.length?"Nothing to order":figs()?"About "+money(sum)+" before VAT"+(miss?", plus "+miss+" with no price":""):""; };
       const inp=(o,x,label,ph)=>{ const i=el("input",{type:"text",inputmode:"decimal",value:o[x.l.id]!=null?String(o[x.l.id]):"",placeholder:ph,"aria-label":label+" "+x.l.n}); return i; };
-      body.append(el("h4",{text:sup}),el("div",{class:"uses"},L.map(x=>{ const h=inp(d.have,x,"How many left of","0"), o=inp(d.order,x,"How many to order of",String(qty({...x}))), hint=()=>{ const v=d.order[x.l.id]; delete d.order[x.l.id]; o.placeholder=String(qty(x)); if(v!=null) d.order[x.l.id]=v; total(); };
+      body.append(el("h4",{text:sup}),el("div",{class:"uses"},L.map(x=>{ const h=inp(d.have,x,"How many left of",String(leftOf({from,have:{}},x.l))), o=inp(d.order,x,"How many to order of",String(qty({...x}))), hint=()=>{ const v=d.order[x.l.id]; delete d.order[x.l.id]; o.placeholder=String(qty(x)); if(v!=null) d.order[x.l.id]=v; total(); };
         h.addEventListener("input",()=>{ if(h.value==="") delete d.have[x.l.id]; else d.have[x.l.id]=h.value; keep(); hint(); }); o.addEventListener("input",()=>{ if(o.value==="") delete d.order[x.l.id]; else d.order[x.l.id]=o.value; keep(); total(); }); hint();
         return el("div",{class:"row sun"},el("div",{class:"grow"},el("div",null,x.l.n+" ",x.l.flag&&el("span",{class:"tag "+x.l.flag[0],text:x.l.flag[1]})),el("div",{class:"small muted",text:[x.say,x.why].filter(Boolean).join(" · ")})),el("label",{class:"mini"},el("span",{text:"Left"}),h),el("label",{class:"mini"},el("span",{text:"Order"}),o)); })),
         el("div",{class:"bar"},foot,sent&&el("span",{class:"tag ok",text:sent.received?"Arrived":"Sent today"}),btnTo("Copy order",()=>{ const P=L.map(x=>({n:x.l.n,q:qty(x)})).filter(x=>x.q>0); P.length?copyText("Order for The Bird’s Nest, "+longDate(today())+"\n"+P.map(x=>x.q+" x "+x.n).join("\n")):toast("Nothing to order from "+sup+"."); }),btnTo(sent?"Send again":"Mark as sent",()=>send(sup,L,qty))));
       total(); });
     if(w.odd.length) body.append(el("details",{class:"more","data-k":"odd",open:w.odd.length<6},el("summary",{text:n1(w.odd.length,"thing sold isn’t","things sold aren’t")+" counted yet"}),el("p",{class:"small muted",text:"HQ doesn’t know what these use. Tell it once and it remembers."}),w.odd.slice(0,40).map(x=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:x.n}),el("div",{class:"small muted",text:r1(x.q)+" sold"})),btnTo("Say what it uses",()=>linkDlg(x.n))))));
+    const cn=c.lines.map(l=>counted(from,l.n)).find(Boolean); if(cn) body.append(el("p",{class:"small muted",text:"“Left” is filled in from "+String(cn.by).split(" ")[0]+"’s stock count on "+shortDate(dayKey(new Date(cn.at)))+". Type over it if it’s changed."}));
     body.append(el("p",{class:"small muted",text:"“Left” and “Order” are in bags, loaves or whole cakes. Orders round up to a full one. "+(w.staff?"Staff coffees: "+w.staff+" shifts at "+(c.staff||0)+" each. ":"")+(w.noRota?n1(w.noRota,"day has","days have")+" no rota, so "+(c.people?"I used "+c.people+" people.":"staff coffees aren’t counted there. "):"")+" Nothing is sent to a supplier until you do it."}),nav);
     return el("section",{class:"card pad1 usec"},head,body);
   }
@@ -119,5 +125,5 @@ const Week=(()=>{
       dayRows(),
       el("p",{class:"small muted",text:"Only directors see this page. Notes are written on the Cash up page at the end of each day."})];
   }
-  return {card,report,sums,rows,uses,cups,mon};
+  return {card,report,sums,rows,uses,cups,mon,per};
 })();

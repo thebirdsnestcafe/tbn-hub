@@ -588,6 +588,10 @@ label.row:has(.cntq){flex-wrap:nowrap}  .cntl{flex-wrap:wrap} .cntgo{background:
 .cntadd{margin:1rem 0;padding:1.1rem} .cntadd h3{margin:0} .cnt2{display:grid;grid-template-columns:1fr 7rem auto;gap:.7rem;align-items:end} .cnt2 .f{margin:0} .cntx{margin-top:.8rem} .cnt3{display:grid;grid-template-columns:1fr 8rem auto;gap:.5rem;margin:.5rem 0}
 @media (max-width:30rem){.cnt2{grid-template-columns:1fr 5.5rem} .cnt2 .btn{grid-column:1/-1} .cnt3{grid-template-columns:1fr 5.5rem auto} .cntl .grow{flex:1 1 100%}}
 
+.cnt3{grid-template-columns:1fr 8rem auto auto} .cnt2.y{grid-template-columns:1fr 8rem 7rem auto} .cnt2in .cntq{width:100%!important} .cntget{margin:1rem 0} .cntget .mini .cntq,.yrow .mini .cntq{width:100%} .yfig{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:.7rem} .yrow[hidden]{display:none} .ytot{display:flex;justify-content:space-between;gap:1rem;padding:.45rem 0} .ytot.big{font-weight:700;font-size:1.15rem}
+.ysheet{width:100%;border-collapse:collapse;font-size:.85rem} .ysheet td,.ysheet th{border-bottom:1px solid #ccc;padding:.3rem .4rem;text-align:left} .ysheet .bx{width:4.5rem;border:1px solid #999}
+@media (max-width:30rem){.cnt3{grid-template-columns:1fr 4.5rem auto auto} .cnt2.y{grid-template-columns:1fr 1fr} .cnt2.y .f:first-child{grid-column:1/-1}}
+
 /* changes that wait for approval */
 .wlist{display:grid;gap:.7rem} .wline{padding:.6rem .8rem;border-radius:12px;background:var(--sunk)} .wline .pre{overflow-wrap:anywhere} .wwas{opacity:.75}
 /* The copyright line sits in the gap under the page, above the round + button, so it makes nothing longer to scroll than it has to be */
@@ -596,3 +600,4 @@ label.row:has(.cntq){flex-wrap:nowrap}  .cntl{flex-wrap:wrap} .cntgo{background:
 .hours{min-width:34rem} .hours td,.hours th{padding-right:.8rem;vertical-align:top} .hours tr>:last-child{padding-right:0} .hours .far{font-weight:700} .hourcost{max-width:30rem;margin:.6rem 0} .hourcost .sum td{font-weight:700;border-top:2px solid var(--accent)} .rotafix .btn{margin-top:.6rem}
 /* a director's phone has one more button along the top, which left room for one letter of the name. The circle has the initials, and the name is still read out. */
 @media (max-width:27rem){[data-menu="boss"] .who b{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+/* finishing the week */ .wkbar{clear:both} .wkhead{display:flex;flex-direction:column;gap:.15rem;background:var(--soft);border-radius:18px;padding:1rem 1.2rem;margin:0 0 1.2rem} .wkhead b{font:800 1.3rem/1.2 var(--display)} .wkhead.ok{background:var(--ok-bg);color:var(--ok)}

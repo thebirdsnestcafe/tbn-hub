@@ -5,7 +5,7 @@
    To add a page: add it to NAV in app.js. It then shows for directors at the end of the heading in HOLDS for its NAV group, and under More for everyone else. To put it somewhere better, add its id to BOSS, and to the roles in STAFF that use it most. */
 const Menu=(()=>{
   /* Directors: [key, heading, pages]. A page written as a list has the others as buttons along its top. */
-  const BOSS=[["top","",["home","checks","todos","family"]],
+  const BOSS=[["top","",["home","checks","weekdone","todos","family"]],
     ["safety","Food safety",["allergens",["today"],"calendar","log","plan","gear","records","files"]],
     ["kitchen","Kitchen",["prep",["recipes","onmenu","subs","ingredients","tocheck"],"calc","waste"]],
     ["stock","Ordering",["sunday",["count","weekcount","orders"],"suppliers",["bills","prices"]]],
@@ -18,12 +18,12 @@ const Menu=(()=>{
     T:[["top","",["home","checks"]],["safety","Food safety",["allergens","log"]],["team","Team",["board","learn","todos"]],["end","",["ideas","more"]]],
     K:[["top","",["home","checks"]],["safety","Food safety",["allergens","log"]],["kitchen","Kitchen",["prep","waste"]],["team","Team",["board","learn","todos"]],["end","",["ideas","more"]]],
     C:[["top","",["home","checks"]],["safety","Food safety",["allergens","calendar","log","records"]],["kitchen","Kitchen",["prep","recipes","waste"]],["team","Team",["board","learn","todos","requests"]],["end","",["ideas","more"]]],
-    M:[["top","",["home","checks"]],["safety","Food safety",["allergens","calendar","log","records"]],["kitchen","Kitchen",["recipes","waste","weekcount","cash"]],["team","Team",["hrhome","board","todos","requests"]],["end","",["ideas","more"]]],
+    M:[["top","",["home","checks","weekdone"]],["safety","Food safety",["allergens","calendar","log","records"]],["kitchen","Kitchen",["recipes","waste","weekcount","cash"]],["team","Team",["hrhome","board","todos","requests"]],["end","",["ideas","more"]]],
     "-":[["top","",["home","allergens"]]]};
   /* What fits along the bottom of a phone, in the menu's own order */
   const PHONE={D:["home","checks","todos","allergens","more"],T:["home","checks","allergens","more"],K:["home","checks","allergens","prep","more"],C:["home","checks","allergens","prep","recipes","more"],M:["home","checks","allergens","recipes","hrhome","more"],"-":["home","allergens"]};
   /* The menu's own words, where the page's title is too long or means something else on its own */
-  const NAME={home:"Dashboard",checks:"Checks and temps",more:"More",today:"This week’s checks",recipes:"Menu",count:"Stock",weekcount:"Stock counts",hrhome:"HR",records:"EHO inspection",bills:"Invoices",overview:"Overview",people:"Staff profiles",setup:"Settings",ideas:"Suggest"};
+  const NAME={home:"Dashboard",checks:"Checks and temps",more:"More",today:"This week’s checks",weekdone:"Finish the week",recipes:"Menu",count:"Stock",weekcount:"Stock counts",hrhome:"HR",records:"EHO inspection",bills:"Invoices",overview:"Overview",people:"Staff profiles",setup:"Settings",ideas:"Suggest"};
 
   const TOP={recipes:"Recipes",count:"Stock count",hrhome:"HR",rota:"Rota"};
 

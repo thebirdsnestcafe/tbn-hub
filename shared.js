@@ -97,3 +97,25 @@ function rtwHealth(fields,answers){
   var ill=at(/diarrhoea/i,/48 hours/i), clear=at(/48 hours/i), well=at(/well enough/i), miss=-1; if(ill>=0&&!set(ill)) miss=ill; else if(clear>=0&&(ill<0||A[ill]==="yes")&&!set(clear)) miss=clear; else if(well>=0&&!set(well)) miss=well;
   return {ill:ill,clear:clear,well:well,miss:miss,bad:clear>=0&&A[clear]==="no"?"They can’t work with food yet, because they need to be clear of it for 48 hours. Tell a director now.":well>=0&&A[well]==="no"?"They can’t work with food yet, because they don’t feel well enough. Tell a director now.":""};
 }
+
+/* ---- What a stock count says was used ----
+   counts: the counts sent from one list, oldest first. What was used between two counts is what was there, plus what came in, less what is left.
+   A gap where nobody said what came in is left out rather than guessed at. The latest four gaps make the usual amount, so it keeps up when things change.
+   left: the latest count. per: the usual amount a day, or null when it isn't known yet. last: the latest gap. odd: more was there than there could have been. */
+function countUse(counts,id){
+  var prev=null, got=0, known=true, runs=[], odd=false, out={left:null,at:0,per:null,last:null,odd:false,runs:0};
+  (counts||[]).forEach(function(c){ var r=(c.items||[]).filter(function(i){ return i.id===id; })[0]; if(!r) return;
+    if(prev){ if(!c.came) known=false; else got+=r.g||0; } if(r.q===null||r.q===undefined) return; out.left=r.q; out.at=c.at;
+    if(prev){ var days=(c.at-prev.at)/864e5; if(days<1.5) return; /* counted again straight away, so it is the same gap */
+      var used=prev.q+got-r.q; odd=known&&used<-0.001; out.last=known&&!odd?{used:Math.round(used*100)/100,days:days}:null; if(out.last) runs.push(out.last); }
+    prev={q:r.q,at:c.at}; got=0; known=true; });
+  var L=runs.slice(-4), days=L.reduce(function(t,x){ return t+x.days; },0); if(L.length) out.per=Math.max(0,L.reduce(function(t,x){ return t+x.used; },0)/days); out.odd=odd; out.runs=runs.length; return out;
+}
+/* How many to get so it lasts this many weeks: whole packs, and never less than none. */
+function countBuyFor(per,left,weeks){ return Math.max(0,Math.ceil(per*7*weeks-(left||0)-1e-6)); }
+/* A pack that can be opened: "24 x 330ml" holds 24, and so do "Case (24 x 330ml)", "Case of 24 x 330ml", "1 x 24x330ml" and "4 x 6x330ml". Null when it is only ever one thing, or is sold by weight, such as "Bag (10kg)". */
+function openPack(pack){
+  var p=String(pack||"").trim().replace(/^(?:case|box|tray|pack) ?\((\d{1,4})\)$/i,"case of $1").replace(/^(?:case|box|tray|pack) ?\((\d{1,4}\s*[x×].+)\)$/i,"$1").replace(/^(?:case|box|tray|pack) of (?=\d{1,4}\s*[x×])/i,"").replace(/^1\s*[x×]\s*(?=\d{1,4}\s*[x×])/i,"");
+  var two=/^(\d{1,4})\s*[x×]\s*(\d{1,4})\s*[x×]\s*(.+)$/i.exec(p); if(two) return {n:two[1]*two[2],of:two[3]};
+  var m=/^(\d{1,4})\s*[x×]\s*(.+)$/i.exec(p)||/^case of (\d{1,4})()$/i.exec(p)||/^(\d{1,4}) (eggs|pack)$/i.exec(p), n=m?+m[1]:0; return n>1?{n:n,of:!m[2]||/^pack$/i.test(m[2])?"singles":m[2]}:null;
+}
