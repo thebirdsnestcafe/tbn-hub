@@ -13,7 +13,7 @@ const Fresh=(()=>{
   function dash(m){
     const hi=m.querySelector(":scope>.hello:not(.fb)"); if(!hi) return; const q=s=>m.querySelector(":scope>"+s), k=today(), boss=!Simple.on(), quote=hi.querySelector(".homeq"), daily=q(".daily"), next=q(".nextup"), so=dayClosed(k);
     let mine=q(".today5"), say, press;
-    if(boss&&!mine&&openOn(k)){ const x=lists(k); mine=x.box; say=so?"Today is closed. Closed by "+so.by+" at "+time(so.at)+".":x.n+" of "+x.all+" checklists done."; if(!so) press=el("button",{class:"btn",type:"button",text:Look.on()?"See today’s checks":x.n===x.all&&!SignOff.halves().length?"Close the day":"Carry on with checks",onclick:x.go}); m.querySelector(".hero")?.classList.add("inbanner"); }
+    if(boss&&!mine&&openOn(k)){ const x=lists(k); mine=x.box; say=so?"Today is closed. Closed by "+so.by+" at "+time(so.at)+".":x.n+" of "+x.all+" checklists done."; const st=!so&&!Look.on()&&Start.press(k); if(!so) press=el("button",{class:"btn",type:"button",text:st?st.text:Look.on()?"See today’s checks":x.n===x.all&&!SignOff.halves().length?"Close the day":"Carry on with checks",onclick:st?st.go:x.go}); m.querySelector(".hero")?.classList.add("inbanner"); }
     if(next) press=next; /* the next job itself moves into the banner, so what it says and does stays HQ's own */
     const loud=[...m.querySelectorAll(":scope>.banner")].filter(x=>x.compareDocumentPosition(hi)&4); /* no connection, or something that didn’t save: HQ puts these above everything, so they stay above the home rota */
     const lines=[...hi.querySelectorAll(".muted,.dayline")];

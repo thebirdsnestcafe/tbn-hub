@@ -841,7 +841,7 @@ const ckRow=(dot,title,sub,fn,struck)=>el("button",{class:"row"+(struck?" struck
 const section=(title,n,rows,empty,action)=>el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:title}),n!=null&&el("span",{class:"count",text:String(n)})),rows.length?rows:emptyRow(empty),action&&el("div",{class:"cardf"},action));
 function ck(page){ guard(()=>{ S.ck=page; S.sig=null; if(S.group!=="kitchen"||S.tab!=="today"){ S.group="kitchen"; S.tab="today"; } render(); window.scrollTo(0,0); }); }
 const openDay=day=>ck({page:"day",day:day}), openList=(day,list)=>ck({page:"list",day:day,list:list}), openWeek=()=>ck({page:"week"});
-function viewToday(){ const c=S.ck, v={week:weekPage,day:dayPage,list:listPage,delivery:deliveryPage,review:reviewPage}[c.page]; return v?v(c):weekPage(); }
+function viewToday(){ const c=S.ck, v={start:Start.page,week:weekPage,day:dayPage,list:listPage,delivery:deliveryPage,review:reviewPage}[c.page]; return v?v(c):weekPage(); }
 /* Days with something recorded between two dates, newest last, always with today */
 function daysBetween(a,b){ const out=[]; for(let k=a;k<=b&&k<=today();k=addDays(k,1)) if(k===today()||dayClosed(k)||Object.values(enOf(k)).some(e=>e&&(isDaily(e)||["temp","probe","cool","off"].includes(e.kind)))) out.push(k); return out; }
 const dayRow=k=>{ const so=dayClosed(k), L=listsFor(k), left=dayLeft(k).length, any=L.some(l=>ckState(l,k).any); return ckRow(dotOf(so,any),longDate(k),so?"Closed by "+so.by:any?(left?(L.length-left)+" of "+L.length+" lists finished":"All finished. Not closed yet"):"Not started",()=>openDay(k),!!so); };
@@ -906,7 +906,9 @@ function answer(key,info,id,v,redraw){ if(!needWho(()=>answer(key,info,id,v,redr
 /* Answers somebody else left without saving. They'd go down under the wrong name, so whoever is here now has to say what to do with them first. */
 const othersDraft=()=>{ const d=S.draft; return !!(d&&d.by&&S.me&&d.by.id!==S.me.id); };
 function askDraft(then){
-  const d=S.draft, n=Object.keys(d.a).length, who1=d.by.name.split(" ")[0];
+  const d=S.draft, not=d.list==="open"?Object.keys(d.a).filter(id=>Start.notYours(checkList().find(c=>c.id===id)||{})):[]; if(not.length){ not.forEach(id=>{ delete d.a[id]; }); /* only a manager or a director can give that answer, so it can’t be kept by anyone else */
+    if(!Object.keys(d.a).length){ S.draft=null; draftStore(); render(true); return then?then():undefined; } draftStore(); }
+  const n=Object.keys(d.a).length, who1=d.by.name.split(" ")[0];
   openDlg(who1+" didn’t save",el("p",{text:who1+" filled in "+n+(n===1?" answer":" answers")+(d.list?" on "+((Simple.on()?Simple.nameOf(d.list):CK[d.list])||"a checklist"):" on a delivery")+" and didn’t press Save. Only keep "+(n===1?"it":"them")+" if you’ve checked "+(n===1?"it":"them")+" yourself, because "+(n===1?"it goes":"they go")+" down under your name."}),[
     el("button",{class:"btn",type:"button",text:"I’ve checked, keep "+(n===1?"it":"them"),onclick:()=>{ d.by={id:S.me.id,name:S.me.name}; draftStore(); closeDlg(); render(true); if(then) then(); }}),
     el("button",{class:"btn quiet",type:"button",text:"Clear "+(n===1?"it":"them"),onclick:()=>{ S.draft=null; draftStore(); closeDlg(); render(true); }})]);
@@ -921,7 +923,7 @@ function askOwn(){
 }
 function questions(list,key,info,saved,locked){
   const mine=draftFor(key);
-  return el("div",{class:"qs"},ckItems(list).map(q=>qCard(q,mine[q.id]||saved(q.id),(v,redraw)=>answer(key,info,q.id,v,redraw),locked,list==="delivery"&&coldQ(q.text)?"cold":list==="deep")));
+  return el("div",{class:"qs"},ckItems(list).map(q=>{ const no=list==="open"&&!locked&&Start.notYours(q), c=qCard(q,mine[q.id]||saved(q.id),(v,redraw)=>answer(key,info,q.id,v,redraw),locked||no,list==="delivery"&&coldQ(q.text)?"cold":list==="deep"); if(no) c.append(el("p",{class:"small muted",text:"A manager or director answers this one."})); return c; }));
 }
 /* Save is always there to see on a list that still has something to answer, pale until there is something to save */
 const saveBtn=left=>S.draft||left?el("button",{class:"btn savefab"+(S.draft?"":" idle"),type:"button",text:"Save",onclick:()=>S.draft?saveDraft():toast("Nothing to save yet. Answer a question first.")}):null;
@@ -952,7 +954,7 @@ async function saveDraft(quiet,sure){
 function guard(fn){
   if(RecipePage.on()) return RecipePage.leave(fn);
   if(Fridges.here()) return Fridges.leave(fn);
-  if(!S.draft||S.tab!=="today"||!["list","delivery"].includes(S.ck.page)) return fn();
+  if(!S.draft||S.tab!=="today"||!["list","delivery","start"].includes(S.ck.page)) return fn();
   if(othersDraft()) return fn(); /* left where they are, for that person to save */
   openDlg("Unsaved changes",[el("p",{text:"Would you like to save your changes?"}),otherSay(S.draft)&&el("p",{class:"banner",text:otherSay(S.draft)})],[
     el("button",{class:"btn",type:"button",text:"Save changes",onclick:async()=>{ const d=S.draft, bad=Object.keys(d.a).map(id=>badAnswer(d,id,d.a[id])).find(Boolean); if(bad){closeDlg(); toast(bad); return;} const known=!!otherSay(d); closeDlg(); const p=saveDraft(true,known); toast("Checklist saved"); fn(); await p; }}),
@@ -962,7 +964,7 @@ function listPage(c){
   const {day,list}=c, so=dayClosed(day), locked=!canFill(day), sub=longDate(day)+(so?" · closed":""), en=enOf(day);
   const top=Law.under(crumb(Simple.on()?Simple.nameOf(list):CK[list],sub,()=>openDay(day),!!so),list);
   if(QLISTS.includes(list)){ const saved=id=>{const e=en["c_"+id]; return e?{s:e.status||"ok",d:e.reason||"",x:e.action||"",by:e.by,at:e.at}:null;};
-    return [top,list==="deep"&&Deep.top(),questions(list,day+"/"+list,{day:day,list:list},saved,locked),saveBtn(!locked&&ckItems(list).some(q=>!saved(q.id)))]; }
+    return [top,Start.door(day,list),list==="deep"&&Deep.top(),questions(list,day+"/"+list,{day:day,list:list},saved,locked),saveBtn(!locked&&ckItems(list).some(q=>!saved(q.id)))]; }
   if(list==="temps"&&!locked&&Fridges.on()) return [top,...Fridges.page(day)];
   const food=EXTRA.includes(list), its=ckItems(list), on=its.filter(x=>!en["n_"+x.id]).length, need=ckNeed(list);
   const sw=(checked,label,fn)=>el("label",{class:"sw"},el("input",{type:"checkbox",role:"switch",checked:checked,disabled:locked,"aria-label":label,onchange:fn}),el("span"));
