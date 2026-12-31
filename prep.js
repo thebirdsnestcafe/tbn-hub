@@ -96,7 +96,7 @@ const Prep=(()=>{
     redraw(); let whole=false, marks=!!(tally(k,"dishes").all+tally(k,"shops").all+(markOf(k,"note")&&markOf(k,"note").action?1:0)); const any=marks, box=el("div",{class:"ppages"}), pick=el("div",{class:"noprint ppick"}), W=week(k);
     const chip=(on,t,fn)=>el("button",{class:"chip pick",type:"button","aria-pressed":String(on),text:t,onclick:()=>{ fn(); draw(); }});
     const draw=()=>{ pick.replaceChildren(...[el("div",{class:"chips"},chip(!whole,"Just "+longDate(k),()=>{whole=false;}),W.length>1||W[0]!==k?chip(whole,"Every open day, "+shortDate(W[0])+" to "+shortDate(W[W.length-1]),()=>{whole=true;}):null),any&&el("div",{class:"chips"},chip(!marks,"Blank, to write on",()=>{marks=false;}),chip(marks,"With what’s marked",()=>{marks=true;}))].filter(Boolean)); box.replaceChildren(...(whole?W:[k]).map(x=>page(x,marks))); };
-    draw(); openDlg("Print the prep sheet",[pick,box],[el("button",{class:"btn",type:"button",text:"Print",onclick:()=>window.print()}),el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})],true);
+    draw(); openDlg("Print the prep sheet",[pick,box],[el("button",{class:"btn",type:"button",text:"Print",onclick:()=>Paper.print()}),el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})],true);
   }
   return {view,isMark,tally};
 })();

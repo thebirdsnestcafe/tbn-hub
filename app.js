@@ -156,7 +156,7 @@ function openDlg(title,body,actions,wide){
   Typed.start(title); if(!d.open) d.showModal();
   d.querySelectorAll(".dlg>.bar .btn").forEach(b=>b.addEventListener("click",()=>{ Hub.busyBtn=b; },true));
 }
-function closeDlg(){const d=$("dlg"); Typed.reset(); if(d.open) d.close();}
+function closeDlg(){const d=$("dlg"); Typed.reset(); Paper.shut(); if(d.open) d.close();}
 /* A tap beside a box, Escape or a phone's Back closes it. If something has been typed or picked in it, HQ asks first. PINs and searches don't count. */
 const Typed=(()=>{
   let on=false, was=""; const start=t=>{ if(!$("dlg").open||t!==was) reset(); was=t; }, /* a box that redraws itself is still the same box */ ask=()=>$("sureDlg"), reset=()=>{ on=false; if(ask().open) ask().close(); }, dirty=()=>on&&$("dlg").open&&!$("dlg").dataset.kept/* it keeps what was typed for next time */&&!!$("dlg").querySelector(".dlg>.bar .btn:not(.quiet):not(.ghost):not([hidden])");
@@ -611,7 +611,7 @@ function menuDlg(){
   openDlg(un?"Menu, draft only":"Menu",[un?el("p",{class:"banner",text:"DRAFT, NOT FOR CUSTOMERS. "+un+" of "+items.length+" dishes have allergens that haven’t been checked."}):null,np?el("p",{class:"banner noprint",text:np+(np===1?" dish has":" dishes have")+" no price yet."}):null,
     el("div",{class:"menup"},el("img",{src:"logo-stack.png",alt:"The Bird’s Nest Café"}),secs.map(s=>el("section",null,s?el("h3",{text:s}):null,items.filter(d=>(d.section||"")===s).sort((a,b)=>a.name.localeCompare(b.name)).map(d=>el("div",{class:"mi"},el("div",{class:"mn"},el("b",{text:d.name}),d.src==="recipe"&&d.raw.price>0?el("b",{text:money(d.raw.price)}):null),el("div",{class:"small",text:d.checked?[d.contains.length?"Contains "+d.contains.map(aName).join(", ").toLowerCase():"None of the 14 allergens in the ingredients",d.may.length&&"may contain "+d.may.map(aName).join(", ").toLowerCase()].filter(Boolean).join(". "):"ALLERGENS NOT CHECKED"}))))),
       el("p",{class:"small",text:"Allergies or intolerances? Please tell us before you order, every time. Everything is made in one kitchen, so we can’t promise any dish is completely free of an allergen."}),el("p",{class:"small",text:"Made "+longDate(today())+"."}))],
-   [el("button",{class:"btn",type:"button",text:un?"Print the draft":"Print for customers",onclick:()=>window.print()}),el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})],true);
+   [el("button",{class:"btn",type:"button",text:un?"Print the draft":"Print for customers",onclick:()=>Paper.print()}),el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})],true);
 }
 function viewMenuGP(){
   const all=S.recipes.filter(r=>r.type==="dish"), out=[el("h2",{text:"Menu profit"})], live=all.some(onMenu);
@@ -1125,7 +1125,7 @@ function reportText(n){
   return L.join("\n");
 }
 function reportDlg(n){ const text=reportText(n);
-  openDlg("Food safety records, last "+n+" days",el("p",{style:"white-space:pre-wrap;font-size:.95rem",text:text}),[el("button",{class:"btn",type:"button",text:"Print",onclick:()=>window.print()}),el("button",{class:"btn ghost",type:"button",text:"Copy as text",onclick:()=>copyText(text)}),el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})],true); }
+  openDlg("Food safety records, last "+n+" days",el("p",{style:"white-space:pre-wrap;font-size:.95rem",text:text}),[el("button",{class:"btn",type:"button",text:"Print",onclick:()=>Paper.print()}),el("button",{class:"btn ghost",type:"button",text:"Copy as text",onclick:()=>copyText(text)}),el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})],true); }
 const matrixDlg=()=>Alg.chart();
 /* time off */
 const onLeave=(id,k)=>Object.keys(S.leave).some(x=>{const l=S.leave[x]; return l.whoId===id&&l.status==="ok"&&l.from<=k&&l.to>=k;});
@@ -1702,8 +1702,6 @@ let lastTouch=Date.now(); ["pointerdown","keydown"].forEach(ev=>document.addEven
 setInterval(()=>{ const w=who(), idle=Date.now()-lastTouch, most=(w&&w.lvl>0||S.view?5:10)*60*1000; /* an open box never stops it. One with something typed in it gets twice as long */
   if(w&&idle>most&&(Hr.leave()||!Typed.dirty()||idle>2*most)&&!RecipePage.busy()){ closeDlg(); if(S.draft&&!S.view&&!otherSay(S.draft)) saveDraft(true); S.sig=null; Hub.lock(); render(); } },30000);
 $("dlg").addEventListener("click",e=>{ if(e.target===$("dlg")) Typed.leave(); });
-window.addEventListener("beforeprint",()=>{ const d=$("dlg").querySelector(".dlg"), r=RecipePage.paper(); $("print").replaceChildren(...($("dlg").open&&d?[d.cloneNode(true)]:r?[el("div",{class:"dlg"},r.cloneNode(true))]:[])); });
-window.addEventListener("afterprint",()=>$("print").replaceChildren());
 /* ---------- talking to the Google Sheet ---------- */
 const SMAP={days:"days",stock:"stock",rota:"rota",staff:"staff",orders:"orders",leave:"leave",todos:"todos",requests:"requests",ideas:"ideas",glitches:"glitches",counts:"counts",suppliers:"suppliers",cashups:"cashups",banking:"banking",costs:"costs",sales:"sales",signoffs:"signoffs",deliveries:"deliveries",files:"files",ncass:"ncass",algchanges:"algchanges",tweaks:"tweaks",feedback:"feedback",hr:"hr",hrlog:"hrlog",menutests:"menutests",menudone:"menudone",training:"training",people:"people",posts:"posts",gear:"gear",tips:"tips",hols:"hols",mails:"mails",family:"family",plan:"plan",waits:"waits",payweeks:"payweeks"};
 const SLIST=["team","units","checks","dishes","ingredients","recipes"];
@@ -1762,7 +1760,7 @@ const Hub=(()=>{
   }
   /* What one customer can’t have is never left on for the next person, whether HQ was locked, signed itself out or somebody else signed in */
   function wipe(){ epoch++; forget(); S.avoid.clear(); RecipePage.drop(); S.algchanges={}; S.ingredients=[]; S.recipes=[]; S.archived=[]; S.imap=new Map(); S.rmap=new Map(); S.gate="loading"; }
-  function lock(){ wipe(); session=null; S.me=null; S.figs=false; S.practice=false; S.as=null; S.mayNote=false; S.mayView=false; ViewAs.set(null); render(); return sync(); }
+  function lock(){ Paper.shut(); wipe(); session=null; S.me=null; S.figs=false; S.practice=false; S.as=null; S.mayNote=false; S.mayView=false; ViewAs.set(null); render(); return sync(); }
   /* Into practice, out of it, or on to another made-up person. Everything on the screen is fetched again, so the two never mix. */
   async function swap(on,as,view){ if(running){ toast("Still saving. Try again in a moment."); return false; } wipe(); if(on&&!S.practice) S.likes=S.team.filter(m=>m.role!=="Director").map(m=>({role:m.role,name:m.name.split(" ")[0]})); S.practice=!!on; S.as=as||null; S.team=[]; if(S.view||view) ViewAs.set(view); else S.draft=null; S.sig=null; S.sun=null; S.costImport=null; S.days={}; S.rota={}; S.leave={}; S.signoffs={}; S.stock={}; render(); await sync(); return true; }
   function save(ops){
