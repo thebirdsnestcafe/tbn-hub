@@ -16,7 +16,7 @@ var WeekGaps=(function(){
 
   /* x: {start, today, opens: fn(day), since: the first day HQ counts from, or "",
          days: {day: {any: something written down, so: its sign-off or null, left: DayGaps.left() for the day}},
-         has: {open,temps,clean,close,deep: true if there is anything on that list}, deep: the last day a deep clean was done, or "",
+         has: {open,temps,clean,close,deep: true if there is anything on that list}, deep: the last day a deep clean was done, or "", deepSaid: [{day,say}] nights this week it wasn’t, with the reason picked,
          weekly: [{t,done}], halves: [{day,supplier}] deliveries not finished, fix: [labels] of problems from this week still open,
          sat: the Saturday count list or null, count: {by,when,left} the one that was sent, or null} */
   function look(x){
@@ -26,7 +26,7 @@ var WeekGaps=(function(){
     LISTS.forEach(function(l){ if(!x.has[l[0]]) return; var bad=[], ex=[], first="";
       D.forEach(function(d){ if(d.so){ if(told(d.so).indexOf(l[1]+":")>=0){ bad.push(d); ex.push(d); } } else if(!d.any||d.left.some(function(y){ return y.k===l[0]; })){ bad.push(d); first=first||d.k; } });
       add(l[0],l[1],!bad.length&&D.length>0,!D.length?"Nothing yet this week":!bad.length?"Done every day":(D.length-bad.length)+" of "+things(D.length,"day")+" done. Not finished on "+words(bad.map(function(d){ return short(d.k); }))+(ex.length===bad.length?", with a reason given":""),{day:first||(bad[0]||{}).k||"",told:bad.length>0&&ex.length===bad.length}); });
-    if(x.has.deep){ var end=plus(x.start,6), last=x.today<end?x.today:end, done=!!x.deep&&x.deep>=plus(last,-6), said=D.some(function(d){ return d.so&&told(d.so).indexOf("Kitchen deep clean:")>=0; }); add("deep","Kitchen deep clean",done,done?"Done on "+short(x.deep):"Not done this week"+(said?", with a reason given":""),{why:!done&&!said,told:!done&&said}); }
+    if(x.has.deep){ var end=plus(x.start,6), last=x.today<end?x.today:end, done=!!x.deep&&x.deep>=plus(last,-6), R=x.deepSaid||[], said=R.length>0||D.some(function(d){ return d.so&&told(d.so).indexOf("Kitchen deep clean:")>=0; }); add("deep","Kitchen deep clean",done,done?"Done on "+short(x.deep):"Not done this week"+(R.length?": "+R.map(function(r){ return r.say.charAt(0).toLowerCase()+r.say.slice(1)+" on "+short(r.day); }).join(", "):said?", with a reason given":""),{why:!done&&!said,told:!done&&said}); }
     if(x.weekly.length){ var w=x.weekly.filter(function(c){ return !c.done; }); add("weekly","Once a week jobs",!w.length,w.length?(x.weekly.length-w.length)+" of "+x.weekly.length+" done":"All "+x.weekly.length+" done",{why:w.length>0,more:w.map(function(c){ return c.t; })}); }
     var h=x.halves||[]; if(h.length){ var free=h.filter(function(d){ return !(x.days[d.day]||{}).so; }); add("delivery","Delivery checks",false,h.map(function(d){ return d.supplier+" on "+short(d.day); }).join(", ")+": questions not finished",{why:free.length>0,told:!free.length}); }
     add("days","Days signed off",D.length>0&&!open.length&&!blank.length,!D.length?"None yet":[open.length&&"still to close: "+words(open.map(function(d){ return short(d.k); })),blank.length&&"nothing written down on "+words(blank.map(function(d){ return short(d.k); }))].filter(Boolean).join(". ").replace(/^./,function(c){ return c.toUpperCase(); })||"All "+D.length+" signed off",{why:blank.length>0,day:((open[0]||blank[0])||{}).k||""});

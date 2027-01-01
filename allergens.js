@@ -2,8 +2,8 @@
    The rules live on the server. A warning that is added shows at once. Taking one away, answering "No" or saying a label is checked waits for a sign-off.
    Nothing here ever reads as "free from" until every label in a dish is checked. */
 const Alg=(()=>{
-  const WORD={yes:"contains",may:"may contain",no:"doesn’t contain","":"not checked"}, SECTIONS=["Breakfast","Lunch","Cakes"], RANK={no:0,"":1,may:2,yes:3};
-  const names=L=>L.map(aName).join(", "), first=n=>String(n||"").split(" ")[0], mayEdit=()=>lvl()>=1;
+  const WORD={yes:"contains",may:"may contain",no:"doesn’t contain","":"not checked"}, SECTIONS=["Breakfast","Lunch","Cakes"], TABIC={Breakfast:"breakfast",Lunch:"lunch",Cakes:"cakes",signoffs:"signoffs"}, RANK={no:0,"":1,may:2,yes:3};
+  const names=L=>L.map(aName).join(", "), first=n=>String(n||"").split(" ")[0], crew=()=>lvl()>=1, mayEdit=()=>crew()&&role()!=="M"; /* a manager sees them all and changes none, and the server checks that too */
   const stamp=ms=>new Date(ms).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})+", "+time(ms);
   const all=()=>Object.keys(S.algchanges||{}).map(id=>Object.assign({id:id},S.algchanges[id]));
   const waiting=()=>all().filter(x=>x.status==="waiting").sort((a,b)=>(a.at||0)-(b.at||0));
@@ -33,20 +33,20 @@ const Alg=(()=>{
 
   /* ---------- the page ---------- */
   const secOf=d=>{ const s=String(d.section||"").trim().toLowerCase().replace(/^cake$/,"cakes"); return SECTIONS.find(x=>x.toLowerCase()===s)||"Everything else"; };
-  /* A row of buttons at the top, and only the one that is pressed is shown below. S.cat remembers which. */
+  /* Big buttons at the top, like a chef’s Menu page, and only the one that is pressed is shown below. S.cat remembers which. */
   function view(){
-    const list=allergenItems(), avoid=[...S.avoid], mgr=mayEdit(), rank=d=>avoid.some(k=>d.contains.includes(k))?2:avoid.some(k=>d.may.includes(k))?1:0;
+    const list=allergenItems(), avoid=[...S.avoid], mgr=crew(), rank=d=>avoid.some(k=>d.contains.includes(k))?2:avoid.some(k=>d.may.includes(k))?1:0;
     const inSec=t=>list.filter(d=>secOf(d)===t), tabs=SECTIONS.map(t=>[t,t,inSec(t).length]), W=mgr?waiting().length:0; if(inSec("Everything else").length) tabs.push(["Everything else","Everything else",inSec("Everything else").length]); if(mgr) tabs.push(["signoffs","Sign-offs",W]);
     const at=tabs.some(t=>t[0]===S.cat)?S.cat:(tabs.find(t=>t[0]!=="signoffs"&&t[2])||tabs[0])[0];
-    const out=[el("h2",{text:"Allergens on the menu"}),el("div",{class:"chips algtabs",role:"group","aria-label":"Which part of the menu"},tabs.map(([k,t,n])=>el("button",{class:"chip pick",type:"button","aria-pressed":String(k===at),onclick:()=>{ S.cat=k; render(); }},t+" ",el("span",{class:"count"+(k==="signoffs"&&n?" due":""),text:String(n)}))))];
+    const out=[el("h2",{text:"Allergens on the menu"}),el("div",{class:"algtabs",role:"group","aria-label":"Which part of the menu"},tabs.map(([k,t,n])=>el("button",{class:"mfbig algtab","data-t":k,type:"button","aria-pressed":String(k===at),onclick:()=>{ S.cat=k; render(); }},el("span",{class:"mfic","aria-hidden":"true"},el("span",{class:"ic","data-g":"alg-"+(TABIC[k]||"lunch")})),el("span",{class:"grow"},el("b",{text:t})," ",el("span",{class:"small"+(k==="signoffs"&&n?" due":""),text:k==="signoffs"?(n||"none")+" waiting":n+(k==="Cakes"?" cake":" dish")+(n===1?"":k==="Cakes"?"s":"es")})))))];
     if(at==="signoffs") return out.concat(newsCard(),Signs.view()||el("p",{class:"muted",text:"Nothing is waiting to be signed off."}),past(all().filter(x=>x.status!=="waiting"),"Everything that’s been signed off"));
     const L=inSec(at).sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name)), un=L.filter(d=>!d.checked).length, what=at==="Cakes"?"cakes":at==="Everything else"?"of these dishes":at.toLowerCase()+" dishes";
     out.push(el("details",{class:"algavoid","data-k":"algavoid",open:avoid.length>0},el("summary",null,el("span",{text:avoid.length?"A customer can’t have: "+names(avoid):"A customer can’t have…"}),el("span",{class:"small muted",text:avoid.length?"Change":"Tap to choose"})),el("div",{class:"chips"},ALLERGENS.map(([k,label])=>el("button",{class:"chip",type:"button","aria-pressed":String(S.avoid.has(k)),text:label,onclick:()=>{S.avoid.has(k)?S.avoid.delete(k):S.avoid.add(k); render();}})),avoid.length?el("button",{class:"btn quiet",type:"button",text:"Clear",onclick:()=>{ S.avoid.clear(); render(); }}):null)));
     if(avoid.length) out.push(kitchen());
     if(!list.length) out.push(el("p",{class:"banner",text:"Nothing is on the menu yet, so there’s nothing to show. Until then, read the packet of every ingredient before you answer a customer."}));
     if(un) out.push(el("p",{class:"banner",text:(un===L.length&&un>1?"None of the "+L.length+" "+what.replace("of these ","")+" have":un+" of the "+L.length+" "+what.replace("of these ","")+(un===1?" hasn’t":" haven’t"))+" been checked against the labels. For those, read the packaging of every ingredient before you answer a customer."}));
-    out.push(el("div",{class:"algsec","data-sec":at},section(at,L.length,L.map(d=>row(d,rank(d),avoid)),at==="Cakes"?"No cakes yet.":"No "+at.toLowerCase()+" dishes yet.",mgr&&at!=="Everything else"&&(at==="Cakes"?[S.me.signsCakes||S.me.look?btnTo("The bakery’s cakes",()=>Cakes.open()):null,btnTo("Add a cake",()=>dishDlg(null,"Cakes"))]:btnTo("Add a "+at.toLowerCase()+" dish",()=>goPutOn(at))))));
-    if(list.length) out.push(el("div",{class:"bar"},btnTo("Print the whole menu",chart),mgr&&btnTo("Change what’s on the menu",()=>go("menu","onmenu"))));
+    out.push(el("div",{class:"algsec","data-sec":at},section(at,L.length,L.map(d=>row(d,rank(d),avoid)),at==="Cakes"?"No cakes yet.":"No "+at.toLowerCase()+" dishes yet.",mgr&&at!=="Everything else"&&(at==="Cakes"?[S.me.signsCakes||S.me.look?btnTo("The bakery’s cakes",()=>Cakes.open()):null,btnTo("Add a cake",()=>dishDlg(null,"Cakes"))]:mayEdit()&&btnTo("Add a "+at.toLowerCase()+" dish",()=>goPutOn(at))))));
+    if(list.length) out.push(el("div",{class:"bar"},AlgPdf.sheet(),btnTo("Print the whole menu",chart),mayEdit()&&btnTo("Change what’s on the menu",()=>go("menu","onmenu"))));
     out.push(Law.note("allergens"));
     return out;
   }
@@ -85,7 +85,7 @@ const Alg=(()=>{
       el("p",{class:"banner"+(d.checked?" good":""),text:d.checked?"Signed off. Checked against the labels by "+d.checkedBy+" on "+new Date(d.checkedAt).toLocaleDateString("en-GB")+"."+(edit?" There’s nothing left to do here.":""):d.todo.length&&!S.me?"Not every label in this has been checked, so a blank doesn’t mean free from. Read the packets before you answer a customer.":d.todo.length?(d.todo.length===1?"1 label still needs":d.todo.length+" labels still need")+" checking, so a blank doesn’t mean free from. Read the packets before you answer a customer.":"Every label is checked. "+(maySign(d)?"If the recipe is right too, sign it off at the bottom.":"Someone who signs off allergens still has to confirm this dish.")}),
       d.waits.length?(d.waits[0].by?d.waits.map(w=>el("div",{class:"say"},el("b",{text:w.name+": "}),lines(w).join(". ")+". Sent by "+w.by+".")):el("p",{class:"small muted",text:"A change is waiting to be signed off. Until then you see the more careful answer."})):null,
       boxes,kitchen(),edit&&el("p",{class:"small muted",text:"What the ingredients contain can’t be taken off here. Press any others, then “Contains” or “May contain”, and a button to save it shows here."}),edit&&el("div",{class:"bar"},sendIt,!own&&heldAll.length?btnTo("Ask to take off "+names(heldAll),async()=>{ if(await put("recipes",r,{algAsk:true,also:r.also||[],alsoMay:r.alsoMay||[]})) sent("recipes",r.id,()=>open(d)); }):null),
-      d.notes&&el("p",null,el("b",{text:"Notes: "}),d.notes),ings,edit&&past(all().filter(x=>x.status!=="waiting"&&(x.col==="recipes"&&x.item===r.id||x.col==="ingredients"&&c.ids.has(x.item))),"Sign-offs for this dish")],
+      d.notes&&el("p",null,el("b",{text:"Notes: "}),d.notes),ings,r&&crew()&&past(all().filter(x=>x.status!=="waiting"&&(x.col==="recipes"&&x.item===r.id||x.col==="ingredients"&&c.ids.has(x.item))),"Sign-offs for this dish")],
      [sign,signs?btnTo("See what’s waiting for you",()=>{ closeDlg(); go("kitchen","allergens","signoffs"); },true):null,
       btnTo("Print this card",()=>card(d)),d.src==="dish"&&mayEdit()&&btnTo("Update its allergens",()=>dishDlg(d.raw),true),el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})],true);
   }
@@ -118,7 +118,7 @@ const Alg=(()=>{
   function ingredient(i,back){
     const b=start("ingredients",i), st=b.st, okBox=el("input",{type:"checkbox",checked:b.ok}), used=S.recipes.filter(r=>onMenu(r)&&recipeCalc(r).ids.has(i.id)).length;
     openDlg(i.name,[el("p",{class:"muted",text:[i.supplier,noNote(i.pack),used?"in "+used+(used===1?" dish":" dishes")+" on the menu":""].filter(Boolean).join(" · ")}),waitNote(b.w),refusal("ingredients",i.id),
-      el("p",{text:"Answer from the packet in front of you, not from memory."}),allergenSeg(st),el("label",{class:"c"},okBox,"I’ve read the label and all 14 answers are right"),mayEdit()&&past(all().filter(x=>x.status!=="waiting"&&x.col==="ingredients"&&x.item===i.id),"Sign-offs for this ingredient")],
+      el("p",{text:"Answer from the packet in front of you, not from memory."}),allergenSeg(st),el("label",{class:"c"},okBox,"I’ve read the label and all 14 answers are right"),crew()&&past(all().filter(x=>x.status!=="waiting"&&x.col==="ingredients"&&x.item===i.id),"Sign-offs for this ingredient")],
      [el("button",{class:"btn",type:"button",text:sendWord({}),onclick:async()=>{
         if(okBox.checked&&!segFull(st)){ toast("Answer all 14 allergens before you tick the label box."); return; }
         if(await put("ingredients",i,{contains:segOut(st,"yes"),may:segOut(st,"may"),no:segOut(st,"no"),algOk:okBox.checked,labelAgain:okBox.checked,algV:b.v})) sent("ingredients",i.id,back||closeDlg); }}),
@@ -166,5 +166,7 @@ const Alg=(()=>{
       el("h3",{text:"Dishes and ingredients"}),el("label",{class:"c"},box[0][1],"Managers can too"),el("label",{class:"c"},box[1][1],"Chefs can too"),el("h3",{text:"Cakes"}),el("label",{class:"c"},cakes[0][1],"Managers can sign off cakes"),el("label",{class:"c"},cakes[1][1],"Chefs can sign off cakes"),el("h3",{text:"Both"}),el("label",{class:"c"},own,"People can sign off a change they made themselves"),
       el("div",{class:"bar"},btnTo("Save who signs off",async()=>{ if(await saveDoc("settings","main",{algApprove:{roles:box.filter(b=>b[1].checked).map(b=>b[0]),cakes:cakes.filter(b=>b[1].checked).map(b=>b[0]),own:own.checked}})) toast("Saved"); },true))];
   }
-  return {kitchen,decide,canSign,mayWait:mayW,cakeWait:w=>w.col!=="ingredients"&&isCake(w.col==="recipes"?recById(w.item):S.dishes.find(x=>x.id===w.item)),oldWarn,stamp,where:w=>[KIND[w.col],dishesWith(w)].filter(Boolean).join(" · "),secOf,SECTIONS,says,view,open,chart,news,maySign,mine:()=>waiting().filter(canSign),waitsIn,waitFor,start,waitNote,sent,waiting,setup,refusal,past:(col,id)=>past(all().filter(x=>x.status!=="waiting"&&x.col===col&&x.item===id),"Sign-offs for this")};
+  /* All its answers, only to read */
+  const plain=i=>[el("p",null,el("b",{text:"Contains: "}),names(i.contains||[])||(labelChecked(i)?"none of the 14 allergens":"not known yet")),(i.may||[]).length?el("p",null,el("b",{text:"May contain: "}),names(i.may)):null,!labelChecked(i)&&el("p",{class:"banner",text:"This label hasn’t been checked, so there may be others. Read the packet before you answer a customer."}),el("p",{class:"small muted",text:"Only a chef or a director can change these."})];
+  return {plain,mayEdit,kitchen,decide,canSign,mayWait:mayW,cakeWait:w=>w.col!=="ingredients"&&isCake(w.col==="recipes"?recById(w.item):S.dishes.find(x=>x.id===w.item)),oldWarn,stamp,where:w=>[KIND[w.col],dishesWith(w)].filter(Boolean).join(" · "),secOf,SECTIONS,says,view,open,chart,news,maySign,mine:()=>waiting().filter(canSign),waitsIn,waitFor,start,waitNote,sent,waiting,setup,refusal,past:(col,id)=>past(all().filter(x=>x.status!=="waiting"&&x.col===col&&x.item===id),"Sign-offs for this")};
 })();

@@ -60,6 +60,8 @@ const Fridges=(()=>{
       val.addEventListener("input",()=>{ if(!who()) return; edit(u,"v",val.value); if(did.value) edit(u,"did",did.value); if(minus!==(u.type==="freezer")) edit2(); draw(); }); did.addEventListener("input",()=>{ edit(u,"did",did.value); }); boxes.push(val,did);
       return {node:el("div",{class:"frbox"},el("div",{class:"frin"},sign,val,el("span",{class:"frc","aria-hidden":"true",text:"°C"})),verdict,old,didW),draw};
     }
+    /* In plain sight on every one, not behind the arrow */
+    const more=u=>el("div",{class:"frmore"},el("button",{class:"btn quiet",type:"button",text:"Not in use today","aria-label":u.name+": not in use today",onclick:()=>{ if(needWho(()=>render())) off_([u]); }}),el("button",{class:"btn quiet link",type:"button",text:"Add one with another time","aria-label":u.name+": add one with another time",onclick:()=>readingDlg("temps",u,day)}));
     const draws=[], card=u=>{
       const off=enOf(day)["n_"+u.id], r=readings("temps",u.id,day), n=Math.min(2,ckDone("temps",u,day)), id=day+"temps"+u.id, open=S.ckOpen.has(id), last=r[r.length-1], again=last&&last.status!=="ok", gone=goneOf(day).filter(e=>e.unit===u.id&&e.kind==="temp");
       const name=el("span",{class:"uname",text:(u.type==="freezer"?"❄ ":"")+u.name});
@@ -67,9 +69,9 @@ const Fridges=(()=>{
       const b=due(u,day)||again||has(D.a[u.id])||open?box(u,again):null; if(b) draws.push(b.draw);
       return el("div",{class:"unit frcard"+(n===2?" done":"")},
         el("div",{class:"frtop"},el("button",{class:"grow",type:"button","aria-expanded":String(open),onclick:()=>{ open?S.ckOpen.delete(id):S.ckOpen.add(id); render(); }},name,el("span",{class:"chev","aria-hidden":"true",text:open?"⌃":"⌄"})),el("span",{class:"badge "+(n===2?"ok":"fail"),text:n+"/2"})),
-        last&&!open&&el("p",{class:"small frlast"},el("b",{class:"deg "+last.status,text:deg(last.value)})," at "+time(last.at)+", "+last.by.split(" ")[0]+(again?". Check it again":"")),b&&b.node,
+        last&&!open&&el("p",{class:"small frlast"},el("b",{class:"deg "+last.status,text:deg(last.value)})," at "+time(last.at)+", "+last.by.split(" ")[0]+(again?". Check it again":"")),b&&b.node,n<2&&more(u),
         open&&el("div",{class:"unitb"},r.map(e=>readingRow("temps",u,e,day,false)),gone.map(e=>goneRow(e)),n===1&&day===today()&&el("p",{class:"notyet",text:"The second check counts from "+time(r[0].at+DayGaps.APART)+", two hours after the first"}),
-          el("div",{class:"bar"},el("button",{class:"btn quiet",type:"button",text:"Add one with another time",onclick:()=>readingDlg("temps",u,day)}),el("button",{class:"btn quiet",type:"button",text:"Not in use today",onclick:()=>{ if(needWho(()=>render())) off_([u]); }}))));
+          n===2&&more(u)));
     };
     const off_=xs=>offDlg(xs,xs.length===inUse(day).length&&xs.length>1,why=>xs.forEach(x=>logEntry("n_"+x.id,{kind:"off",list:"temps",unit:x.id,label:x.name+": not in use",reason:why,status:"ok"},{day:day})));
     const cards=units.map(card), rest=inUse(day).filter(u=>!readings("temps",u.id,day).length), gone=units.filter(u=>isOff(u,day)); draws.forEach(f=>f()); tally();

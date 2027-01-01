@@ -6,3 +6,5 @@
 html:has(.stay){scroll-padding:calc(var(--stuck,0px) + 4.2rem) 0 9rem}
 .keys .savefab{bottom:calc(var(--keys) + .6rem)}
 @media print{.stay{display:none}}
+/* The pressed look in fresh.css moves a button down 3px. Save is centred with a transform of its own, so without this line pressing it threw it half its width to the right, and a tap on its left half was lost. */
+.btn.savefab:not(.ghost,.quiet,.danger):active{transform:translate(-50%,3px)}

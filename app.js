@@ -29,10 +29,10 @@ const CLOCK=window.TBN_CLOCK===true;
 const TIMEOFF=window.TBN_TIMEOFF===true;
 const NAV=[
  ["home","Dashboard",[["home","Dashboard","TKCMD"],["family","Home rota","f"],["todos","To-do list","TKCMD"],["requests","Requests","CMD"],["ideas","Suggest","TKCMD"],["glitches","Glitches","TKCMD"],["social","Social media","D"],["board","Noticeboard","TKCMD"]]],
- ["kitchen","Kitchen",[["today","Daily checks",ALL],["prep","Prep","KCMD"],["allergens","Allergens",ALL],["log","Problems",ALL],["calendar","Checks calendar","CMD"],["weekdone","Finish the week","MD"],["gear","Equipment log","CMD"],["plan","Food safety plan","p"]]],
+ ["kitchen","Kitchen",[["today","Daily checks",ALL],["prep","Prep","KCMD"],["allergens","Allergens",ALL],["log","Problems",ALL],["accidents","Accident book","TKCMD"],["calendar","Checks calendar","CMD"],["weekdone","Finish the week","MD"],["gear","Equipment log","CMD"],["lists","Edit the checklists","o"],["plan","Food safety plan","p"],["kit","Kitchen","TKCMD"]]],
  ["stock","Stock",[["count","Count",ALL],["waste","Waste","KCMD"],["sunday","Weekly order","CMD"],["weekcount","End of week stock count","MD"],["orders","Low stock","CMD"],["suppliers","Suppliers","CMD"]]],
- ["menu","Menu",[["onmenu","On the menu","CMD"],["menugp","Menu profit","$"],["calc","Cost calculator","$"],["recipes","Recipes","CMD"],["subs","Sub-recipes","CMD"],["ingredients","Ingredients","CMD"],["prices","Prices","$"],["bills","Invoices","D"],["tocheck","To check","CMD"]]],
- ["team","Team",[["rota","Rota","D"],["hours","Weekly hours and pay","D"],["roles","Roles and tasks","D"],["holiday","Holiday","o"],["leave","Time off",TIMEOFF?ALL:"x"],["times","Timesheets",CLOCK?"MD":"x"]]],
+ ["menu","Menu",[["onmenu","On the menu","CD"],["menugp","Menu profit","D"],["calc","Cost calculator","$"],["recipes","Recipes","CMD"],["subs","Sub-recipes","CMD"],["ingredients","Ingredients","CMD"],["prices","Prices","$"],["bills","Invoices","D"],["tocheck","To check","CMD"]]],
+ ["team","Team",[["rota","Rota","MD"],["hours","Weekly hours and pay","D"],["roles","Roles and tasks","D"],["holiday","Holiday","o"],["leave","Time off",TIMEOFF?ALL:"x"],["times","Timesheets",CLOCK?"MD":"x"]]],
  ["hr","HR",[["people","Staff profiles","D"],["hrhome","HR","h"],["training","Training","h"],["learn","Menu tests and lessons","m"],["starters","New starters","h"],["absence","Lateness and absence","h"],["sheets","Check sheets","h"],["hrdocs","HR documents","h"]]],
  ["biz","Business",[["overview","Overview","D"],["sales","Sales","D"],["costs","Costs and profit","D"],["cash","Cash up","c"],["weekrep","Week report","D"],["tips","Tips","D"],["records","EHO inspection","CMD"],["files","Documents","D"],["insure","Insurance","D"],["setup","Set-up","D"]]]];
 
@@ -86,7 +86,9 @@ function lvl(){return S.me?S.me.lvl:0;}
 const role=()=>S.me?S.me.role.charAt(0):"-";
 const boss=()=>role()==="M"||role()==="D"; /* runs the team: rota, time off, hours */
 const costs=()=>!!(S.me&&S.me.costs); /* the server decides. Without it the figures are never sent, so these screens leave them out */
-const mayOpen=t=>t[2]==="$"?costs():t[2]==="c"?!!(S.me&&S.me.cash):t[2]==="h"?typeof Hr!=="undefined"&&!!S.me&&Hr.may(t[0]):t[2]==="o"?!!(S.me&&S.me.hols):t[2]==="f"?!!(S.me&&S.me.fam):t[2]==="m"?typeof Learn!=="undefined"&&Learn.may():t[2]==="p"?Object.keys(S.plan||{}).length>0:t[2].includes(role());
+/* Parts of HQ the owner can turn off (partSet in owner.js). With the noticeboard off, only the page for sending an urgent notice is left, for the people who may send one. Directors always keep the to-do list. */
+const partOn=k=>{ const p=S.settings.parts; return p&&typeof p[k]==="boolean"?p[k]:k!=="board"; }, partHid=id=>id==="board"?!partOn("board")&&!boss():id==="todos"&&!partOn("todos")&&lvl()<2;
+const mayOpen=t=>partHid(t[0])?false:t[2]==="$"?costs():t[2]==="c"?!!(S.me&&S.me.cash):t[2]==="h"?typeof Hr!=="undefined"&&!!S.me&&Hr.may(t[0]):t[2]==="o"?!!(S.me&&S.me.hols):t[2]==="f"?!!(S.me&&S.me.fam):t[2]==="m"?typeof Learn!=="undefined"&&Learn.may():t[2]==="p"?Object.keys(S.plan||{}).length>0:t[2].includes(role());
 const targetGP=()=>(S.settings.targetGP||70)/100;
 const vatOn=()=>S.settings.vat!==false;
 function checkList(){
@@ -94,7 +96,7 @@ function checkList(){
   const out=[];
   STARTER.concat(STARTER2).forEach(([list,id,text])=>{const o=over[id]; if(o&&o.hidden) return; out.push({id,list,text:(o&&o.text)||text,starter:true});});
   S.checks.forEach(c=>{ if(!STARTER.concat(STARTER2).some(s=>s[1]===c.id)&&!c.hidden&&c.text) out.push({id:c.id,list:c.list||"clean",text:c.text}); });
-  return out;
+  const pos=c=>(over[c.id]&&over[c.id].pos)||1e6; return out.sort((a,b)=>pos(a)-pos(b)); /* the order set on “Edit the checklists”. The rest stay as they were */
 }
 function entriesOf(key){const d=S.days[key]; const e=(d&&d.entries)||{}; const out=[]; for(const k in e){ if(e[k]) out.push(Object.assign({key:k},e[k])); } return out.sort((a,b)=>(a.at||0)-(b.at||0));}
 const ingById=id=>S.imap.get(id);
@@ -217,10 +219,12 @@ const segFull=st=>ALLERGENS.every(a=>st[a[0]]);
 
 /* Never ticked to start with, so a fault nobody has fixed can’t drop off the list by accident */
 const dealtBox=box=>el("div",null,el("label",{class:"c"},box,"This is dealt with"),el("p",{class:"small muted",text:"Leave it unticked if it still needs fixing. It stays on the Problems list until someone marks it as sorted."}));
+/* Nobody’s injury goes on the open list */
+const notAccident=()=>el("p",{class:"small muted"},"Was someone hurt, or nearly? ",el("button",{class:"linkb",type:"button",text:"Use the accident book",onclick:()=>Accident.add()}));
 function problemDlg(){
   if(!needWho(problemDlg)) return;
   const what=el("input",{type:"text",maxlength:"120"}), did=el("textarea",{maxlength:"400"}), done=el("input",{type:"checkbox"});
-  openDlg("Report a problem",[field("What’s wrong?",what),field("What did you do, or what needs doing?",did),dealtBox(done)],
+  openDlg("Report a café problem",[notAccident(),field("What’s wrong?",what),field("What did you do, or what needs doing?",did),dealtBox(done)],
    [el("button",{class:"btn",type:"button",text:"Save problem",onclick:async()=>{
       if(!what.value.trim()||!did.value.trim()){toast("Fill in both boxes."); return;}
       if(await logEntry("x_"+Date.now(),{kind:"problem",label:what.value.trim(),action:did.value.trim(),status:"fail",resolved:done.checked})){closeDlg(); toast(done.checked?"Problem saved":"Saved. It stays on the Problems list until it’s fixed");}
@@ -316,17 +320,17 @@ function ingDlg(ing,queue,fresh){
   const unit=el("select",null,Object.keys(PACK_UNITS).map(k=>el("option",{value:k,text:k,selected:k===pu})));
   const cost=el("input",{type:"text",inputmode:"decimal",value:d.packCost?String(d.packCost):""});
   const par=el("input",{type:"text",inputmode:"decimal",value:d.par?String(r2(d.par/BASE[d.base].f)):""});
-  const size0=size.value, par0=par.value, pricer=!!S.me.prices, crew=!!ing&&lvl()<2, boxed=!!ing&&!pricer; /* the server checks all of this again */
+  const size0=size.value, par0=par.value, pricer=!!S.me.prices, crew=!!ing&&lvl()<2, algs=role()!=="M", boxed=!!ing&&!pricer; /* the server checks all of this again */
   const use=el("input",{type:"checkbox",checked:d.use!==false}), review=el("input",{type:"checkbox",checked:!!d.review}), algOk=el("input",{type:"checkbox",checked:A.ok});
   [name,sup,pack].forEach(n=>n.addEventListener("input",()=>{ if(algOk.checked){ algOk.checked=false; toast("Different product? Check its label again, then tick the box."); } }));
   const notes=el("textarea",{maxlength:"600"}); notes.value=d.notes||"";
   if(boxed) [pack,size,unit,cost].forEach(n=>{n.disabled=true;}); if(crew) [name,sup,cat,use,review,notes].forEach(n=>{n.disabled=true;});
   const meta=[d.sku&&"Supplier code "+codeOf(d.sku),d.lastInvoice&&"last invoice "+niceDate(d.lastInvoice)].filter(Boolean).join(", ");
-  openDlg(ing?(crew?ing.name:"Edit ingredient"):"Add an ingredient",[crew?el("p",{class:"muted",text:"You can answer the allergens and set the top-up level here. "+(S.me.priceNames||"A director")+" looks after the price and pack size, and only a director can change the rest."}):!pricer&&el("p",{class:"muted",text:ing?"Only "+S.me.priceNames+" can change the price or pack size.":"Add it by name and "+S.me.priceNames+" will put the price in."}),field("Name",name),el("div",{class:"two"},field("Supplier",sup),field("Category",cat)),dl,dlc,meta&&el("p",{class:"small muted",text:meta}),
+  openDlg(ing?(crew?ing.name:"Edit ingredient"):"Add an ingredient",[crew?el("p",{class:"muted",text:(algs?"You can answer the allergens and set the top-up level here. ":"You can set the top-up level here. ")+(S.me.priceNames||"A director")+" looks after the price and pack size, and only a director can change the rest."}):!pricer&&el("p",{class:"muted",text:ing?"Only "+S.me.priceNames+" can change the price or pack size.":"Add it by name and "+S.me.priceNames+" will put the price in."}),field("Name",name),el("div",{class:"two"},field("Supplier",sup),field("Category",cat)),dl,dlc,meta&&el("p",{class:"small muted",text:meta}),
     field("Pack, as the supplier describes it",pack),el("div",{class:"two"},field("Pack size",size),field("Unit",unit)),costs()&&(ing||pricer)&&field("Pack price in £, before VAT",cost),
     field("Top up to (in kg, litres or each). Leave blank if you don’t count it.",par),
     el("label",{class:"c"},use,"Use in recipes"),el("label",{class:"c"},review,"Needs reviewing"),
-    el("h3",{text:"Allergens, from the label"}),Alg.waitNote(A.w),allergenSeg(st),el("label",{class:"c"},algOk,"I’ve read the label and all 14 answers are right"),el("p",{class:"small muted",text:"Any change to the allergens has to be signed off."}),d.algOk&&d.algBy&&el("p",{class:"small muted",text:"Label checked by "+d.algBy+" on "+new Date(d.algAt).toLocaleDateString("en-GB")+"."}),costs()&&field("Notes",notes)],
+    el("h3",{text:"Allergens, from the label"}),Alg.waitNote(A.w),...(algs?[allergenSeg(st),el("label",{class:"c"},algOk,"I’ve read the label and all 14 answers are right"),el("p",{class:"small muted",text:"Any change to the allergens has to be signed off."})]:ing?Alg.plain(ing):[el("p",{class:"muted",text:"A chef or a director answers these from the packet. Until then it shows as “Not checked”."})]),d.algOk&&d.algBy&&el("p",{class:"small muted",text:"Label checked by "+d.algBy+" on "+new Date(d.algAt).toLocaleDateString("en-GB")+"."}),costs()&&field("Notes",notes)],
    [el("button",{class:"btn",type:"button",text:queue&&queue.length?"Save and do the next one":"Save ingredient",onclick:async()=>{
       if(!name.value.trim()){toast("Give it a name."); return;}
       if(algOk.checked&&!segFull(st)){toast("Answer all 14 allergens before you tick the label box."); return;}
@@ -338,7 +342,8 @@ function ingDlg(ing,queue,fresh){
       if(costs()&&ing&&ing.packCost>0&&Math.abs(c-ing.packCost)>0.004){data.prevCost=ing.packCost; data.histCost=c; data.prevDate=today();}
       if(!costs()){ delete data.packCost; delete data.notes; }
       if(!pricer) ["packCost","prevCost","histCost","prevDate"].concat(ing?["pack","packQty","base"]:[]).forEach(k=>{ delete data[k]; }); if(crew) ["name","supplier","category","use","review","notes"].forEach(k=>{ delete data[k]; });
-      const sid=await saveDoc("ingredients",ing&&ing.id,data,ing&&{exists:true,v:ing.v}); if(sid){closeDlg(); if(fresh) fresh.done(sid); Alg.sent("ingredients",sid,()=>{ const nx=(queue||[]).map(ingById).filter(Boolean); if(nx.length) ingDlg(nx[0],queue.slice(queue.indexOf(nx[0].id)+1)); else closeDlg(); },"Ingredient saved",A.v); }
+      if(!algs) ["contains","may","no","algOk","labelAgain","algV"].forEach(k=>{ delete data[k]; });
+      const sid=await saveDoc("ingredients",ing&&ing.id,data,ing&&{exists:true,v:ing.v}); if(sid){closeDlg(); if(fresh) fresh.done(sid); if(!algs) toast("Ingredient saved"); else Alg.sent("ingredients",sid,()=>{ const nx=(queue||[]).map(ingById).filter(Boolean); if(nx.length) ingDlg(nx[0],queue.slice(queue.indexOf(nx[0].id)+1)); else closeDlg(); },"Ingredient saved",A.v); }
    }}),costs()&&ing&&el("button",{class:"btn ghost",type:"button",text:"Price history",onclick:()=>histDlg(ing)}),
    ing&&!crew&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+ing.name+"?","Recipes that use it will show a gap, and their allergens will show as not checked, until you replace it.","Remove",()=>delDoc("ingredients",ing.id))}),cancelBtn()]);
 }
@@ -400,7 +405,7 @@ function personDlg(m,back){
   const LOOKS={"":"They can change anything a director can.",asks:"They see everything a director sees and can fill things in, but nothing changes until another director approves it. Pay, PINs, money and daily records stay with you. The home rota and ticking off jobs save straight away.",look:"They see everything a director sees but can’t change any of it. They can still use the home rota if it’s shared with them."};
   const look=el("select",null,[["","Everything"],["asks","Changes wait for approval"],["look","Nothing, view-only"]].map(([v,t])=>el("option",{value:v,text:t,selected:v===(d.look?d.asks?"asks":"look":"")}))), lookSay=el("p",{class:"small muted"}), lookBox=el("div",null,field("What they can change",look),lookSay), lookTell=()=>{ lookSay.textContent=LOOKS[look.value]; }; look.addEventListener("change",lookTell); lookTell(); const lookShow=()=>{ lookBox.hidden=role.value!=="Director"||!!(m&&S.me&&m.id===S.me.id); }; role.addEventListener("change",lookShow); lookShow();
   openDlg(m?"Edit "+m.name:"Add a person",[field("Name",name),field("Role",role),lookBox,field("Where they show on the login page",under),field("Job title (optional)",title),Who.box("PIN",pin),pinSay,el("p",{class:"small muted",text:"Without a PIN, anyone on a café device can open that person’s page and to-do list."}),
-    el("p",{class:"small muted",text:"Team see the checks, allergens and stock count. Kitchen assistants have all that plus Prep and Waste. Chefs read the recipes, add orders and records, and choose what’s on the menu. Managers have all that plus the rota, time off and hours. Only directors see sales, costs, wages and profit, unless you allow more under Business, then Set-up."}),
+    el("p",{class:"small muted",text:"Team see the checks, allergens and stock count. Kitchen assistants have all that plus Prep and Waste. Chefs read the recipes, add orders and records, and choose what’s on the menu. Managers see the same, but can’t change the menu or allergens. They also see everyone’s shifts and run the staff side of HQ. Only directors see sales, costs, wages and profit, unless you allow more under Business, then Set-up."}),
     field("Hourly pay in £",rate),el("div",{class:"two"},field("Food hygiene certificate runs out",fh),field("Allergen training runs out",al))],
    [el("button",{class:"btn",type:"button",text:"Save person",onclick:async()=>{
       if(!name.value.trim()){toast("Type a name."); return;} if(badFig([rate,"hourly pay"])) return;
@@ -677,7 +682,7 @@ function viewIngredients(){
   supSel.addEventListener("change",()=>{S.sup=supSel.value; fill();});
   if(S.cat==="") out.push(Moves.card());
   out.push(el("div",{class:"bar"},searchBox("Search by name or supplier code",fill),supSel,el("button",{class:"btn",type:"button",text:"Add an ingredient",onclick:()=>ingDlg(null)})),
-    pickChips([["","All"],["used","Used in dishes"],["review","Needs reviewing"],...(S.me.prices?[["noprice","Needs a price"]]:[]),["noalg","Labels to check"]]),foot,list);
+    pickChips([["","All"],["used","Used in dishes"],["review","Needs reviewing"],...(S.me.prices?[["noprice","Needs a price"]]:[]),...(role()==="M"?[]:[["noalg","Labels to check"]])]),foot,list);
   fill(); return out;
 }
 function viewPrices(){
@@ -696,7 +701,7 @@ function viewPrices(){
 function viewToCheck(){
   const out=[el("h2",{text:"To check"})], um=usageMap();
   const used=S.ingredients.filter(i=>um.has(i.id)), noAlg=used.filter(i=>!labelChecked(i)), blank=noAlg.filter(i=>!(i.contains||[]).length&&!(i.may||[]).length), flagged=S.ingredients.filter(i=>i.review).length;
-  if(used.length&&noAlg.length) out.push(el("p",{class:"banner"},noAlg.length+" of the "+used.length+" ingredients used in your dishes haven’t been checked against the label. "+blank.length+" of them have no allergens recorded at all. Dishes that use them show as not checked. ",
+  if(used.length&&noAlg.length&&role()!=="M") out.push(el("p",{class:"banner"},noAlg.length+" of the "+used.length+" ingredients used in your dishes haven’t been checked against the label. "+blank.length+" of them have no allergens recorded at all. Dishes that use them show as not checked. ",
     el("button",{class:"btn ghost",type:"button",text:"Show them",onclick:()=>go("menu","ingredients","noalg")})));
   if(flagged) out.push(el("p",{class:"banner"},flagged+" ingredients are marked as needing a review of their price or pack size. ",el("button",{class:"btn ghost",type:"button",text:"Show them",onclick:()=>go("menu","ingredients","review")})));
   if(!costs()){ if(out.length===1) out.push(el("div",{class:"sheet"},emptyRow("Nothing to check right now."))); return out; }
@@ -822,16 +827,16 @@ const FOODWHEN={cook:"you cook or reheat food",cool:"you cool food down",hothold
 const foodSay=(s,past)=>!s.any?past?"None written down":"None yet today. Only needed when "+FOODWHEN[s.list]:s.list==="cool"?s.full?foods(s.total)+" cooled":(s.total-s.done)+" still cooling. Add the finish temperature":foods(s.total)+(s.list==="cook"?" probed":" checked");
 const foodDot=s=>s.any?dotOf(s.full,true):el("span",{class:"cdot later",role:"img","aria-label":"Only when needed"});
 /* The deep clean is due once a week. That is our own rule, not the law. */
-const DEEP_DAYS=7;
+const DEEP_DAYS=7; /* for HR’s reminder: a week with none at all. Which nights it is due is in gaps.js */
 /* The last day up to this one that a deep clean was really done. "No" and "Not applicable" don't count. */
 function deepOn(day,back){ for(let n=0;n<=(back||DEEP_DAYS-1);n++){ const k=addDays(day,-n); if(ckItems("deep").some(x=>{ const e=enOf(k)["c_"+x.id]; return e&&(e.status||"ok")==="ok"; })) return k; } return ""; }
-const deepSay=k=>"Done for the week, "+shortDate(k);
+const deepSay=k=>k==="no"?"Not planned for today":"Done, "+shortDate(k);
 function ckState(list,day){
   const en=enOf(day), all=ckItems(list), its=QLISTS.includes(list)?all:list==="temps"?DayGaps.inUse(all,en):all.filter(x=>!en["n_"+x.id]); let done=0, last=null, any=all.length>its.length;
   const see=e=>{ if(e){ any=true; if(!last||e.at>last.at) last=e; } };
   if(EXTRA.includes(list)){ const fed=all.map(x=>readings(list,x.id,day)).filter(r=>r.length); fed.forEach(r=>r.forEach(e=>{see(e); see(e.fin);})); any=fed.length>0; done=fed.filter(r=>r.every(e=>list!=="cool"||e.fin)).length; return {list,done,total:fed.length,last,any,week:"",full:any&&done===fed.length}; }
   its.forEach(x=>{ if(QLISTS.includes(list)){ if(en["c_"+x.id]){ done++; see(en["c_"+x.id]); } } else { readings(list,x.id,day).forEach(e=>{see(e); see(e.fin);}); if(ckDone(list,x,day)>=ckNeed(list)) done++; } });
-  const week=list==="deep"&&!any?deepOn(day):""; /* done earlier in the week, so it isn't owed on this day. "any" stays false: nothing was done on the day itself */
+  const week=list==="deep"&&!any&&!DayGaps.deepDue(day)?"no":""; /* only owed on Tuesday to Friday nights */
   return {list,done,total:its.length,last,any,week,full:!!week||(all.length>0&&done>=its.length&&(its.length>0||any))};
 }
 const listsFor=day=>DAILY.concat(EXTRA.filter(l=>ckState(l,day).any)).filter(l=>ckItems(l).length);
@@ -843,7 +848,7 @@ const ckRow=(dot,title,sub,fn,struck)=>el("button",{class:"row"+(struck?" struck
 const section=(title,n,rows,empty,action)=>el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:title}),n!=null&&el("span",{class:"count",text:String(n)})),rows.length?rows:emptyRow(empty),action&&el("div",{class:"cardf"},action));
 function ck(page){ guard(()=>{ S.ck=page; S.sig=null; if(S.group!=="kitchen"||S.tab!=="today"){ S.group="kitchen"; S.tab="today"; } render(); window.scrollTo(0,0); }); }
 const openDay=day=>ck({page:"day",day:day}), openList=(day,list)=>ck({page:"list",day:day,list:list}), openWeek=()=>ck({page:"week"});
-function viewToday(){ const c=S.ck, v={start:Start.page,week:weekPage,day:dayPage,list:listPage,delivery:deliveryPage,review:reviewPage}[c.page]; return v?v(c):weekPage(); }
+function viewToday(){ const c=S.ck, v={start:Start.page,weekly:Same.page,week:weekPage,day:dayPage,list:listPage,delivery:deliveryPage,review:reviewPage}[c.page]; return v?v(c):weekPage(); }
 /* Days with something recorded between two dates, newest last, always with today */
 function daysBetween(a,b){ const out=[]; for(let k=a;k<=b&&k<=today();k=addDays(k,1)) if(k===today()||dayClosed(k)||Object.values(enOf(k)).some(e=>e&&(isDaily(e)||["temp","probe","cool","off"].includes(e.kind)))) out.push(k); return out; }
 const dayRow=k=>{ const so=dayClosed(k), L=listsFor(k), left=dayLeft(k).length, any=L.some(l=>ckState(l,k).any); return ckRow(dotOf(so,any),longDate(k),so?"Closed by "+so.by:any?(left?(L.length-left)+" of "+L.length+" lists finished":"All finished. Not closed yet"):"Not started",()=>openDay(k),!!so); };
@@ -857,13 +862,13 @@ function weekPage(){
   const sel=el("select",{"aria-label":"Which days",onchange:e=>{S.ckView=e.target.value; e.target.blur(); render();}},[["0","This week"],["1","Last week"],["m","This month"],["4","Last 4 weeks"],["o","Everything not finished"]].map(([k,t])=>el("option",{value:k,text:t,selected:k===v})));
   const days=daysBetween(from,to).filter(k=>!out||!dayClosed(k)), dl=Object.keys(S.deliveries).map(id=>Object.assign({id:id},S.deliveries[id])).filter(d=>{const k=dayKey(new Date(d.at)); return k>=from&&k<=to&&!(out&&d.done);}).sort((a,b)=>b.at-a.at), old=out?[]:sortedRows(from,to);
   const rk=v==="1"?addDays(mon,-7):mon, revs=[["month",monthOf(rk),"Monthly review"],["week",rk,boss()?"Finish the week":"Weekly review"]], rota=rotaFor(new Date());
-  return [el("div",{class:"bar viewbar"},el("span",{class:"small muted",text:"Showing"}),sel,lvl()>=1&&btnTo("Report",()=>go("biz","records"))),
+  return [!Simple.on()&&!!S.me&&openOn(today())&&Same.card(today()).box,el("div",{class:"bar viewbar"},el("span",{class:"small muted",text:"Showing"}),sel,lvl()>=1&&btnTo("Report",()=>go("biz","records"))),
     new Date().getDay()===1&&lvl()>=1&&S.ingredients.some(i=>i.weekly)&&!weekOrders().length&&el("p",{class:"banner"},"It’s Monday and the weekly order hasn’t been sent yet. ",btnTo("Start the weekly order",()=>go("stock","sunday"))),
     section("Checks and temperatures",days.length,days.map(dayRow),"Nothing recorded in these days.",btnTo("Open a day",startDayDlg,true)),
     section("Actions",openActions().length,actionRows().concat(old),"Nothing waiting to be sorted.",btnTo("Add action",actionDlg,true)),
     section("Deliveries",who()?dl.length:null,dl.map(d=>ckRow(el("span",{class:"cdot "+(d.done?"ok":"warn"),role:"img","aria-label":d.done?"Finished":"Not finished"}),d.supplier,stamp(d.by,d.at),()=>ck({page:"delivery",id:d.id}),d.done)),who()?"No deliveries checked in these days.":"Pick your name to see deliveries.",btnTo("Add delivery",deliveryDlg,true)),
     section("Reviews",null,revs.map(([k,s,t])=>{const so=S.signoffs[k+"-"+s]; return ckRow(el("span",{class:"cdot "+(so?"ok":"warn"),role:"img","aria-label":so?"Signed":"Not signed"}),t,revName(k,s)+(so?" · signed by "+so.by:""),()=>ck({page:"review",kind:k,start:s}),!!so);}),""),
-    el("div",{class:"bar"},CLOCK&&el("button",{class:"btn ghost",type:"button",text:who()&&clockedIn(who().id)?"Clock out":"Clock in",onclick:clockToggle}),btnTo("Report a problem",problemDlg)),
+    el("div",{class:"bar"},CLOCK&&el("button",{class:"btn ghost",type:"button",text:who()&&clockedIn(who().id)?"Clock out":"Clock in",onclick:clockToggle}),btnTo("Report a café problem",problemDlg)),
     rota.length?el("p",{class:"muted",text:"On today: "+rota.map(x=>x.m.name+" "+x.s.s+" to "+x.s.e).join(", ")}):null];
 }
 function startDayDlg(){
@@ -945,6 +950,7 @@ async function saveDraft(quiet,sure){
   if(d.delivery) ok=await save([{op:"delivery",id:d.delivery,data:{answers:good.map(id=>({id:id,s:d.a[id].s,d:d.a[id].d.trim(),x:d.a[id].x.trim(),...Cold.send(d.a[id]),saw:seen[id]}))}}]);
   else { const at=Date.now(), w=who(), en=(S.days[d.day]=S.days[d.day]||{day:d.day,entries:{}}).entries, was={}, ops=good.map(id=>{ const v=d.a[id], q=checkList().find(c=>c.id===id)||{text:""}, e={kind:"check",list:d.list,label:q.text,status:v.s,reason:v.d.trim(),action:v.s==="fail"?v.x.trim():""}, key="c_"+id;
       if(v.s==="fail") e.resolved=false; was[key]=en[key]; en[key]=Object.assign({},e,{by:w.name,byId:w.id,at:at}); return {op:"entry",key:key,day:d.day,data:e,at:at,saw:seen[id]}; });
+    if(d.list==="deep") good.filter(id=>d.a[id].s==="ok").forEach(id=>Nightly.also(d.day,d.a[id].d).forEach(c=>{ const key="c_"+c.id, e={kind:"check",list:"week",label:c.text,status:"ok"}; was[key]=en[key]; en[key]=Object.assign({},e,{by:w.name,byId:w.id,at:at}); ops.push({op:"entry",key:key,day:d.day,data:e,at:at}); }));
     if(!quiet){ S.ck={page:"day",day:d.day}; render(); window.scrollTo(0,0); }
     const p=save(ops); if(!quiet) toast("Checklist saved"); ok=await p;
     if(!ok){ const now=(S.days[d.day]||{entries:{}}).entries; for(const k in was){ const c=now[k]; if(c&&!(c.byId===w.id&&c.at===at)) continue; /* the real answer has come in since */ if(was[k]) now[k]=was[k]; else delete now[k]; } S.draft=S.draft||d; hear(); render(true); return false; }
@@ -966,7 +972,7 @@ function listPage(c){
   const {day,list}=c, so=dayClosed(day), locked=!canFill(day), sub=longDate(day)+(so?" · closed":""), en=enOf(day);
   const top=Law.under(crumb(Simple.on()?Simple.nameOf(list):CK[list],sub,()=>openDay(day),!!so),list);
   if(QLISTS.includes(list)){ const saved=id=>{const e=en["c_"+id]; return e?{s:e.status||"ok",d:e.reason||"",x:e.action||"",by:e.by,at:e.at}:null;};
-    return [top,Start.door(day,list),list==="deep"&&Deep.top(),questions(list,day+"/"+list,{day:day,list:list},saved,locked),saveBtn(!locked&&ckItems(list).some(q=>!saved(q.id)))]; }
+    return [top,Start.door(day,list),list==="deep"?Nightly.form(day):questions(list,day+"/"+list,{day:day,list:list},saved,locked),list==="deep"&&Deep.top(),saveBtn(!locked&&ckItems(list).some(q=>!saved(q.id)))]; }
   if(list==="temps"&&!locked&&Fridges.on()) return [top,...Fridges.page(day)];
   const food=EXTRA.includes(list), its=ckItems(list), on=its.filter(x=>!en["n_"+x.id]).length, need=ckNeed(list);
   const sw=(checked,label,fn)=>el("label",{class:"sw"},el("input",{type:"checkbox",role:"switch",checked:checked,disabled:locked,"aria-label":label,onchange:fn}),el("span"));
@@ -1051,13 +1057,18 @@ function reviewGap(){ let bad=false; for(const q of checkList().filter(c=>c.list
 const signedAnswers=so=>(so.answers||[]).length?el("div",{class:"qs"},so.answers.map(a=>el("div",{class:"q"},el("h3",{text:a.t}),a.a&&el("p",null,el("b",{text:ANS[a.a]})),a.d&&el("p",{text:a.d})))):null;
 const signedCard=(q,kind,so)=>el("div",null,signedAnswers(so),el("div",{class:"q"},el("h3",{text:q}),el("div",{class:"yn"},Object.keys(ANS).map(k=>el("button",{type:"button",disabled:true,class:"a-pick","aria-pressed":String(so.answer===k),text:ANS[k]}))),so.details&&el("p",{text:so.details}),so.missed?el("p",{class:"small",text:so.missed+" list"+(so.missed>1?"s were":" was")+" not finished when this was signed."}):null),
   el("div",{class:"signed"},el("div",{class:"small muted",text:"Signed off by"}),who()&&sigArt(so.signature,so.by),el("b",{text:so.by}),el("div",{class:"small muted",text:stamp("",so.at).replace("Someone, ","")})),
-  (kind==="week"?boss():lvl()>=1)&&el("div",{class:"bar"},el("button",{class:"btn quiet",type:"button",text:kind==="day"?"Open this day again":kind==="week"?"Open this week again":"Open this review again",onclick:()=>confirmDlg("Open it again?","The sign-off is removed so records can be changed. This is kept in the record of changes with your name.","Open again",async()=>{ if(await save([{op:"reopen",id:kind+"-"+so.day}])) toast("Opened again"); })})));
+  kind==="day"&&lvl()>=1&&!S.me.hols&&el("p",{class:"muted",text:"Only "+(S.me.unlocks||"one director")+" can unlock a closed day. Ask them if something needs changing."}),
+  (kind==="day"?!!(S.me&&S.me.hols):kind==="week"?boss():lvl()>=1)&&el("div",{class:"bar"},el("button",{class:"btn quiet",type:"button",text:kind==="day"?"Open this day again":kind==="week"?"Open this week again":"Open this review again",onclick:()=>confirmDlg("Open it again?","The sign-off is removed so records can be changed. This is kept in the record of changes with your name.","Open again",async()=>{ if(await save([{op:"reopen",id:kind+"-"+so.day}])) toast("Opened again"); })})));
+/* Something on a sign-off page still needs filling in: go to it, ready to type, with what to do beside it until it is done. m is the words, or [the words, which box]. */
+function needs(m,box){ const [say,k]=Array.isArray(m)?m:[m,box]; document.querySelectorAll(".needmsg").forEach(n=>n.remove()); document.querySelectorAll(".needs").forEach(n=>n.classList.remove("needs")); const n=k&&document.querySelector('#main [data-need="'+k+'"]'); if(!n){ toast(say); return; }
+  const msg=el("p",{class:"needmsg",role:"alert",text:say}), off=()=>{ msg.remove(); n.classList.remove("needs"); }, t=n.matches("textarea,input")?n:n.querySelector("textarea,input"); n.before(msg); n.classList.add("needs"); n.addEventListener("input",off,{once:true}); n.addEventListener("click",()=>{ if(!t) off(); }); /* not on the way down: the page would move under the finger and the tap would miss */
+  msg.scrollIntoView({block:"center"}); const f=t||n.querySelector("button"); if(f) f.focus({preventScroll:true}); }
 function signForm(q,kind,start,missed,more){
   const id=kind+"-"+start; if(!S.sig||S.sig.id!==id) S.sig={id:id,ans:"",det:"",d:""}; const g=S.sig, bad=kind==="day"?"yes":"no";
-  const card=el("div",{class:"q"},el("h3",{text:q}),el("div",{class:"yn",role:"group","aria-label":q},Object.keys(ANS).map(k=>el("button",{type:"button",class:k===bad?"a-fail":"a-ok","aria-pressed":String(g.ans===k),text:ANS[k],onclick:()=>{g.ans=k; render();}}))));
-  if(g.ans===bad){ const t=el("textarea",{maxlength:"800",oninput:e=>{g.det=e.target.value;}}); t.value=g.det; card.append(field("What happened, and what’s being done?",t)); }
+  const card=el("div",{class:"q","data-need":"ans"},el("h3",{text:q}),el("div",{class:"yn",role:"group","aria-label":q},Object.keys(ANS).map(k=>el("button",{type:"button",class:k===bad?"a-fail":"a-ok","aria-pressed":String(g.ans===k),text:ANS[k],onclick:()=>{g.ans=k; render();}}))));
+  if(g.ans===bad){ const t=el("textarea",{maxlength:"800",oninput:e=>{g.det=e.target.value;}}); t.value=g.det; const f=field("What happened, and what’s being done?",t); f.dataset.need="det"; card.append(f); }
   if(g.ans&&g.ans!==bad&&more&&more.extra) card.append(...more.extra());
-  const pad=el("div",{class:"pad"}); pad.innerHTML='<svg viewBox="0 0 300 110" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'; const svg=pad.firstChild, path=svg.firstChild; if(g.d!=="name") path.setAttribute("d",g.d); let last=null;
+  const pad=el("div",{class:"pad","data-need":"sig"}); pad.innerHTML='<svg viewBox="0 0 300 110" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'; const svg=pad.firstChild, path=svg.firstChild; if(g.d!=="name") path.setAttribute("d",g.d); let last=null;
   const pt=e=>{const r=svg.getBoundingClientRect(); return [Math.max(0,Math.min(300,Math.round((e.clientX-r.left)/r.width*300))),Math.max(0,Math.min(110,Math.round((e.clientY-r.top)/r.height*110)))];};
   svg.addEventListener("pointerdown",e=>{ e.preventDefault(); if(g.d==="name") g.d=""; S.signing=true; svg.setPointerCapture(e.pointerId); last=pt(e); g.d+=(g.d?" ":"")+"M"+last.join(" ")+" L"+last.join(" "); path.setAttribute("d",g.d); hint.hidden=true; });
   svg.addEventListener("pointermove",e=>{ if(!last||g.d.length>5800) return; const p=pt(e); if(Math.hypot(p[0]-last[0],p[1]-last[1])<3) return; last=p; g.d+=" L"+p.join(" "); path.setAttribute("d",g.d); });
@@ -1065,14 +1076,14 @@ function signForm(q,kind,start,missed,more){
   const hint=el("span",{class:"muted hint",text:g.d==="name"?S.me.name:"Sign here with your finger",hidden:!!g.d&&g.d!=="name"}); pad.append(hint);
   return [card,pad,el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:kind==="day"?"Close the day":kind==="week"?"Sign off the week":"Sign off this review",onclick:async()=>{
       if(kind==="month"){ const gap=reviewGap(); if(gap){ toast("Still to answer: "+gap.text.slice(0,70)+(gap.text.length>70?"…":"")); return; } }
-      const miss=more&&more.check(); if(miss){ toast(miss); return; }
-      if(!g.ans){toast("Answer the question first."); return;} if(g.ans===bad&&!DayGaps.says(g.det)){toast("Say what happened and what’s being done."); return;} if(!g.d){toast("Sign in the box first."); return;}
+      const miss=more&&more.check(); if(miss){ needs(miss); return; }
+      if(!g.ans){needs("Answer the question first.","ans"); return;} if(g.ans===bad&&!DayGaps.says(g.det)){needs("Say what happened and what’s being done.","det"); return;} if(!g.d){needs("Sign in the box first.","sig"); return;}
       if(await save([{op:"close",kind:kind,day:start,data:{answer:g.ans,details:g.ans===bad?g.det.trim():"",signature:g.d,missed:missed||0,answers:kind==="month"?checkList().filter(c=>c.list==="mq").map(c=>Object.assign({id:c.id},S.rev.a[c.id])):more?more.answers():undefined}}])){ S.sig=null; if(more) more.done(); if(kind==="month"){ S.rev=null; revStore(); } toast(kind==="day"?"Day closed":kind==="week"?"Week signed off":"Review signed off"); render(); } else if(more) more.failed(); }}),
     el("button",{class:"btn ghost",type:"button",text:"Use my name instead",onclick:()=>{g.d="name"; render();}}),el("button",{class:"btn quiet",type:"button",text:"Clear",onclick:()=>{g.d=""; render();}}))];
 }
 /* ----- weekly and monthly reviews ----- */
 const PERIODIC=[["week","Every week"],["month","Every month"]];
-const STARTER2=[["week","w1","Deep clean fridges, inside and door seals"],["week","w2","Clean behind and under equipment"],["week","w3","Deep clean and descale the coffee machine"],["week","w4","Check date labels and clear out the dry store"],["week","w5","Check the first aid kit and blue plasters"],["week","w6","Check the probe in iced water (should read −1 to 1°C)"],
+const STARTER2=[["week","w1","Deep clean fridges, inside and door seals"],["week","w2","Clean behind and under equipment"],["week","w4","Check date labels and clear out the dry store"],["week","w5","Check the first aid kit and blue plasters"],["week","w6","Check the probe in iced water (should read −1 to 1°C)"],
  ["month","p1","Deep clean extraction filters, walls and high shelves"],["month","p2","Look for signs of pests behind units and in stores"],["month","p3","Review the last four weeks of checks, problems and actions"],["month","p4","Check staff training and certificates are in date"],["month","p5","Check the allergen list against the current menu and suppliers"],["month","p6","Look over fire extinguishers, exits and electrical equipment"]];
 const isPeriodic=l=>l==="week"||l==="month";
 function periodDone(c,start,end){ let hit=null; for(const k in S.days){ if(k<start||k>end) continue; const e=enOf(k)["c_"+c.id]; if(e&&(!hit||e.at>hit.at)) hit=Object.assign({day:k},e); } return hit; }
@@ -1093,7 +1104,7 @@ function reviewPage(c){
 }
 
 /* ---------- weekly and monthly checks, log book, reports, time off, timesheets, cash-up, suppliers ---------- */
-const LOG_TYPES={maintenance:["Equipment fault","Which equipment"],pest:["Pest sighting","Where, and what you saw"],accident:["Accident or near miss","What happened"],complaint:["Complaint or allergy incident","What the customer said"],training:["Training given","Who, and what on"],other:["Something else","What"]};
+const LOG_TYPES={maintenance:["Equipment fault","Which equipment"],pest:["Pest sighting","Where, and what you saw"],complaint:["Complaint or allergy incident","What the customer said"],training:["Training given","Who, and what on"],other:["Something else","What"]};
 function logDlg(){
   if(!needWho(logDlg)) return;
   const type=el("select",null,Object.keys(LOG_TYPES).map(k=>el("option",{value:k,text:LOG_TYPES[k][0]})));
@@ -1104,7 +1115,7 @@ function logDlg(){
     tempLab.textContent=t==="delivery"?"Temperature of chilled food in °C (leave blank if none)":"Temperature after 90 minutes in °C"; const s=st();
     verdict.textContent=s==="fail"?(t==="delivery"?"Too warm. Chilled food should arrive at 8°C or colder. Reject it or say what you did.":"Food should be 8°C or colder within 90 minutes. Say what you did."):s==="warn"?"Warmer than we want. Chill it straight away.":""; };
   type.addEventListener("change",refresh); temp.addEventListener("input",refresh); refresh();
-  openDlg("Add to the log book",[field("What kind of entry?",type),el("label",{class:"f"},whatLab,what),tempWrap,verdict,field("What did you do, or what needs doing?",did),doneW],
+  openDlg("Report a café problem",[notAccident(),field("What kind of entry?",type),el("label",{class:"f"},whatLab,what),tempWrap,verdict,field("What did you do, or what needs doing?",did),doneW],
    [el("button",{class:"btn",type:"button",text:"Save entry",onclick:async()=>{
       if(!what.value.trim()){toast("Fill in the first box."); return;}
       const s=st(), ok=done.checked||type.value==="training", bad=s==="fail"||!ok; if(bad&&!DayGaps.says(did.value)){toast(ok?"Say what was done about it.":"Say what needs doing, or tick “This is dealt with”."); return;}
@@ -1219,21 +1230,22 @@ const ROLECOL={"kitchen":1,"floor":2,"host":3,"coffee machine":4,"table clearer/
 /* A day with two roles shows each part in its own colour */
 const shiftBits=(s,txt)=>{ if(!s||!s.s) return [txt==="Holiday"?el("span",{class:"hol",text:txt}):txt]; const P=(s.parts||[]).filter(p=>p.a); return P.length?s.parts.map(p=>el("span",{class:"on"+roleCls(p.a)},p.s+"–"+p.e,p.a&&el("span",{class:"area",text:p.a}))):[el("span",{class:"on"},txt)]; };
 function viewRota(){
-  const mon=mondayOf(daysAgo(-7*S.week)), wk=dayKey(mon), sh=(S.rota[wk]||{}).shifts||{}, mgr=boss(), dir=lvl()>=2;
+  const mon=mondayOf(daysAgo(-7*S.week)), wk=dayKey(mon), sh=(S.rota[wk]||{}).shifts||{}, dir=lvl()>=2, mgr=dir&&!Look.on();
   const end=new Date(mon); end.setDate(end.getDate()+6);
   const out=[el("h2",{text:"Rota"}),el("div",{class:"bar"},el("button",{class:"btn quiet",type:"button",text:"Earlier week",onclick:()=>{S.week--; render();}}),
     el("strong",{text:mon.toLocaleDateString("en-GB",{day:"numeric",month:"short"})+" to "+end.toLocaleDateString("en-GB",{day:"numeric",month:"short"})}),
     el("button",{class:"btn quiet",type:"button",text:"Later week",onclick:()=>{S.week++; render();}}))];
   if(mgr) out.push(el("div",{class:"bar"},btnTo("Bring in a RotaCloud rota",()=>RotaIn.dlg())));
   if(!S.team.length){ out.push(el("div",{class:"sheet"},el("div",{class:"empty",text:"Add the team first, under HR, Staff profiles."}))); return out; }
-  out.push(RotaIn.undoLine(wk));
+  if(dir) out.push(RotaIn.undoLine(wk));
   let total=0,cost=0;
-  const body=S.team.map(m=>{ let h=0; const cells=DAYS.map((d,idx)=>{ const off=onLeave(m.id,dayKey(new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+idx))); const s=off?null:(sh[m.id]||{})[idx]; h+=shiftHours(s); const txt=off||s&&s.off?"Holiday":s&&s.s?s.s+"–"+s.e:"Off", ar=s&&s.parts?shiftAreas(s):"";
+  const body=S.team.map(m=>{ let h=0; const cells=DAYS.map((d,idx)=>{ const off=onLeave(m.id,dayKey(new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+idx))); const s=off?null:(sh[m.id]||{})[idx]; h+=shiftHours(s); const txt=dir&&(off||s&&s.off)?"Holiday":s&&s.s?s.s+"–"+s.e:"Off", ar=s&&s.parts?shiftAreas(s):"";
       return el("td",null,mgr?el("button",{type:"button",class:s&&s.s?"shift":"","aria-label":m.name+" "+d+" "+txt+(ar?" "+ar:""),onclick:()=>shiftDlg(wk,m,idx)},shiftBits(s,txt)):el("div",{class:s&&s.s?"shift":"muted"},shiftBits(s,txt))); });
     total+=h; cost+=h*((S.staff[m.id]||{}).rate||0);
-    return el("tr",null,el("td",null,m.name),cells,el("td",null,r2(h)+" h")); });
-  out.push(el("div",{class:"scroll"},el("table",{class:"rota"},el("thead",null,el("tr",null,el("th",{text:"Name"}),DAYS.map((d,i)=>{ const k=addDays(wk,i); return el("th",{class:k===today()?"now":null,"aria-label":longDate(k),text:d+" "+(+k.slice(8))}); }),el("th",{text:"Hours"}))),el("tbody",null,body))));
-  out.push(el("p",{class:"muted",text:r2(total)+" hours planned after breaks"+(dir?", about "+cash(cost)+" in wages.":".")}));
+    return el("tr",null,el("td",null,m.name),cells,dir&&el("td",null,r2(h)+" h")); });
+  out.push(el("div",{class:"scroll"},el("table",{class:"rota"},el("thead",null,el("tr",null,el("th",{text:"Name"}),DAYS.map((d,i)=>{ const k=addDays(wk,i); return el("th",{class:k===today()?"now":null,"aria-label":longDate(k),text:d+" "+(+k.slice(8))}); }),dir&&el("th",{text:"Hours"}))),el("tbody",null,body))));
+  if(!dir){ out.push(el("p",{class:"muted",text:"Only a director can change the rota."})); return out; }
+  out.push(el("p",{class:"muted",text:r2(total)+" hours planned after breaks, about "+cash(cost)+" in wages."}));
   if(mgr){ const prev=new Date(mon); prev.setDate(prev.getDate()-7); const pk=dayKey(prev);
     if(S.rota[pk]&&!S.rota[wk]) out.push(el("div",{class:"bar"},el("button",{class:"btn ghost",type:"button",text:"Copy last week’s rota",onclick:async()=>{ if(await saveDoc("rota",wk,{week:wk,shifts:JSON.parse(JSON.stringify(S.rota[pk].shifts||{}))})) toast("Copied"); }}))); }
   return out;
@@ -1326,7 +1338,7 @@ async function stepTick(t,s,on){ const c=S.todos[t.id], x=c&&(c.steps||[]).find(
 function todoDlg(t,pre){
   if(Social.isPost(t)&&lvl()>=2) return Social.open(t);
   const v=t||pre||{area:S.area==="home"?"home":""}, tx=el("input",{type:"text",maxlength:"200",value:v.text||""}), due=el("input",{type:"date",value:v.due||""}), tm=el("input",{type:"time",value:v.time||""}); let days=v.days&&v.repeat==="days"?v.days:"", area=v.area==="home"?"home":"", pri=v.priority||4;
-  const opts=[[S.me.id,"Me"],["all","Everyone"],["role:Director","Directors"],["role:Manager","Managers"],["role:Chef","Chefs"],["role:Kitchen assistant","Kitchen assistants"],["role:Team","Team members"],...S.team.filter(m=>m.id!==S.me.id).map(m=>[m.id,m.name])];
+  const opts=[[S.me.id,"Me"],["all","Everyone"],["role:Director","Directors"],["role:Manager","Managers"],["role:Chef","Chefs"],["role:Kitchen assistant","Kitchen assistants"],["role:Team","Team members"],...S.team.filter(m=>m.id!==S.me.id).map(m=>[m.id,m.name])].filter(([k])=>partOn("todos")||k===S.me.id||k==="role:Director"||(S.team.find(m=>m.id===k)||{}).role==="Director"||(t&&t.who===k)); /* with the team’s list off, they’d never see it */
   const w=el("select",null,opts.map(([k,x])=>el("option",{value:k,text:x,selected:k===v.who}))), rep=el("select",null,[["","Just once"],["days","Certain days"],["week","Every week"],["2week","Every 2 weeks"],["month","Every month"],["quarter","Every 3 months"]].map(([k,x])=>el("option",{value:k,text:x,selected:k===(v.repeat||"")})));
   const pick=(label,L,get,set)=>{ const b=el("div",{class:"chips",role:"group","aria-label":label}), d=()=>b.replaceChildren(...L.map(([k,n])=>el("button",{class:"chip",type:"button","aria-pressed":String(get(k)),text:n,onclick:()=>{set(k); d();}}))); d(); b.draw=d; return b; };
   const dw=pick("Which days",DAYN.map((n,i)=>[i+1,n]),i=>days.includes(i),i=>{days=days.includes(i)?days.replace(String(i),""):days+i;}); dw.hidden=rep.value!=="days"; rep.addEventListener("change",()=>{ if(rep.value==="days"&&!days) days="1234567"; dw.hidden=rep.value!=="days"; dw.draw(); });
@@ -1557,11 +1569,11 @@ function costCard(){
 }
 function homeDirector(){
   const o=(n,x)=>{ if(x) x.style.order=n; return x; };
-  return [el("div",{class:"cols"},el("div",null,o(1,WeekSign.card()),o(1,mondayCard()),o(1,Waits.card()),!Fam.first()&&o(2,Fam.card()),o(2,planCard()),o(3,requestCard()),o(3,Urgent.card()),o(3,Mails.card()),o(6,weekAhead())),el("div",null,o(4,salesCard()),o(4,Day.sellers()),o(4,Week.card()),o(5,costCard()),el("h2",{text:"In the café today"}),homeChecks(),el("h3",{text:"Who’s on",style:"margin:1.2rem 0 .4rem"}),homeOn(),el("h2",{text:"Needs your attention"}),alertRows(alerts()),Changes.card()))];
+  return [el("div",{class:"cols"},el("div",null,o(1,WeekSign.card()),o(1,mondayCard()),o(1,Waits.card()),o(2,planCard()),o(3,requestCard()),o(3,Urgent.card()),o(3,Mails.card()),o(6,weekAhead())),el("div",null,o(4,salesCard()),o(4,Day.sellers()),o(4,Week.card()),o(5,costCard()),el("h2",{text:"In the café today"}),homeChecks(),el("h3",{text:"Who’s on",style:"margin:1.2rem 0 .4rem"}),homeOn(),el("h2",{text:"Needs your attention"}),alertRows(alerts()),Changes.card())),Fam.button()];
 }
 function homeManager(){
   const so=dayClosed(today());
-  return [WeekSign.card(),homeChecks(),el("div",{class:"bar"},clockBtn(),btnTo("Report a problem",problemDlg),!so&&btnTo("Close the day",()=>openDay(today())),S.me.cash&&btnTo("Cash up",()=>go("biz","cash"))),
+  return [WeekSign.card(),homeChecks(),el("div",{class:"bar"},clockBtn(),btnTo("Report a café problem",problemDlg),!so&&btnTo("Close the day",()=>openDay(today())),S.me.cash&&btnTo("Cash up",()=>go("biz","cash"))),
     Urgent.card(),planCard(),requestCard(),el("h2",{text:"Needs your attention"}),alertRows(alerts()),
     el("div",{class:"head"},el("h2",{text:"Who’s on today"})),homeOn(),
     el("h2",{text:"Jump to"}),el("div",{class:"bar"},TIMEOFF&&btnTo("Time off",()=>go("team","leave")),CLOCK&&btnTo("Timesheets",()=>go("team","times")),btnTo("Weekly order",()=>go("stock","sunday")),btnTo("EHO inspection",()=>go("biz","records")))];
@@ -1570,7 +1582,7 @@ function homeChef(){
   const mi=menuIngs(), um=mi.size?mi:usageMap(), used=S.ingredients.filter(i=>um.has(i.id)), todo=used.filter(i=>!labelChecked(i)), noM=S.recipes.filter(r=>onMenu(r)&&!r.method).length;
   const prep=S.recipes.filter(r=>r.prepPar>0), pe=entriesOf(today()).filter(e=>e.kind==="prep"&&e.done&&!Prep.isMark(e.key)).length, pt=Prep.tally(today());
   return [el("h2",{text:"Food safety"}),homeChecks(),
-    el("div",{class:"bar"},clockBtn(),btnTo("Log a probe reading",()=>tempDlg({probe:true})),btnTo("Temperatures",()=>openList(today(),"temps")),btnTo("Report a problem",problemDlg)),
+    el("div",{class:"bar"},clockBtn(),btnTo("Log a probe reading",()=>tempDlg({probe:true})),btnTo("Temperatures",()=>openList(today(),"temps")),btnTo("Report a café problem",problemDlg)),
     el("div",{class:"tiles"},
       tile("Allergen labels checked",(used.length-todo.length)+" of "+used.length,mi.size?"for what’s on the menu":"for ingredients in the recipes",()=>go("menu","ingredients","noalg")),
       tile("Prep done",(pt.done+pe)+" of "+(pt.all+prep.length),pt.all+prep.length?"":"nothing marked on today’s sheet yet",()=>go("kitchen","prep"))),
@@ -1580,7 +1592,7 @@ function homeChef(){
 }
 function homeTeam(){
   const now=new Date(), mine=[]; for(let i=0;i<7;i++){ const d=daysAgo(-i), x=rotaFor(d).find(r=>r.m.id===S.me.id); if(x) mine.push([dayKey(d),x.s]); }
-  return [homeChecks(),el("div",{class:"bar"},clockBtn(),btnTo("Report a problem",problemDlg),btnTo("Allergens",()=>go("kitchen","allergens"))),planCard(),
+  return [homeChecks(),el("div",{class:"bar"},clockBtn(),btnTo("Report a café problem",problemDlg),btnTo("Allergens",()=>go("kitchen","allergens"))),planCard(),
     el("div",{class:"head"},el("h2",{text:"Your next shifts"}),TIMEOFF&&btnTo("Ask for time off",leaveDlg)),el("div",{class:"sheet"},mine.length?mine.map(([k,s])=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:k===today()?"Today":longDate(k)}),shiftAreas(s)&&el("div",{class:"small muted",text:shiftAreas(s)})),el("span",{class:"num",text:s.s+" to "+s.e}))):Art.row("art-bench","No shifts on the rota for the next 7 days."))];
 }
 function viewHome(){
@@ -1660,20 +1672,12 @@ function viewSetup(){
   const ut=()=>el("select",null,Object.keys(UNIT_TYPES).map(k=>el("option",{value:k,text:UNIT_TYPES[k]})));
   out.push(el("h2",{text:"Fridges, freezers and hot holding"}),el("div",{class:"sheet"},S.units.length?S.units.map(u=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:u.name}),el("div",{class:"small muted",text:UNIT_TYPES[u.type]})),rm("units",u,u.name))):el("div",{class:"empty",text:"Add each one by the name staff call it, like “Counter fridge” or “Cake display”."})),
     el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Add equipment",onclick:()=>{const t=ut(); addDlg("Add equipment","Name",{label:"Type",node:t},n=>saveDoc("units",null,{name:n,type:t.value}));}})));
-  out.push(el("h2",{text:"Checklists"}),el("p",{class:"muted",text:"The questions on each checklist, the foods you take temperatures of, and the delivery questions. A change here shows on every device straight away."}));
-  const all=checkList();
-  QLISTS.map(l=>[l,CK[l]]).concat(EXTRA.map(l=>[l,"Foods: "+CK[l].toLowerCase()]),[["delivery","Delivery questions"],["mq","Monthly review questions"]],PERIODIC).forEach(([lk,lt2])=>{
-    out.push(el("h3",{text:lt2,style:"margin:1rem 0 .4rem"}),el("div",{class:"sheet"},all.filter(c=>c.list===lk).map(c=>el("div",{class:"row"},el("div",{class:"grow",text:c.text}),
-      el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove this check?",c.text,"Remove",()=>c.starter?saveDoc("checks",c.id,{hidden:true}):delDoc("checks",c.id))})))),
-      el("div",{class:"bar"},el("button",{class:"btn ghost",type:"button",text:EXTRA.includes(lk)?"Add a food":"Add to "+lt2.toLowerCase(),onclick:()=>addDlg(EXTRA.includes(lk)?"Add a food":"Add a check",EXTRA.includes(lk)?"Food":"What should staff check?",null,n=>saveDoc("checks",null,{list:lk,text:n}))})));
-  });
-  const hidden=S.checks.filter(c=>c.hidden&&c.list!=="old");
-  if(hidden.length) out.push(el("div",{class:"bar"},el("button",{class:"btn quiet",type:"button",text:"Bring back removed starter checks ("+hidden.length+")",onclick:async()=>{for(const c of hidden) await delDoc("checks",c.id);}})));
+  if(Lists.may()) out.push(el("h2",{text:"Checklists"}),el("p",{class:"muted",text:"The jobs and questions on each list have a page of their own."}),el("div",{class:"bar"},btnTo("Edit the checklists",()=>go("kitchen","lists"),true)),...Lists.parts());
   return out;
 }
 
 /* ---------- shell ---------- */
-const VIEWS={weekdone:()=>WeekSign.view(),hours:()=>Hours.view(),hrhome:()=>Hr.home(),starters:()=>Hr.starters(),absence:()=>Away.view(),home:viewHome,family:()=>Fam.view(),todos:viewTodos,requests:viewRequests,ideas:()=>Ideas.view(),glitches:()=>Glitch.view(),weekcount:()=>Counts.view(),social:()=>Social.view(),weekrep:()=>Week.report(),today:viewToday,prep:()=>Prep.view(),bills:()=>Bills.view(),onmenu:viewOnMenu,roles:viewRoles,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:()=>Cal.problems(),calendar:()=>Cal.view(),leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,calc:()=>Calc.view(),recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,hrdocs:()=>Hr.docs(),training:()=>Hr.training(),learn:()=>Learn.view(),sheets:()=>Hr.sheets(),board:()=>More.board(),gear:()=>More.gear(),plan:()=>More.plan(),tips:()=>More.tips(),holiday:()=>Holiday.view(),overview:viewOverview,sales:viewSales,costs:()=>Costs.view(),records:viewRecords,files:()=>Docs.view(),insure:()=>Insure.view(),setup:viewSetup};
+const VIEWS={kit:()=>Kit.view(),weekdone:()=>WeekSign.view(),hours:()=>Hours.view(),hrhome:()=>Hr.home(),starters:()=>Hr.starters(),absence:()=>Away.view(),home:viewHome,family:()=>Fam.view(),todos:viewTodos,requests:viewRequests,ideas:()=>Ideas.view(),glitches:()=>Glitch.view(),weekcount:()=>Counts.view(),social:()=>Social.view(),weekrep:()=>Week.report(),today:viewToday,prep:()=>Prep.view(),bills:()=>Bills.view(),onmenu:viewOnMenu,roles:viewRoles,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:()=>Cal.problems(),accidents:()=>Accident.view(),lists:()=>Lists.view(),calendar:()=>Cal.view(),leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,calc:()=>Calc.view(),recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,hrdocs:()=>Hr.docs(),training:()=>Hr.training(),learn:()=>Learn.view(),sheets:()=>Hr.sheets(),board:()=>More.board(),gear:()=>More.gear(),plan:()=>More.plan(),tips:()=>More.tips(),holiday:()=>Holiday.view(),overview:viewOverview,sales:viewSales,costs:()=>Costs.view(),records:viewRecords,files:()=>Docs.view(),insure:()=>Insure.view(),setup:viewSetup};
 function go(group,tab,cat){ guard(()=>{ if(tab==="today") S.ck=cat==="temps"?{page:"list",day:today(),list:"temps"}:{page:"week"}; go2(group,tab,tab==="today"?"":cat); }); }
 function go2(group,tab,cat){S.group=group; S.tab=tab; S.q=""; S.cat=cat||""; S.sup=""; render(); window.scrollTo(0,0);}
 function render(soft){
@@ -1691,15 +1695,15 @@ function render(soft){
   if(S.offline&&(!S.gate||Hub.waiting())) out.push(el("p",{class:"banner",text:Hub.waiting()?"No connection. "+Hub.waiting()+" change"+(Hub.waiting()>1?"s are":" is")+" waiting to save. Keep HQ open.":"No connection. What you see may be out of date."+Kept.line()}));
   if(Hub.lost().length&&!S.gate) out.push(el("p",{class:"banner"},Hub.lost().join(" ")+" Put it in again if it’s still needed. ",el("button",{class:"btn ghost",type:"button",text:"OK",onclick:Hub.found})));
   const held=Hub.held(); if(held.length&&!S.gate) out.push(el("p",{class:"banner"},held.length+" record"+(held.length>1?"s":"")+" by "+[...new Set(held.map(q=>q.by.name))].join(" and ")+" didn’t save. "+(held.some(q=>StaffOn.isOff(q.by.id))?"Do any checks that show as not done again, or ask a director to switch them back on so they can sign in here and finish. ":"They need to sign in again on this device to finish. "),w&&w.lvl>=1&&el("button",{class:"btn ghost",type:"button",text:"Throw them away",onclick:()=>confirmDlg("Throw these records away?",held.map(q=>q.by.name+": "+Hub.word(q)).join(", "),"Throw away",()=>Hub.discard())})));
-  if(w&&!S.gate&&!RecipePage.on()&&(w.lvl>=2||S.tab!=="today")&&(!w.look||Fam.on())) out.push(el("button",{class:"fab",type:"button","aria-label":w.look?"Add to the home rota":w.lvl>=2?"Add something":"Quick add a job",title:w.look?"Add to the home rota":w.lvl>=2?"Add something":"Add a job",text:"+",onclick:Look.on()?()=>Fam.quick():addSomething}));
+  if(w&&!S.gate&&!RecipePage.on()&&(w.lvl>=2||S.tab!=="today")&&(w.lvl>=2||partOn("todos"))&&(!w.look||Fam.on())) out.push(el("button",{class:"fab",type:"button","aria-label":w.look?"Add to the home rota":w.lvl>=2?"Add something":"Quick add a job",title:w.look?"Add to the home rota":w.lvl>=2?"Add something":"Add a job",text:"+",onclick:Look.on()?()=>Fam.quick():addSomething}));
   if(!w&&!S.gate&&!Simple.on()) out.push(el("p",{class:"banner",text:"Tap “Who’s logging?” and pick your name to tick checks or see more."}));
   if(w&&!S.gate) out.push(Look.line(),Hr.kept());
   const eye=$("figBtn"), dir=!!w&&!S.gate&&lvl()>=2; eye.hidden=!dir; if(!dir) FigPin.end(); eye.setAttribute("aria-label",S.figs?"Hide figures":"Show figures"); eye.title=S.figs?"Hide figures":"Show figures"; eye.lastElementChild.textContent=S.figs?"Hide figures":"Show figures"; eye.classList.toggle("on",!!S.figs); document.body.dataset.figs=figs()?"":"off";
-  document.body.dataset.gate=S.gate||""; document.body.dataset.practice=S.practice?"on":""; document.body.dataset.view=S.view?"on":""; Try.bar(); if(typeof Bell!=="undefined") Bell.draw(); Glitch.draw();
+  document.body.dataset.gate=S.gate||""; document.body.dataset.practice=S.practice?"on":""; document.body.dataset.view=S.view?"on":""; Try.bar(); if(typeof Bell!=="undefined") Bell.draw(); Glitch.draw(); Kit.button();
   const v=S.gate?viewGate():RecipePage.view()||Simple.view()||VIEWS[S.tab]();
   const y=window.scrollY; const unfolded=[...document.querySelectorAll("#main details[data-k]")].map(d=>[d.dataset.k,d.open]); $("main").replaceChildren(...[out,v,w&&!S.gate?Look.foot():null].flat(4).filter(Boolean)); window.scrollTo(0,y);
   document.querySelectorAll("#main details[data-k]").forEach(d=>{ const o=unfolded.find(x=>x[0]===d.dataset.k); if(o) d.open=o[1]; }); /* what was folded open stays open */
-  How.put(); Art.top(); if(typeof Stay!=="undefined") Stay.put();
+  Kit.back(); How.put(); Art.top(); if(typeof Stay!=="undefined") Stay.put();
 }
 $("whoBtn").addEventListener("click",()=>guard(()=>pickWho()));
 const goHome=()=>{ Day.reset(); if(Simple.on()&&S.me) Simple.home(); else go(S.me?"home":"kitchen",S.me?"home":"today"); };
@@ -1741,7 +1745,7 @@ const Hub=(()=>{
     queue.forEach(q=>{ if(q.op.op!=="entry"||!sameP(q.p,now())||(!q.session&&StaffOn.isOff(q.by.id))) return; /* someone switched off can’t come back to finish it, so it shows as still to do */ const k=q.op.day||dayKey(new Date(q.op.at)), d=S.days[k]=S.days[k]||{day:k,entries:{}}; if(q.op.data===null) takeOff(d,q.op.key,q.by.name,q.op.at||Date.now()); else d.entries[q.op.key]=Object.assign({},q.op.data,{by:q.by.name,byId:q.by.id,at:q.op.at}); });
     Kept.keep();
   }
-  function forget(){ revs=null; older=null; S.inv=null; S.moves=null; S.invTried=false; ["files","todos","requests","tweaks","ideas","glitches","counts","deliveries","orders","suppliers","cashups","staff","sales","costs","feedback","hr","hrlog","menutests","menudone","training","people","posts","gear","tips","hols","mails","family","plan","waits","payweeks"].forEach(c=>{S[c]={};}); S.banking=null; S.bankWk=null; if(typeof Costs!=="undefined") Costs.forget(); S.costImport=null; S.prepSheet=null; if(typeof Fam!=="undefined") Fam.reset(); S.backup=null; S.hrDown=""; S.hrUrl=""; if(typeof Hr!=="undefined") Hr.leave(); if(typeof Away!=="undefined") Away.forget(); if(typeof Learn!=="undefined") Learn.forget(); }
+  function forget(){ revs=null; older=null; S.inv=null; S.moves=null; S.invTried=false; ["files","todos","requests","tweaks","ideas","glitches","counts","deliveries","orders","suppliers","cashups","staff","sales","costs","feedback","hr","hrlog","menutests","menudone","training","people","posts","gear","tips","hols","mails","family","plan","waits","payweeks"].forEach(c=>{S[c]={};}); S.banking=null; S.bankWk=null; if(typeof Costs!=="undefined") Costs.forget(); S.costImport=null; S.prepSheet=null; if(typeof Fam!=="undefined") Fam.reset(); S.backup=null; S.hrDown=""; S.hrUrl=""; if(typeof Accident!=="undefined") Accident.forget(); if(typeof Hr!=="undefined") Hr.leave(); if(typeof Away!=="undefined") Away.forget(); if(typeof Learn!=="undefined") Learn.forget(); }
   function online(ok){ if(S.offline===!ok) return; S.offline=!ok; render("bg"); }
   function problem(r){ /* true if it was dealt with */
     if(r.ok) return false;

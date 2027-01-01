@@ -10,8 +10,8 @@ const SignOff=(()=>{
   const inHQ=day=>{ const en=Object.assign({},enOf(day)); Hub.held().forEach(q=>{ if(q.op.op==="entry"&&(q.op.day||dayKey(new Date(q.op.at)))===day) delete en[q.op.key]; }); return en; };
   /* A bad reading that somebody took off is still asked about when the day is closed */
   const withGone=day=>{ const en=inHQ(day), G=(S.days[day]||{}).gone||{}; for(const k in G) if(G[k]&&G[k].status==="fail") en["gone_"+k]=Object.assign({},G[k],{label:G[k].label+" (removed)"}); return en; };
-  const facts=day=>({en:inHQ(day),lists:{open:ids("open"),close:ids("close"),clean:ids("clean"),deep:ids("deep")},units:S.units,deepDone:!!deepOn(day),deliveries:came(day)}), left=day=>DayGaps.left(facts(day));
-  const box=(label,k,g,max,hint)=>{ const t=el("textarea",{maxlength:String(max||800),placeholder:hint||null,oninput:e=>{g[k]=e.target.value;}}); t.value=g[k]; return field(label,t); };
+  const facts=day=>({en:inHQ(day),lists:{open:ids("open"),close:ids("close"),clean:ids("clean"),deep:ids("deep")},units:S.units,deepOff:!DayGaps.deepDue(day),deliveries:came(day)}), left=day=>DayGaps.left(facts(day));
+  const box=(label,k,g,max,hint)=>{ const t=el("textarea",{maxlength:String(max||800),placeholder:hint||null,oninput:e=>{g[k]=e.target.value;}}); t.value=g[k]; const f=field(label,t); f.dataset.need=k; return f; };
   const pick=(title,k,g,opts)=>el("div",{class:"yn",role:"group","aria-label":title},opts.map(([v,t,c])=>el("button",{type:"button",class:c,"aria-pressed":String(g[k]===v),text:t,onclick:()=>{g[k]=v; render();}})));
   const open=(l,day)=>l.k==="delivery"?ck({page:"delivery",id:l.id}):l.k==="fix"?toast("Say what was done in the box below."):openList(day,l.k);
 
@@ -27,16 +27,16 @@ const SignOff=(()=>{
         el("div",{class:"in"},el("p",{class:"muted",text:"Tap one to finish it. If it really can’t be done, say why. Please don’t tick anything that wasn’t done."}),box("Why can’t it be finished?","why",g)))
       :g.ask?el("section",{class:"card signgap"},el("div",{class:"cardh"},el("h3",{text:"If HQ says something isn’t finished"})),el("div",{class:"in"},el("p",{class:"muted",text:"Finish it if you can. If you can’t, say why here and sign again."}),box("Why can’t it be finished?","why",g)))
       :el("p",{class:"banner good",text:"Every check is done, nothing is still cooling, and every problem has a fix written down."});
-    const f=signForm(q,"day",day,L.length,{check:()=>L.length&&!DayGaps.says(g.why)?"Say why the checks can’t be finished, in a few words.":!g.dl?"Answer the deliveries question.":g.dl==="no"&&!DayGaps.says(g.dlD)?"Say which delivery wasn’t signed in, and why.":!g.safe?"Answer the question about ovens, fridges and doors.":g.safe==="no"&&!DayGaps.says(g.safeD)?"Say what isn’t off, shut or locked.":odd&&S.sig&&S.sig.ans&&S.sig.ans!=="yes"&&!DayGaps.says(g.oddwhy)?"Answer Yes and say what was done, or say why what was written down isn’t a problem.":"",
+    const f=signForm(q,"day",day,L.length,{check:()=>L.length&&!DayGaps.says(g.why)?["Say why the checks can’t be finished, in a few words.","why"]:!g.dl?["Answer the deliveries question.","dl"]:g.dl==="no"&&!DayGaps.says(g.dlD)?["Say which delivery wasn’t signed in, and why.","dlD"]:!g.safe?["Answer the question about ovens, fridges and doors.","safe"]:g.safe==="no"&&!DayGaps.says(g.safeD)?["Say what isn’t off, shut or locked.","safeD"]:odd&&S.sig&&S.sig.ans&&S.sig.ans!=="yes"&&!DayGaps.says(g.oddwhy)?["Answer Yes and say what was done, or say why what was written down isn’t a problem.","oddwhy"]:"",
       answers:()=>[{id:"why",d:g.why.trim()},{id:"dl",a:g.dl,d:g.dlD.trim()},{id:"safe",a:g.safe,d:g.safeD.trim()},{id:"oddwhy",d:g.oddwhy.trim()},{id:"notes",d:g.notes.trim()}],done:()=>{D=null; delete last[Dev.mode()+day];},failed:()=>{g.ask=true; render();},extra:()=>odd||g.ask?[odd&&el("p",{class:"banner"},el("b",{text:"HQ has this written down for the day: "}),odd+"."),box("Why isn’t what was written down a problem? If it is, answer Yes instead","oddwhy",g)].filter(Boolean):[]});
     g.sig=S.sig&&S.sig.id===id?S.sig:null;
     return [todo,
       acts.length>0&&section("Problems from the day, still to sort",acts.length,acts.map(a=>el("div",{class:"row",style:"flex-wrap:wrap"},el("div",{class:"grow"},el("div",{text:a.e.label}),el("div",{class:"small",text:"Needs doing: "+(a.e.action||"not said")})),el("button",{class:"btn ghost",type:"button",text:"Mark as sorted",onclick:()=>markSorted(a)}))),""),
-      el("div",{class:"q"},el("h3",{text:Q1}),
+      el("div",{class:"q","data-need":"dl"},el("h3",{text:Q1}),
         el("p",{class:"small muted",text:dl.length?"Signed in: "+dl.map(d=>d.supplier+" at "+time(d.at)).join(", ")+".":"No deliveries have been signed in."}),due.length>0&&el("p",{class:"small",text:"Not marked as arrived on the orders page: "+due.join(", ")+"."}),
         pick(Q1,"dl",g,dl.length?[["yes","Yes","a-ok"],["no","No","a-fail"]]:[["na","No deliveries came","a-ok"],["no","One was missed","a-fail"]]),
         g.dl==="no"&&box("Which one, and why not?","dlD",g),el("div",{class:"addone"},btnTo("Sign in a delivery",deliveryDlg))),
-      el("div",{class:"q"},el("h3",{text:Q2}),pick(Q2,"safe",g,[["yes","Yes","a-ok"],["no","No","a-fail"]]),g.safe==="no"&&box("What isn’t, and why?","safeD",g)),
+      el("div",{class:"q","data-need":"safe"},el("h3",{text:Q2}),pick(Q2,"safe",g,[["yes","Yes","a-ok"],["no","No","a-fail"]]),g.safe==="no"&&box("What isn’t, and why?","safeD",g)),
       f[0],el("div",{class:"q"},box("Notes about the day, if you have any","notes",g,1000,"Such as: ran out of oat milk, one supplier short on eggs"),el("p",{class:"small muted",text:"Chefs, managers and directors can read this."})),...f.slice(1)].filter(Boolean);
   }
   const said=(so,id)=>(so&&Array.isArray(so.answers)?so.answers:[]).find(a=>a&&a.id===id), note=so=>(said(so,"notes")||{}).d||"";
@@ -58,7 +58,7 @@ const SignOff=(()=>{
   /* Everyone's checks: what is left, and whose it is */
   function see(){
     const k=today(), P=DayGaps.progress(facts(k)), gap=l=>P.left.find(x=>x.k===l), go=fn=>()=>{ closeDlg(); fn(); };
-    const list=l=>{ const s=ckState(l,k), g=gap(l), W=l==="deep"&&!g?[]:Simple.shares(l,k); return ckRow(dotOf(!g,s.any),CK[l],[g?W.map(w=>w.who+": "+w.n+" of "+w.total+" done").join(" · "):s.week?deepSay(s.week):"Finished",s.last&&"last by "+(s.last.by||"someone").split(" ")[0]+" at "+time(s.last.at)].filter(Boolean).join(" · "),go(()=>openList(k,l))); };
+    const list=l=>{ const s=ckState(l,k), g=gap(l), x=l==="deep"&&Nightly.said(k); return ckRow(dotOf(!g,s.any),CK[l],[x?x.reason||"Finished":g?s.done+" of "+s.total+" done":s.week?deepSay(s.week):"Finished",s.last&&"last by "+(s.last.by||"someone").split(" ")[0]+" at "+time(s.last.at)].filter(Boolean).join(" · "),go(()=>openList(k,l))); };
     const L=["open","temps","clean","deep","close"].filter(l=>ckItems(l).length), other=P.left.filter(x=>["cool","fix","delivery"].includes(x.k)), todo=L.filter(gap), done=L.filter(l=>!gap(l));
     openDlg("Today’s checks: "+P.pct+"%",[el("p",{class:"muted",text:"This is everyone’s checks, and it looks the same for each chef, manager and director."}),
       todo.length+other.length>0&&section("Still to do",todo.length+other.length,todo.map(list).concat(other.map(x=>ckRow(el("span",{class:"cdot fail",role:"img","aria-label":"Not finished"}),x.t,x.say,go(()=>x.k==="fix"?sign():open(x,k)))))),

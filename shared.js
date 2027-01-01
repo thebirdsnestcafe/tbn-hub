@@ -111,6 +111,14 @@ function countUse(counts,id){
     prev={q:r.q,at:c.at}; got=0; known=true; });
   var L=runs.slice(-4), days=L.reduce(function(t,x){ return t+x.days; },0); if(L.length) out.per=Math.max(0,L.reduce(function(t,x){ return t+x.used; },0)/days); out.odd=odd; out.runs=runs.length; return out;
 }
+/* What one line of a count is counted in, and which part of the list it sits in. Cakes are counted by the box, and a part box counts as a full one. Lists from before this still say "cakes". */
+function countUnit(u){ return /^cakes?$/i.test(String(u||"").trim())?"boxes":String(u||"").trim(); }
+function countOne(u){ return /(x|sh|ch|ss)es$/i.test(u)?u.slice(0,-2):u.replace(/s$/,""); }
+function countSaid(q,u){ u=countUnit(u); return q+(u?" "+(q===1?countOne(u):u):""); }
+var COUNT_PARTS=["Cakes","Coffee"];
+function countPart(i){ return COUNT_PARTS.indexOf(i.s)>=0?i.s:i.s==="-"?"":/^(cakes?|box(es)?)$/i.test(String(i.u||"").trim())?"Cakes":/^bags?$/i.test(String(i.u||"").trim())?"Coffee":""; }
+function countWhole(i){ return countPart(i)==="Cakes"; }
+function countWeekCake(i){ return /^cake of the week$/i.test(String(i.t||"").trim()); }
 /* How many to get so it lasts this many weeks: whole packs, and never less than none. */
 function countBuyFor(per,left,weeks){ return Math.max(0,Math.ceil(per*7*weeks-(left||0)-1e-6)); }
 /* A pack that can be opened: "24 x 330ml" holds 24, and so do "Case (24 x 330ml)", "Case of 24 x 330ml", "1 x 24x330ml" and "4 x 6x330ml". Null when it is only ever one thing, or is sold by weight, such as "Bag (10kg)". */

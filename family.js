@@ -230,6 +230,9 @@ const Fam=(()=>{
   const span=(a,b)=>a.slice(0,7)===b.slice(0,7)?+a.slice(8)+" to "+longDate(b).split(" ").slice(1,3).join(" "):shortDate(a).split(" ").slice(1,3).join(" ")+" to "+shortDate(b).split(" ").slice(1,3).join(" ");
   const card=()=>on()?el("section",{class:"fam"},week(),el("div",{class:"bar ffoot"},btnTo("Open the page",()=>go("home","family")))):null;
 
+  /* The other one of the two has a button at the bottom of their dashboard instead, which opens the page. It only says how many are waiting, never what they are. */
+  const button=()=>{ if(!on()||S.me.fam.first) return null; const n=asked().length; return el("section",{class:"famlink"},el("h2",{text:"When you need it"}),el("div",{class:"big2"},btnTo("Home rota"+(n?" ("+n+" to answer)":""),()=>go("home","family")))); };
+
   /* ---------- who shares it ---------- */
   function share(){ if(mate()||!on()) return null; const D=S.team.filter(m=>m.role==="Director"&&m.id!==S.me.id);
     if(!S.me.fam.picks) return null; return el("div",{class:"fnews"},el("div",{class:"grow"},el("b",{text:"Only you can see this so far"}),el("div",{class:"small",text:D.length?"Pick who shares it with you. They’ll see everything on it, and it goes at the top of their home page.":"Add the other person as a director under HR, Staff profiles. Then pick them here."})),D.length?D.map(m=>btnTo("Share with "+m.name.split(" ")[0],()=>famSure("Share the home rota with "+m.name+"?","They’ll see and change everything on it. Nobody else can see it.","Share it",()=>op({op:"famWith",id:m.id},"Shared")))):btnTo("Staff profiles",()=>go("hr","people"))); }
@@ -324,5 +327,5 @@ const Fam=(()=>{
   function remind(){ if(!on()) return; const now=time(Date.now()), from=time(Date.now()-6e5), k=today(); dayOf(k).forEach(o=>{ const key=o.d.id+k+o.d.time; if(!o.d.remind||o.done||!has(o,S.me.id)||o.d.time>now||(from<now&&o.d.time<from)||told.has(key)) return; told.add(key); toast("Reminder: "+o.d.text);
     try{ if("Notification" in window&&Notification.permission==="granted"&&navigator.serviceWorker) navigator.serviceWorker.ready.then(r=>r.showNotification("Home rota",{body:"Something at "+o.d.time,icon:"icon-180.png",tag:key})); }catch(e){} }); } /* the pop-up can show on a locked screen, so it doesn't say what */
   setInterval(remind,3e4);
-  return {hush:hush,card:card,view:view,quick:quick,on:on,asked:()=>on()?asked():[],first:()=>on()&&!!S.me.fam.first,read:read,remind:remind,reset:()=>{ at=null; ref=null; addTo=""; sel=null; said=""; heard=null; undo=null; }};
+  return {hush:hush,card:card,button:button,view:view,quick:quick,on:on,asked:()=>on()?asked():[],first:()=>on()&&!!S.me.fam.first,read:read,remind:remind,reset:()=>{ at=null; ref=null; addTo=""; sel=null; said=""; heard=null; undo=null; }};
 })();

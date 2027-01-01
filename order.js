@@ -33,8 +33,11 @@ const Week=(()=>{
   function bread(c,r){ const u=recipeCalc(r).use, o={}, p=r.portions||1; for(const id in u){ const l=breadLine(c,ingById(id)); if(l) o[l.id]=(o[l.id]||0)+u[id]/p; } return o; }
 
   /* ----- the sums for one week ----- */
+  /* "Cake of the week" changes, so its slices come from the cake picked on the stock count: the one sent nearest the end of that week, or the latest before it. */
+  function thisCake(c,from){ const w=c&&(c.lines||[]).find(l=>l.kind==="cake"&&countWeekCake({t:l.n})); if(!w) return c; const end=keyDate(addDays(from,9)).getTime(), C=Object.values(S.counts||{}).filter(x=>x.kind==="count"&&x.at<end).sort((a,b)=>b.at-a.at);
+    for(const x of C){ const r=(x.items||[]).find(i=>i.c&&i.c.length); if(!r) continue; const s=Math.round(r.c.reduce((t,k)=>t+k.s,0)/r.c.length); return Object.assign({},c,{lines:c.lines.map(l=>l===w?Object.assign({},l,{per:s}):l)}); } return c; }
   function sums(from){
-    const c=cfg(), u={}, bin={}, odd=[], days=[], T=(o,m,q,k)=>{ for(const id in m) o[id]=(o[id]||0)+m[id]*q; }; let open=0, staff=0, noRota=0;
+    const c=thisCake(cfg(),from), u={}, bin={}, odd=[], days=[], T=(o,m,q,k)=>{ for(const id in m) o[id]=(o[id]||0)+m[id]*q; }; let open=0, staff=0, noRota=0;
     for(let i=0;i<7;i++){ const k=addDays(from,i), s=S.sales[k]; if(openOn(k)) open++; const worked=s||openOn(k)&&k<=today();
       if(s) days.push(k);
       if(worked){ const ids=new Set(rotaFor(keyDate(k)).map(x=>x.m.id)); Object.keys(hoursFor(k)).forEach(id=>ids.add(id)); if(ids.size) staff+=ids.size; else if(s){ noRota++; staff+=c.people||0; } }

@@ -15,7 +15,7 @@ const WeekSign=(()=>{
     let deep=""; for(let k=end<t?end:t;k>=addDays(start,-7)&&!deep;k=addDays(k,-1)) if(ckItems("deep").some(x=>{ const e=enOf(k)["c_"+x.id]; return e&&(e.status||"ok")==="ok"; })) deep=k;
     const C=list(S.counts), sat=WeekGaps.satList(C.filter(c=>c.kind==="list")), hit=sat&&WeekGaps.counted(start,sat.id,C.filter(c=>c.kind==="count").map(c=>Object.assign(c,{day:dayAt(c.at)})));
     const on=l=>ckItems(l).length>0;
-    return {sat,hit,L:WeekGaps.look({start,today:t,opens:openOn,since,days,has:{open:on("open"),close:on("close"),clean:on("clean"),deep:on("deep"),temps:S.units.length>0},deep,
+    return {sat,hit,L:WeekGaps.look({start,today:t,opens:openOn,since,days,deepSaid:W.flatMap(k=>{ const e=Nightly.said(k); return e&&e.status==="na"&&e.reason?[{day:k,say:e.reason}]:[]; }),has:{open:on("open"),close:on("close"),clean:on("clean"),deep:on("deep"),temps:S.units.length>0},deep,
       weekly:checkList().filter(c=>c.list==="week").map(c=>({t:c.text,done:!!periodDone(c,start,end)})),
       halves:list(S.deliveries).filter(d=>!d.done&&d.at>0&&d.at<4e12).map(d=>({day:dayAt(d.at),supplier:d.supplier,id:d.id})).filter(d=>d.day>=start&&d.day<=end),
       fix:fixes(start).map(a=>a.e.label),sat,count:hit?{by:first(hit.by),when:WeekGaps.short(hit.day)+" "+keyDate(hit.day).toLocaleDateString("en-GB",{day:"numeric",month:"long"}),left:(hit.items||[]).filter(r=>r.q==null).length}:null})};
@@ -28,7 +28,7 @@ const WeekSign=(()=>{
   /* ---------- what has been typed so far. Only kept while HQ is open, for one person and one week ---------- */
   let D=null; const last={};
   const draft=start=>{ const id=Dev.mode()+start+"|"+S.me.id; if(!D||D.id!==id){ const was=last[Dev.mode()+start]||{}; D={id,why:was.why||"",stock:was.stock||"",notes:was.notes||"",sig:null,ask:false}; } return D; };
-  const box=(label,k,g,hint)=>{ const t=el("textarea",{maxlength:"800",placeholder:hint||null,oninput:e=>{ g[k]=e.target.value; }}); t.value=g[k]; return field(label,t); };
+  const box=(label,k,g,hint)=>{ const t=el("textarea",{maxlength:"800",placeholder:hint||null,oninput:e=>{ g[k]=e.target.value; }}); t.value=g[k]; const f=field(label,t); f.dataset.need=k; return f; };
 
   /* ---------- the page ---------- */
   function open(r,F,start){
@@ -58,7 +58,7 @@ const WeekSign=(()=>{
     if(!L.used||!ready(start)) return out;
     if(stop) return out.concat(el("p",{class:"banner",text:"Close every day before you sign off the week. Still open: "+L.open.map(shortDate).join(", ")+"."}));
     if(g.sig&&!S.sig) S.sig=g.sig; const needWhy=L.why.length>0||g.ask, f=signForm(Q,"week",start,0,{
-      check:()=>L.why.length&&!DayGaps.says(g.why)?"Say why it can’t be finished, in a few words.":L.stock&&!DayGaps.says(g.stock)?"Send the Saturday stock count, or say why it wasn’t done.":L.fix&&S.sig&&S.sig.ans&&S.sig.ans!=="no"?"There’s still something to fix. Mark it as sorted, or answer No and say what’s being done.":"",
+      check:()=>L.why.length&&!DayGaps.says(g.why)?["Say why it can’t be finished, in a few words.","why"]:L.stock&&!DayGaps.says(g.stock)?["Send the Saturday stock count, or say why it wasn’t done.","stock"]:L.fix&&S.sig&&S.sig.ans&&S.sig.ans!=="no"?["There’s still something to fix. Mark it as sorted, or answer No and say what’s being done.","ans"]:"",
       answers:()=>[{id:"wwhy",d:g.why.trim()},{id:"stock",d:g.stock.trim()},{id:"notes",d:g.notes.trim()}],done:()=>{ D=null; delete last[Dev.mode()+start]; },failed:()=>{ g.ask=true; render(); }}); g.sig=S.sig&&S.sig.id==="week-"+start?S.sig:null;
     return out.concat(el("h2",{text:"Sign off the week"}),
       needWhy?el("div",{class:"q"},el("h3",{text:"Not finished: "+(L.why.map(r=>r.t.toLowerCase()).join(", ")||"see the message from HQ")}),el("p",{class:"small muted",text:"Tap it in the list above to finish it. If it really can’t be done, say why."}),box("Why can’t it be finished?","why",g)):[],
