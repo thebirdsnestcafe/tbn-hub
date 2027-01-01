@@ -21,7 +21,7 @@ const Lists=(()=>{
   function view(){
     const G=groups(); if(!G.some(g=>g[0]===at)) at="open"; const L=items(), name=G.find(g=>g[0]===at)[1], gone=S.checks.filter(c=>c.hidden&&c.list!=="old");
     const b=(t,label,off,fn,k)=>el("button",{class:"btn quiet listmv",type:"button","aria-label":label,"data-move":k,text:t,disabled:off,onclick:fn});
-    return [el("h2",{text:"Edit the checklists"}),el("p",{class:"muted",text:"Pick a list, then add, change, move or remove its jobs. It changes on every device straight away. Only you can do this."}),
+    return [el("h2",{text:"Edit the checklists"}),el("p",{class:"muted",text:"Pick a list, then add, change, move or remove its jobs. It changes on every device straight away. Only you can do this."}),food()&&el("p",{class:"muted"},"Dishes come from the menu, by the checks ticked on each one. Foods you add here are extra, such as sausages. ",DishChecks.button()),
       el("div",{class:"chips",role:"group","aria-label":"Which list"},G.map(([k,t])=>el("button",{class:"chip pick",type:"button","aria-pressed":String(k===at),text:t,onclick:()=>{ at=k; render(); }}))),
       section(name,L.length,L.map((c,i)=>el("div",{class:"row wrap listrow"},el("span",{class:"grow",text:c.text}),el("span",{class:"listacts"},b("↑","Move up: "+c.text,i===0,()=>move(c,-1),c.id+"u"),b("↓","Move down: "+c.text,i===L.length-1,()=>move(c,1),c.id+"d"),
         el("button",{class:"btn ghost",type:"button","aria-label":"Change: "+c.text,text:"Change",onclick:()=>word(c)}),el("button",{class:"btn quiet",type:"button","aria-label":"Remove: "+c.text,text:"Remove",onclick:()=>drop(c)})))),"Nothing on this list yet.",btnTo(food()?"Add a food":"Add a job",()=>word(null),true)),

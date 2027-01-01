@@ -609,3 +609,4 @@ label.row:has(.cntq){flex-wrap:nowrap}  .cntl{flex-wrap:wrap} .cntgo{background:
 .cakerow{flex-wrap:wrap} .cakewk{flex-basis:100%;display:flex;flex-direction:column;gap:.7rem;align-items:flex-start} .cakeone{display:flex;flex-wrap:wrap;gap:.6rem;align-items:end;width:100%} .cakeone select{flex:1 1 100%;min-width:0} .cakeone .two{flex-basis:100%}
 /* jobs that stay until they're done (standing.js) */
 .standpick select,.standpick input[type=date]{width:auto;max-width:100%;flex:none} .standpick .chk>span{display:grid} @media (max-width:40rem){.standpick .chk{flex-basis:100%} .standpick select,.standpick input[type=date]{margin-left:2.05rem}}
+/* choosing a dish's temperature checks */ .dcrow{padding:.8rem 1.1rem;border-top:1px solid var(--line)} .dcrow:first-of-type{border-top:0} .dcrow .dcpick{margin:.5rem 0 0} .dcpick{flex-wrap:wrap}

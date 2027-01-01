@@ -66,7 +66,7 @@ const Simple=(()=>{
   const LATER=14; /* from 2pm the end-of-day jobs come up, here and in same.js */
   /* Food still cooling, the one that has been going longest first. It has 90 minutes, so with half an hour left it comes before every other job. */
   const COOLFOR=90, SOON=30;
-  function cooling(k){ const C=ckItems("cool").flatMap(x=>readings("cool",x.id,k).filter(e=>!e.fin)).sort((a,b)=>a.at-b.at); if(!C.length||!mineFood("cool")) return null; const left=COOLFOR-Math.floor((Date.now()-C[0].at)/60000);
+  function cooling(k){ const C=ckItems("cool",k).flatMap(x=>readings("cool",x.id,k).filter(e=>!e.fin)).sort((a,b)=>a.at-b.at); if(!C.length||!mineFood("cool")) return null; const left=COOLFOR-Math.floor((Date.now()-C[0].at)/60000);
     return {left,box:{title:"Add the finish temperature",sub:C[0].label+": "+(left>0?left+" minute"+(left===1?"":"s")+" left":"should have finished cooling by now")+(C.length>1?". "+foods(C.length)+" still cooling":""),go:()=>openList(k,"cool")}}; }
   function next(k,L){
     const has=l=>L.includes(l)&&part(l,k,true).total>0, full=l=>!has(l)||part(l,k,true).full, units=items("temps",k).filter(x=>mine("temps",x)), none=units.filter(x=>!did("temps",x,k,1)).length, box=(l,sub)=>({title:DO[l][0],sub:sub||DO[l][1],list:l,go:()=>openList(k,l)});
@@ -134,7 +134,7 @@ const Simple=(()=>{
   function dayBar(k,move,reset){ const n=dayName(k), past=k<today(), step=(d,t,label)=>el("button",{class:"step",type:"button","aria-label":label,text:t,disabled:d>0&&!past,onclick:()=>{ const t=addDays(k,d); !move&&t>=today()&&Dash.on()?checks():(move||show)(t); }}), year=k.slice(0,4)!==today().slice(0,4)?" "+k.slice(0,4):"";
     return el("div",{class:"daybar"+(past?" past":"")},step(-1,"‹","The day before"),el("div",{class:"grow","aria-live":"polite"},n&&el("b",{text:n}),el("span",{class:n?"muted":"only",text:longDate(k)+year})),step(1,"›","The day after"),past&&el("button",{class:"btn",type:"button",text:"Back to today",onclick:reset||(Dash.on()?checks:home)})); }
   function pastPage(k){
-    const so=dayClosed(k), open=canFill(k), L=listsFor(k), en=entriesOf(k), any=!!so||daysBetween(k,k).length>0, more=EXTRA.filter(l=>!L.includes(l)&&ckItems(l).length), n=L.filter(l=>ckState(l,k).full).length;
+    const so=dayClosed(k), open=canFill(k), L=listsFor(k), en=entriesOf(k), any=!!so||daysBetween(k,k).length>0, more=EXTRA.filter(l=>!L.includes(l)&&ckItems(l,k).length), n=L.filter(l=>ckState(l,k).full).length;
     const line=l=>{ const s=ckState(l,k); if(EXTRA.includes(l)) return ckRow(foodDot(s),plain(l),foodSay(s,true)+(s.last?" · last by "+stamp(s.last.by,s.last.at)+addedLate(s.last,k):""),()=>openList(k,l)); return ckRow(dotOf(s.full,s.any),plain(l),(s.week?deepSay(s.week):s.full?"Finished":s.any?s.done+" of "+s.total+" done":open?"Not started":"Not filled in")+(s.last?" · last by "+stamp(s.last.by,s.last.at)+addedLate(s.last,k):""),()=>openList(k,l)); };
     const wrong=en.filter(e=>e.kind==="problem"||e.kind==="log"||(e.status==="fail"&&["check","temp","probe","cool"].includes(e.kind))), came=Object.keys(S.deliveries).map(id=>Object.assign({id:id},S.deliveries[id])).filter(d=>dayKey(new Date(d.at))===k).sort((a,b)=>a.at-b.at);
     return [dayBar(k),

@@ -605,7 +605,7 @@ function viewOnMenu(){
   const items=allergenItems().sort((a,b)=>(a.section||"").localeCompare(b.section||"")||a.name.localeCompare(b.name)), un=items.filter(d=>!d.checked), rest=S.recipes.filter(r=>r.type==="dish"&&!onMenu(r)), todo=[...new Set(un.filter(d=>d.src==="recipe").flatMap(d=>[...recipeCalc(d.raw).unchecked]))].filter(ingById);
   const out=[el("h2",{text:"On the menu"}),el("p",{class:"muted",text:"Only what’s switched on here shows on the Allergens page, the allergen sheet and the printed menu. Everything else stays in Recipes for you to work on."})];
   if(items.length) out.push(un.length?el("p",{class:"banner"},un.length+" of "+items.length+" still "+(un.length===1?"needs its":"need their")+" allergens checking before customers can have the menu or the allergen sheet."+(todo.length?" That’s "+todo.length+" packet"+(todo.length===1?"":"s")+" to read. ":" "),todo.length&&pk?btnTo("Check the next packet",()=>ingDlg(ingById(todo[0]),todo.slice(1)),true):null):el("p",{class:"banner good",text:"Every dish on the menu has been checked against the packets."}),
-    el("div",{class:"bar"},btnTo("Allergen sheet",matrixDlg),costs()&&btnTo("Print the menu",menuDlg)));
+    el("div",{class:"bar"},DishChecks.button("menu"),btnTo("Allergen sheet",matrixDlg),costs()&&btnTo("Print the menu",menuDlg)));
   out.push(section("On the menu now",items.length,items.map(d=>{ const r=d.src==="recipe"?d.raw:null, need=r?[...recipeCalc(r).unchecked].filter(ingById):[];
     return el("div",{class:"row wrap"},el(r?sees("recipes")?"button":"div":ed?"button":"div",{class:"grow plain",type:"button",onclick:()=>r?openR(r):ed&&dishDlg(d.raw)},el("span",{class:"label",text:d.name}),el("div",{class:"small muted",text:[r&&r.menuName&&r.menuName!==r.name&&"from “"+r.name+"”",d.section,costs()&&r&&(r.price>0?money(r.price):"no price yet"),!r&&"bought in"].filter(Boolean).join(" · ")})),
       el("span",{class:"tag "+(d.checked?"ok":"warn"),text:d.checked?"Allergens checked":"Not checked"}),
@@ -831,7 +831,7 @@ const enOf=day=>((S.days[day]||{}).entries)||{};
 const dayClosed=day=>S.signoffs["day-"+day]||null;
 const addDays=(k,n)=>{const d=keyDate(k); d.setDate(d.getDate()+n); return dayKey(d);};
 const canFill=day=>!dayClosed(day)&&day<=today()&&day>=dayKey(daysAgo(7));
-const ckItems=list=>list==="temps"?S.units:checkList().filter(c=>c.list===list);
+const ckItems=(list,day)=>list==="temps"?S.units:EXTRA.includes(list)?DishChecks.items(list,day):checkList().filter(c=>c.list===list);
 const ckNeed=list=>list==="temps"?2:1;
 /* A reading keeps the time it was taken. If it only reached HQ on a later day, say so, so it never looks as if it was written down at the time. */
 const addedLate=(e,day)=>e.received&&e.received.slice(0,10)>day?" · written down later, "+niceDate(e.received.slice(0,10))+" at "+e.received.slice(11,16):"";
@@ -842,7 +842,7 @@ function readings(list,id,day,from){ const out=[], en=from||enOf(day); for(const
 const ckDone=(list,x,day)=>{ const r=readings(list,x.id,day); return list==="cool"?r.filter(e=>e.fin).length:list==="temps"?DayGaps.rounds(r.map(e=>e.at)):r.length; };
 /* Cooking, cooling and hot holding are only owed when food is made, so a day with none isn't a missed check. Only the foods written down count, and each cooling needs its finish. */
 const FOODWHEN={cook:"you cook or reheat food",cool:"you cool food down",hothold:"you keep food hot"}, foods=n=>n+(n===1?" food":" foods");
-const foodSay=(s,past)=>!s.any?past?"None written down":"None yet today. Only needed when "+FOODWHEN[s.list]:s.list==="cool"?s.full?foods(s.total)+" cooled":(s.total-s.done)+" still cooling. Add the finish temperature":foods(s.total)+(s.list==="cook"?" probed":" checked");
+const foodSay=(s,past)=>(!s.any?past?"None written down":"None yet today. Only needed when "+FOODWHEN[s.list]:s.list==="cool"?s.full?foods(s.total)+" cooled":(s.total-s.done)+" still cooling. Add the finish temperature":foods(s.total)+(s.list==="cook"?" probed":" checked"))+(s.off?" · "+s.off+(past?" not needed that day":" not today"):"");
 const foodDot=s=>s.any?dotOf(s.full,true):el("span",{class:"cdot later",role:"img","aria-label":"Only when needed"});
 /* The deep clean is due once a week. That is our own rule, not the law. */
 const DEEP_DAYS=7; /* for HR’s reminder: a week with none at all. Which nights it is due is in gaps.js */
@@ -850,14 +850,14 @@ const DEEP_DAYS=7; /* for HR’s reminder: a week with none at all. Which nights
 function deepOn(day,back){ for(let n=0;n<=(back||DEEP_DAYS-1);n++){ const k=addDays(day,-n); if(ckItems("deep").some(x=>{ const e=enOf(k)["c_"+x.id]; return e&&(e.status||"ok")==="ok"; })) return k; } return ""; }
 const deepSay=k=>k==="no"?"Not planned for today":"Done, "+shortDate(k);
 function ckState(list,day){
-  const en=enOf(day), all=ckItems(list), its=QLISTS.includes(list)?all:list==="temps"?DayGaps.inUse(all,en):all.filter(x=>!en["n_"+x.id]); let done=0, last=null, any=all.length>its.length;
+  const en=enOf(day), all=ckItems(list,day), its=QLISTS.includes(list)?all:list==="temps"?DayGaps.inUse(all,en):all.filter(x=>!en["n_"+x.id]); let done=0, last=null, any=all.length>its.length;
   const see=e=>{ if(e){ any=true; if(!last||e.at>last.at) last=e; } };
-  if(EXTRA.includes(list)){ const fed=all.map(x=>readings(list,x.id,day)).filter(r=>r.length); fed.forEach(r=>r.forEach(e=>{see(e); see(e.fin);})); any=fed.length>0; done=fed.filter(r=>r.every(e=>list!=="cool"||e.fin)).length; return {list,done,total:fed.length,last,any,week:"",full:any&&done===fed.length}; }
+  if(EXTRA.includes(list)){ const fed=all.map(x=>readings(list,x.id,day)).filter(r=>r.length); fed.forEach(r=>r.forEach(e=>{see(e); see(e.fin);})); any=fed.length>0; done=fed.filter(r=>r.every(e=>list!=="cool"||e.fin)).length; return {list,done,total:fed.length,last,any,week:"",off:DishChecks.offs(list,day),full:any&&done===fed.length}; }
   its.forEach(x=>{ if(QLISTS.includes(list)){ if(en["c_"+x.id]){ done++; see(en["c_"+x.id]); } } else { readings(list,x.id,day).forEach(e=>{see(e); see(e.fin);}); if(ckDone(list,x,day)>=ckNeed(list)) done++; } });
   const week=list==="deep"&&!any&&!DayGaps.deepDue(day)?"no":""; /* only owed on Tuesday to Friday nights */
   return {list,done,total:its.length,last,any,week,full:!!week||(all.length>0&&done>=its.length&&(its.length>0||any))};
 }
-const listsFor=day=>DAILY.concat(EXTRA.filter(l=>ckState(l,day).any)).filter(l=>ckItems(l).length);
+const listsFor=day=>DAILY.concat(EXTRA.filter(l=>ckState(l,day).any)).filter(l=>ckItems(l,day).length);
 const dayLeft=day=>listsFor(day).filter(l=>!ckState(l,day).full);
 /* "later" is for a job that isn’t due yet, so the page isn’t red all morning */
 const dotOf=(full,any,later)=>el("span",{class:"cdot "+(full?"ok":any?"warn":later?"later":"fail"),role:"img","aria-label":full?"Finished":any?"Part done":later?"Later today":"Not started"});
@@ -866,7 +866,7 @@ const ckRow=(dot,title,sub,fn,struck)=>el("button",{class:"row"+(struck?" struck
 const section=(title,n,rows,empty,action)=>el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:title}),n!=null&&el("span",{class:"count",text:String(n)})),rows.length?rows:emptyRow(empty),action&&el("div",{class:"cardf"},action));
 function ck(page){ guard(()=>{ S.ck=page; S.sig=null; if(S.group!=="kitchen"||S.tab!=="today"){ S.group="kitchen"; S.tab="today"; } render(); window.scrollTo(0,0); }); }
 const openDay=day=>ck({page:"day",day:day}), openList=(day,list)=>ck({page:"list",day:day,list:list}), openWeek=()=>ck({page:"week"});
-function viewToday(){ const c=S.ck, v={start:Start.page,weekly:Same.page,week:weekPage,day:dayPage,list:listPage,delivery:deliveryPage,review:reviewPage}[c.page]; return v?v(c):weekPage(); }
+function viewToday(){ const c=S.ck, v={start:Start.page,weekly:Same.page,dishes:DishChecks.page,week:weekPage,day:dayPage,list:listPage,delivery:deliveryPage,review:reviewPage}[c.page]; return v?v(c):weekPage(); }
 /* Days with something recorded between two dates, newest last, always with today */
 function daysBetween(a,b){ const out=[]; for(let k=a;k<=b&&k<=today();k=addDays(k,1)) if(k===today()||dayClosed(k)||Object.values(enOf(k)).some(e=>e&&(isDaily(e)||["temp","probe","cool","off"].includes(e.kind)))) out.push(k); return out; }
 const dayRow=k=>{ const so=dayClosed(k), L=listsFor(k), left=dayLeft(k).length, any=L.some(l=>ckState(l,k).any); return ckRow(dotOf(so,any),longDate(k),so?"Closed by "+so.by:any?(left?(L.length-left)+" of "+L.length+" lists finished":"All finished. Not closed yet"):"Not started",()=>openDay(k),!!so); };
@@ -901,7 +901,7 @@ function actionDlg(){
     if(await logEntry("l_"+Date.now(),{kind:"log",type:"action",list:level,label:what.value.trim(),action:need.value.trim(),status:"fail",resolved:false})){closeDlg(); toast("Action saved");} }}),cancelBtn()]); what.focus();
 }
 function dayPage(c){
-  const day=c.day, so=dayClosed(day), L=so?listsFor(day):DAILY.concat(EXTRA).filter(l=>ckItems(l).length), left=dayLeft(day);
+  const day=c.day, so=dayClosed(day), L=so?listsFor(day):DAILY.concat(EXTRA).filter(l=>ckItems(l,day).length), left=dayLeft(day);
   const out=[Law.under(crumb(longDate(day),day===today()?"Today":so?"Closed":"Not closed yet",openWeek,!!so),"day"),
     el("section",{class:"card"},L.map(l=>{const s=ckState(l,day); return EXTRA.includes(l)?ckRow(foodDot(s),CK[l],foodSay(s,day<today())+(s.last?" · "+stamp(s.last.by,s.last.at):""),()=>openList(day,l)):ckRow(dotOf(s.full,s.any),CK[l],s.week?deepSay(s.week):s.done+" of "+s.total+(s.last?" · "+stamp(s.last.by,s.last.at):""),()=>openList(day,l));}))];
   if(so) out.push(SignOff.card(DAYQ,so));
@@ -992,16 +992,16 @@ function listPage(c){
   if(QLISTS.includes(list)){ const saved=id=>{const e=en["c_"+id]; return e?{s:e.status||"ok",d:e.reason||"",x:e.action||"",by:e.by,at:e.at}:null;};
     return [top,Start.door(day,list),list==="deep"?Nightly.form(day):questions(list,day+"/"+list,{day:day,list:list},saved,locked),list==="deep"&&Deep.top(),saveBtn(!locked&&ckItems(list).some(q=>!saved(q.id)))]; }
   if(list==="temps"&&!locked&&Fridges.on()) return [top,...Fridges.page(day)];
-  const food=EXTRA.includes(list), its=ckItems(list), on=its.filter(x=>!en["n_"+x.id]).length, need=ckNeed(list);
+  const food=EXTRA.includes(list), its=ckItems(list,day), rest=food&&!locked?DishChecks.more(list,day):[], on=its.filter(x=>!en["n_"+x.id]).length, need=ckNeed(list);
   const sw=(checked,label,fn)=>el("label",{class:"sw"},el("input",{type:"checkbox",role:"switch",checked:checked,disabled:locked,"aria-label":label,onchange:fn}),el("span"));
   const flip=(xs,off,why)=>{ if(!needWho(()=>flip(xs,off,why))){ render(); return; } if(off&&why===undefined){ render(); return offDlg(xs,xs.length===on&&on>1,w=>flip(xs,true,w)); } xs.forEach(x=>logEntry("n_"+x.id,off?{kind:"off",list:list,unit:x.id,label:(x.name||x.text)+(list==="temps"?": not in use":": not done today"),reason:why,status:"ok"}:null,{day:day})); };
   return [top,its.length>1&&!food?el("div",{class:"allin"},el("span",{class:"muted",text:"All included"}),sw(on===its.length,"All included",()=>flip(on===its.length?its.filter(x=>!readings(list,x.id,day).length):its.filter(x=>en["n_"+x.id]),on===its.length))):null,
-    el("div",{class:"qs"},its.map(x=>{ const off=!food&&!!en["n_"+x.id], r=readings(list,x.id,day), n=ckDone(list,x,day), name=x.name||x.text, id=day+list+x.id, open=S.ckOpen.has(id)&&!off;
+    ...[its,rest].map((X,late)=>{ const box=el("div",{class:"qs"},X.map(x=>{ const out=food?DishChecks.off(list,x.id,day):en["n_"+x.id], off=!!out, r=readings(list,x.id,day), n=ckDone(list,x,day), name=x.name||x.text, id=day+list+x.id, open=S.ckOpen.has(id)&&!off;
       return el("div",{class:"unit"+(off?" off":"")},el("div",{class:"unith"},el("button",{class:"grow",type:"button","aria-expanded":String(open),onclick:()=>{ if(off) return; S.ckOpen.has(id)?S.ckOpen.delete(id):S.ckOpen.add(id); render(); }},el("span",{class:"uname",text:(list!=="temps"?"":x.type==="freezer"?"❄ ":"")+name}),off?el("span",{class:"tag plain",text:list==="temps"?"Not in use":"Not today"}):food?r.length?el("span",{class:"badge "+(n===r.length?"ok":"fail"),text:n+"/"+r.length}):el("span",{class:"tag plain",text:"None"+(day===today()?" yet":"")}):el("span",{class:"badge "+(n>=need?"ok":"fail"),text:Math.min(n,need)+"/"+need})),
-          !food&&sw(!off,name+" included",()=>flip([x],!off)),el("span",{class:"chev","aria-hidden":"true",text:off?"":open?"⌃":"⌄"})),
-        off&&el("p",{class:"small muted offwhy",text:(en["n_"+x.id].reason?en["n_"+x.id].reason+" · ":"")+stamp(en["n_"+x.id].by,en["n_"+x.id].at)}),
+          (!food||!late&&!r.length)&&sw(!off,food?name+" today":name+" included",()=>food?DishChecks.flip(list,x,day):flip([x],!off)),el("span",{class:"chev","aria-hidden":"true",text:off?"":open?"⌃":"⌄"})),
+        off&&el("p",{class:"small muted offwhy",text:(out.reason?out.reason+" · ":"")+stamp(out.by,out.at)}),
         open&&el("div",{class:"unitb"},r.map(e=>readingRow(list,x,e,day,locked)),goneOf(day).filter(e=>e.unit===x.id&&(list==="cool"?e.kind==="cool":readings(list,x.id,day,{x:e}).length)).map(e=>goneRow(e)),Array.from({length:Math.max(0,need-n)},(z,i)=>el("p",{class:"notyet",text:"Not yet added"+(list==="temps"&&n===1&&day===today()?". The second check counts from "+time(r[0].at+DayGaps.APART)+", two hours after the first":"")})),
-          !locked&&el("button",{class:"btn",type:"button",text:"Add new temp",onclick:()=>readingDlg(list,x,day)}))); }))];
+          !locked&&el("button",{class:"btn",type:"button",text:"Add new temp",onclick:()=>readingDlg(list,x,day)}))); })); return !late?box:X.length?el("details",{class:"more","data-k":"unset"+list},el("summary",{text:"Something else ("+X.length+")"}),el("p",{class:"muted",text:"These don’t usually come up here, or nobody has chosen their checks yet. If you need to check one, add it here."}),DishChecks.button(),box):null; })];
 }
 /* A fridge that isn't running. It takes it off everyone's list for the day, so it asks first and keeps why. */
 function offDlg(xs,all,done){
@@ -1744,6 +1744,7 @@ const Hub=(()=>{
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
   async function post(body){
     /* Plain text and no cookies: this is what lets a page on our own address talk to Google Apps Script. */
+    const E=window.TBN_EARLY; if(E&&body.do==="sync"){ window.TBN_EARLY=null; if(!body.session&&!body.known&&!S.practice&&!S.view&&E.device===device&&Date.now()-E.at<30000) return E.ask; } /* already asked, see early.js */
     const c=new AbortController(), t=setTimeout(()=>c.abort(),body.do==="practice"?240000:/^file(Add|Get)$/.test(body.do)?150000:45000);
     try{ const r=await fetch(window.TBN_API,{method:"POST",body:JSON.stringify(Object.assign({device:device,trust:TwoStep.all()},S.practice?{practice:true,as:S.as||undefined}:S.view?{view:S.view.id}:null,body)),credentials:"omit",redirect:"follow",signal:c.signal}); if(!r.ok) throw new Error("http "+r.status); return JSON.parse(await r.text()); }
     finally{ clearTimeout(t); }
@@ -1829,7 +1830,7 @@ const Hub=(()=>{
   async function hello(){
     if(S.gate!=="loading") return; clearTimeout(again); /* it opened some other way while this was waiting */
     if(!window.TBN_API){ S.gate="noapi"; render(); return; }
-    try{ const r=await post({do:"hello"}); online(true); if(!r.ok) return problem(r); if(!r.ready){ Kept.drop(); S.gate="setup"; } else if(!r.device){ Kept.drop(); S.gate="pair"; } else { S.gate="loading"; render(); await sync(); if(live().length) run(); return; } render(); }
+    try{ const r=device?{ok:true,ready:true,device:true}:await post({do:"hello"}); /* a device that has been here before asks for the names straight away: that answer says if it has to start again */ online(true); if(!r.ok) return problem(r); if(!r.ready){ Kept.drop(); S.gate="setup"; } else if(!r.device){ Kept.drop(); S.gate="pair"; } else { S.gate="loading"; render(); await sync(); if(live().length) run(); return; } render(); }
     catch(e){ if(S.gate!=="loading") return; online(false); render("bg"); later(); }
   }
   async function enter(body){ let r; try{ r=await post(body); }catch(e){ toast("No connection. Try again in a moment."); return false; } if(!r.ok){ toast(r.message); return false; } device=r.device; store.set("tbn-device",device); S.gate="loading"; render(); await sync(); if(r.code) codeDlg(r.code); if(live().length) run(); return true; }

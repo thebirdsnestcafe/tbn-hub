@@ -6,7 +6,7 @@
 const Back=(()=>{
   const SUBS=["learn","calendar","home","area","setup","hrhome","sunday","pots"]; /* pages with pages inside them. Everywhere else S.cat is only a filter */
   const who1=()=>S.me&&!S.gate?S.me.id+"|"+(S.view?1:0)+"|"+(S.practice?1:0):"";
-  const place=()=>({hq:1,w:who1(),g:S.group,t:S.tab,c:S.cat||"",k:S.tab==="today"?{page:S.ck.page,day:S.ck.day,list:S.ck.list,id:S.ck.id,close:S.ck.close}:null,s:Simple.on()?Simple.place():null});
+  const place=()=>({hq:1,w:who1(),g:S.group,t:S.tab,c:S.cat||"",k:S.tab==="today"?{page:S.ck.page,day:S.ck.day,list:S.ck.list,id:S.ck.id,close:S.ck.close,from:S.ck.from}:null,s:Simple.on()?Simple.place():null});
   const key=p=>p?JSON.stringify([p.w,p.g,p.t,SUBS.includes(p.t)?p.c:"",p.k||null,p.s||null]):"";
   const boxes=()=>[...document.querySelectorAll("dialog[open]")], inFront=()=>boxes().length>0||RecipePage.on();
   const put=(p,how)=>{ try{ history[how+"State"](p,""); }catch(e){} }; /* a browser that has had enough steps just keeps the last one */
