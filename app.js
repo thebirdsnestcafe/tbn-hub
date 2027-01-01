@@ -28,7 +28,7 @@ const ALL="-TKCMD";
 const CLOCK=window.TBN_CLOCK===true;
 const TIMEOFF=window.TBN_TIMEOFF===true;
 const NAV=[
- ["home","Dashboard",[["home","Dashboard","TKCMD"],["family","Home rota","f"],["todos","To-do list","TKCMD"],["requests","Requests","CMD"],["ideas","Suggest","TKCMD"],["glitches","Glitches","TKCMD"],["social","Social media","D"],["board","Noticeboard","TKCMD"]]],
+ ["home","Dashboard",[["home","Dashboard","TKCMD"],["family","Home rota","f"],["todos","To-do list","TKCMD"],["requests","Requests","CMD"],["ideas","Suggest","TKCMD"],["glitches","Glitches","TKCMD"],["social","Social media","D"],["board","Noticeboard","TKCMD"],["area","All pages","TKCMD"]]],
  ["kitchen","Kitchen",[["today","Daily checks",ALL],["prep","Prep","KCMD"],["allergens","Allergens",ALL],["log","Problems",ALL],["accidents","Accident book","TKCMD"],["calendar","Checks calendar","CMD"],["weekdone","Finish the week","MD"],["gear","Equipment log","CMD"],["lists","Edit the checklists","o"],["plan","Food safety plan","p"],["kit","Kitchen","TKCMD"]]],
  ["stock","Stock",[["count","Count",ALL],["waste","Waste","KCMD"],["sunday","Weekly order","CMD"],["weekcount","End of week stock count","MD"],["orders","Low stock","CMD"],["suppliers","Suppliers","CMD"]]],
  ["menu","Menu",[["onmenu","On the menu","CD"],["menugp","Menu profit","D"],["calc","Cost calculator","$"],["recipes","Recipes","CMD"],["subs","Sub-recipes","CMD"],["ingredients","Ingredients","CMD"],["prices","Prices","$"],["bills","Invoices","D"],["tocheck","To check","CMD"]]],
@@ -88,7 +88,9 @@ const boss=()=>role()==="M"||role()==="D"; /* runs the team: rota, time off, hou
 const costs=()=>!!(S.me&&S.me.costs); /* the server decides. Without it the figures are never sent, so these screens leave them out */
 /* Parts of HQ the owner can turn off (partSet in owner.js). With the noticeboard off, only the page for sending an urgent notice is left, for the people who may send one. Directors always keep the to-do list. */
 const partOn=k=>{ const p=S.settings.parts; return p&&typeof p[k]==="boolean"?p[k]:k!=="board"; }, partHid=id=>id==="board"?!partOn("board")&&!boss():id==="todos"&&!partOn("todos")&&lvl()<2;
-const mayOpen=t=>partHid(t[0])?false:t[2]==="$"?costs():t[2]==="c"?!!(S.me&&S.me.cash):t[2]==="h"?typeof Hr!=="undefined"&&!!S.me&&Hr.may(t[0]):t[2]==="o"?!!(S.me&&S.me.hols):t[2]==="f"?!!(S.me&&S.me.fam):t[2]==="m"?typeof Learn!=="undefined"&&Learn.may():t[2]==="p"?Object.keys(S.plan||{}).length>0:t[2].includes(role());
+/* What the owner has switched on for this person: 0 off, 1 only look, 2 on (SEES in shared.js, decided by src/sees.js). SEEPAGE: which switch each page goes by. */
+const sees=(id,n)=>!!S.me&&(S.me.lvl>1||((S.me.sees||{})[id]||0)>=(n||1)), SEEPAGE={prep:"prep",waste:"waste",weekdone:"weekdone",onmenu:"onmenu",recipes:"recipes",subs:"recipes",ingredients:"ingredients",prices:"costs",calc:"costs",sunday:"order",orders:"order",suppliers:"order",weekcount:"counts",rota:"rota",records:"eho"};
+const mayOpen=t=>partHid(t[0])?false:Object.hasOwn(SEEPAGE,t[0])?sees(SEEPAGE[t[0]]):t[0]==="tocheck"?lvl()>=1&&sees("recipes")&&sees("ingredients"):t[2]==="$"?costs():t[2]==="c"?!!(S.me&&S.me.cash):t[2]==="h"?typeof Hr!=="undefined"&&!!S.me&&Hr.may(t[0]):t[2]==="o"?!!(S.me&&S.me.hols):t[2]==="f"?!!(S.me&&S.me.fam):t[2]==="m"?typeof Learn!=="undefined"&&Learn.may():t[2]==="p"?Object.keys(S.plan||{}).length>0:t[2].includes(role());
 const targetGP=()=>(S.settings.targetGP||70)/100;
 const vatOn=()=>S.settings.vat!==false;
 function checkList(){
@@ -195,7 +197,7 @@ function pickWho(then){
       [lvl()>=2&&el("button",{class:"btn",type:"button",text:"Add people",onclick:()=>{closeDlg();go("hr","people");}}),cancelBtn()]);
     return;
   }
-  openDlg(S.practice?"See it as":"Who’s logging?",[!then&&ViewAs.row(),!then&&Who.row(),!then&&FigPin.row(),!then&&Colours.row(),...Who.names(StaffOn.inHQ(),"names",m=>el("button",{class:"btn ghost",type:"button",onclick:()=>Who.tap(m,then)},el("span",{text:m.name}),S.practice&&el("span",{class:"small like",text:likeWho(m)})))],
+  openDlg(S.practice?"See it as":"Who’s logging?",[!then&&ViewAs.row(),!then&&Who.row(),!then&&FigPin.row(),!then&&TwoStep.row(),!then&&Colours.row(),...Who.names(StaffOn.inHQ().filter(TwoStep.shown),"names",m=>el("button",{class:"btn ghost",type:"button",onclick:()=>Who.tap(m,then)},el("span",{text:m.name}),S.practice&&el("span",{class:"small like",text:likeWho(m)}))),TwoStep.link(then)],
     [who()&&el("button",{class:"btn quiet",type:"button",text:"Lock HQ",onclick:()=>{closeDlg(); Hub.lock(); go("kitchen","today");}}),cancelBtn()]);
 }
 function pinDlg(m,then){
@@ -308,7 +310,10 @@ async function histDlg(ing){
     :L.length?el("div",{class:"sheet"},L.map(l=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:niceDate(l.d)}),el("div",{class:"small muted",text:(l.pack?l.pack+" · ":"")+l.q+" bought · invoice "+l.inv})),el("span",{class:"num",text:money(l.p)}))))
     :el("p",{class:"muted",text:"No invoice lines are stored for this item."}),[back()]);
 }
+/* For somebody who may look at an ingredient and not change it */
+function ingLook(i){ const line=(t,v)=>v?el("p",null,el("b",{text:t+": "}),v):null; openDlg(i.name,[line("Supplier",i.supplier),line("Pack",i.pack),costs()&&line("Pack price",i.packCost>0?money(i.packCost)+" before VAT":"not known yet"),el("h3",{text:"Allergens"}),...Alg.plain(i)],[el("button",{class:"btn",type:"button",text:"Close",onclick:closeDlg})]); }
 function ingDlg(ing,queue,fresh){
+  if(!sees("ingredients",2)) return ing?ingLook(ing):toast("You can look at ingredients, but not change them.");
   const d=ing||{name:fresh?fresh.name:"",supplier:"",base:"g",packQty:0,packCost:0,par:0,contains:[],may:[],use:true}, A=Alg.start("ingredients",ing), st=A.st;
   const uniq=f=>[...new Set(S.ingredients.map(f).filter(Boolean))].sort();
   const name=el("input",{type:"text",maxlength:"80",value:d.name});
@@ -596,18 +601,19 @@ async function menuSwitch(r,on){ if(!needWho(()=>menuSwitch(r,on))) return; if(a
 function goPutOn(sec){ go("menu","onmenu",S.recipes.some(r=>r.type==="dish"&&!onMenu(r)&&r.section===sec)?sec:""); const h=$("putOn"); if(h) h.scrollIntoView(); }
 /* What customers are being offered now. Nothing gets here by itself. */
 function viewOnMenu(){
+  const ed=sees("onmenu",2), pk=ed&&sees("ingredients",2), openR=r=>sees("recipes")?recipeDlg(r):null; /* ed: may change it. pk: may answer for a packet */
   const items=allergenItems().sort((a,b)=>(a.section||"").localeCompare(b.section||"")||a.name.localeCompare(b.name)), un=items.filter(d=>!d.checked), rest=S.recipes.filter(r=>r.type==="dish"&&!onMenu(r)), todo=[...new Set(un.filter(d=>d.src==="recipe").flatMap(d=>[...recipeCalc(d.raw).unchecked]))].filter(ingById);
   const out=[el("h2",{text:"On the menu"}),el("p",{class:"muted",text:"Only what’s switched on here shows on the Allergens page, the allergen sheet and the printed menu. Everything else stays in Recipes for you to work on."})];
-  if(items.length) out.push(un.length?el("p",{class:"banner"},un.length+" of "+items.length+" still "+(un.length===1?"needs its":"need their")+" allergens checking before customers can have the menu or the allergen sheet."+(todo.length?" That’s "+todo.length+" packet"+(todo.length===1?"":"s")+" to read. ":" "),todo.length?btnTo("Check the next packet",()=>ingDlg(ingById(todo[0]),todo.slice(1)),true):null):el("p",{class:"banner good",text:"Every dish on the menu has been checked against the packets."}),
+  if(items.length) out.push(un.length?el("p",{class:"banner"},un.length+" of "+items.length+" still "+(un.length===1?"needs its":"need their")+" allergens checking before customers can have the menu or the allergen sheet."+(todo.length?" That’s "+todo.length+" packet"+(todo.length===1?"":"s")+" to read. ":" "),todo.length&&pk?btnTo("Check the next packet",()=>ingDlg(ingById(todo[0]),todo.slice(1)),true):null):el("p",{class:"banner good",text:"Every dish on the menu has been checked against the packets."}),
     el("div",{class:"bar"},btnTo("Allergen sheet",matrixDlg),costs()&&btnTo("Print the menu",menuDlg)));
   out.push(section("On the menu now",items.length,items.map(d=>{ const r=d.src==="recipe"?d.raw:null, need=r?[...recipeCalc(r).unchecked].filter(ingById):[];
-    return el("div",{class:"row wrap"},el("button",{class:"grow plain",type:"button",onclick:()=>r?recipeDlg(r):dishDlg(d.raw)},el("span",{class:"label",text:d.name}),el("div",{class:"small muted",text:[r&&r.menuName&&r.menuName!==r.name&&"from “"+r.name+"”",d.section,costs()&&r&&(r.price>0?money(r.price):"no price yet"),!r&&"bought in"].filter(Boolean).join(" · ")})),
+    return el("div",{class:"row wrap"},el(r?sees("recipes")?"button":"div":ed?"button":"div",{class:"grow plain",type:"button",onclick:()=>r?openR(r):ed&&dishDlg(d.raw)},el("span",{class:"label",text:d.name}),el("div",{class:"small muted",text:[r&&r.menuName&&r.menuName!==r.name&&"from “"+r.name+"”",d.section,costs()&&r&&(r.price>0?money(r.price):"no price yet"),!r&&"bought in"].filter(Boolean).join(" · ")})),
       el("span",{class:"tag "+(d.checked?"ok":"warn"),text:d.checked?"Allergens checked":"Not checked"}),
-      !d.checked&&(d.waits.length?btnTo("Waiting for sign-off",()=>Alg.open(d)):d.ready?(Alg.maySign(d)?el("button",{class:"btn",type:"button",text:"Mark as checked",onclick:()=>checkedDlg(d)}):null):need.length?btnTo("Check "+need.length+" packet"+(need.length===1?"":"s"),()=>ingDlg(ingById(need[0]),need.slice(1))):btnTo("Open it",()=>r?recipeDlg(r):dishDlg(d.raw))),
-      r&&el("button",{class:"btn quiet",type:"button","aria-label":"Take "+d.name+" off the menu",text:"Take off",onclick:()=>menuSwitch(r,false)})); }),"Nothing is on the menu yet. Find a dish below and switch it on."));
+      !d.checked&&(d.waits.length?btnTo("Waiting for sign-off",()=>Alg.open(d)):d.ready?(Alg.maySign(d)?el("button",{class:"btn",type:"button",text:"Mark as checked",onclick:()=>checkedDlg(d)}):null):!ed?null:need.length?pk&&btnTo("Check "+need.length+" packet"+(need.length===1?"":"s"),()=>ingDlg(ingById(need[0]),need.slice(1))):r&&!sees("recipes")?null:btnTo("Open it",()=>r?recipeDlg(r):dishDlg(d.raw))),
+      ed&&r&&el("button",{class:"btn quiet",type:"button","aria-label":"Take "+d.name+" off the menu",text:"Take off",onclick:()=>menuSwitch(r,false)})); }),ed?"Nothing is on the menu yet. Find a dish below and switch it on.":"Nothing is on the menu yet.")); if(!ed) return out;
   const list=el("div",{class:"sheet"}), fill=()=>{ if(Arch.on()){ const A=Arch.list("dish").filter(r=>matchQ(r.name)); list.replaceChildren(...(A.length?A.map(Arch.row):[emptyRow("Nothing here.")])); return; } const all=rest.filter(r=>(!S.cat||r.section===S.cat||!r.section)&&matchQ(r.name)).sort((a,b)=>a.name.localeCompare(b.name)), L=all.slice(0,S.q?200:20);
-    list.replaceChildren(...(L.length?L.map(r=>el("div",{class:"row"},el("button",{class:"grow plain",type:"button",onclick:()=>recipeDlg(r)},el("span",{text:r.name}),el("div",{class:"small muted",text:[r.section||(S.cat&&"not in a menu section"),menuState(r)==="dev"&&"draft",algReady(recipeCalc(r))?"packets checked":"packets to check"].filter(Boolean).join(" · ")})),el("button",{class:"btn ghost",type:"button","aria-label":"Put "+r.name+" on the menu",text:"Put on",onclick:()=>menuSwitch(r,true)}))):[emptyRow(rest.length?"Nothing matches.":"Every dish is on the menu.")]),...(all.length>L.length?[emptyRow((all.length-L.length)+" more. Type part of the name above to find one.")]:[])); };
-  fill(); out.push(el("h2",{id:"putOn",text:"Put a dish on"}),el("div",{class:"bar"},searchBox("Search recipes",fill),btnTo("Add a bought-in item",()=>dishDlg(null))),pickChips([...catOpts(rest,r=>r.section),Arch.chip("dish")]),list);
+    list.replaceChildren(...(L.length?L.map(r=>el("div",{class:"row"},el(sees("recipes")?"button":"div",{class:"grow plain",type:"button",onclick:()=>openR(r)},el("span",{text:r.name}),el("div",{class:"small muted",text:[r.section||(S.cat&&"not in a menu section"),menuState(r)==="dev"&&"draft",algReady(recipeCalc(r))?"packets checked":"packets to check"].filter(Boolean).join(" · ")})),el("button",{class:"btn ghost",type:"button","aria-label":"Put "+r.name+" on the menu",text:"Put on",onclick:()=>menuSwitch(r,true)}))):[emptyRow(rest.length?"Nothing matches.":"Every dish is on the menu.")]),...(all.length>L.length?[emptyRow((all.length-L.length)+" more. Type part of the name above to find one.")]:[])); };
+  fill(); out.push(el("h2",{id:"putOn",text:"Put a dish on"}),el("div",{class:"bar"},searchBox("Search recipes",fill),(lvl()>=1)&&btnTo("Add a bought-in item",()=>dishDlg(null))),pickChips([...catOpts(rest,r=>r.section),Arch.chip("dish")]),list);
   const N=ncassPart(); if(N.length) out.push(el("details",{class:"more","data-k":"ncass"},el("summary",{text:"The old allergen list from NCASS, to look back at"}),N.slice(1))); return out;
 }
 function checkedDlg(d){ openDlg(d.name,[el("p",null,el("b",{text:"Contains: "}),d.contains.map(aName).join(", ")||"none of the 14"),el("p",null,el("b",{text:"May contain: "}),d.may.map(aName).join(", ")||"none of the 14"),el("p",{class:"muted",text:"Every packet in this dish has been read. If the recipe is right too, mark it as checked."})],[btnTo("Mark as checked",async()=>{ if(await save([{op:"checkDish",src:d.src,id:d.id,sig:d.sig}])){ closeDlg(); toast("Marked as checked"); } },true),cancelBtn()]); }
@@ -681,7 +687,7 @@ function viewIngredients(){
   };
   supSel.addEventListener("change",()=>{S.sup=supSel.value; fill();});
   if(S.cat==="") out.push(Moves.card());
-  out.push(el("div",{class:"bar"},searchBox("Search by name or supplier code",fill),supSel,el("button",{class:"btn",type:"button",text:"Add an ingredient",onclick:()=>ingDlg(null)})),
+  out.push(el("div",{class:"bar"},searchBox("Search by name or supplier code",fill),supSel,sees("ingredients",2)&&el("button",{class:"btn",type:"button",text:"Add an ingredient",onclick:()=>ingDlg(null)})),
     pickChips([["","All"],["used","Used in dishes"],["review","Needs reviewing"],...(S.me.prices?[["noprice","Needs a price"]]:[]),...(role()==="M"?[]:[["noalg","Labels to check"]])]),foot,list);
   fill(); return out;
 }
@@ -861,9 +867,9 @@ function weekPage(){
   const v=S.ckView||"0", mon=dayKey(mondayOf(new Date())), out=v==="o", from=v==="0"?mon:v==="1"?addDays(mon,-7):v==="m"?monthOf(today()):addDays(mon,-28), to=v==="1"?addDays(mon,-1):today();
   const sel=el("select",{"aria-label":"Which days",onchange:e=>{S.ckView=e.target.value; e.target.blur(); render();}},[["0","This week"],["1","Last week"],["m","This month"],["4","Last 4 weeks"],["o","Everything not finished"]].map(([k,t])=>el("option",{value:k,text:t,selected:k===v})));
   const days=daysBetween(from,to).filter(k=>!out||!dayClosed(k)), dl=Object.keys(S.deliveries).map(id=>Object.assign({id:id},S.deliveries[id])).filter(d=>{const k=dayKey(new Date(d.at)); return k>=from&&k<=to&&!(out&&d.done);}).sort((a,b)=>b.at-a.at), old=out?[]:sortedRows(from,to);
-  const rk=v==="1"?addDays(mon,-7):mon, revs=[["month",monthOf(rk),"Monthly review"],["week",rk,boss()?"Finish the week":"Weekly review"]], rota=rotaFor(new Date());
-  return [!Simple.on()&&!!S.me&&openOn(today())&&Same.card(today()).box,el("div",{class:"bar viewbar"},el("span",{class:"small muted",text:"Showing"}),sel,lvl()>=1&&btnTo("Report",()=>go("biz","records"))),
-    new Date().getDay()===1&&lvl()>=1&&S.ingredients.some(i=>i.weekly)&&!weekOrders().length&&el("p",{class:"banner"},"It’s Monday and the weekly order hasn’t been sent yet. ",btnTo("Start the weekly order",()=>go("stock","sunday"))),
+  const rk=v==="1"?addDays(mon,-7):mon, revs=[["month",monthOf(rk),"Monthly review"],["week",rk,sees("weekdone")?"Finish the week":"Weekly review"]], rota=rotaFor(new Date());
+  return [!Simple.on()&&!!S.me&&openOn(today())&&Same.card(today()).box,el("div",{class:"bar viewbar"},el("span",{class:"small muted",text:"Showing"}),sel,sees("eho")&&btnTo("Report",()=>go("biz","records"))),
+    new Date().getDay()===1&&sees("order")&&S.ingredients.some(i=>i.weekly)&&!weekOrders().length&&el("p",{class:"banner"},"It’s Monday and the weekly order hasn’t been sent yet. ",btnTo("Start the weekly order",()=>go("stock","sunday"))),
     section("Checks and temperatures",days.length,days.map(dayRow),"Nothing recorded in these days.",btnTo("Open a day",startDayDlg,true)),
     section("Actions",openActions().length,actionRows().concat(old),"Nothing waiting to be sorted.",btnTo("Add action",actionDlg,true)),
     section("Deliveries",who()?dl.length:null,dl.map(d=>ckRow(el("span",{class:"cdot "+(d.done?"ok":"warn"),role:"img","aria-label":d.done?"Finished":"Not finished"}),d.supplier,stamp(d.by,d.at),()=>ck({page:"delivery",id:d.id}),d.done)),who()?"No deliveries checked in these days.":"Pick your name to see deliveries.",btnTo("Add delivery",deliveryDlg,true)),
@@ -1058,7 +1064,7 @@ const signedAnswers=so=>(so.answers||[]).length?el("div",{class:"qs"},so.answers
 const signedCard=(q,kind,so)=>el("div",null,signedAnswers(so),el("div",{class:"q"},el("h3",{text:q}),el("div",{class:"yn"},Object.keys(ANS).map(k=>el("button",{type:"button",disabled:true,class:"a-pick","aria-pressed":String(so.answer===k),text:ANS[k]}))),so.details&&el("p",{text:so.details}),so.missed?el("p",{class:"small",text:so.missed+" list"+(so.missed>1?"s were":" was")+" not finished when this was signed."}):null),
   el("div",{class:"signed"},el("div",{class:"small muted",text:"Signed off by"}),who()&&sigArt(so.signature,so.by),el("b",{text:so.by}),el("div",{class:"small muted",text:stamp("",so.at).replace("Someone, ","")})),
   kind==="day"&&lvl()>=1&&!S.me.hols&&el("p",{class:"muted",text:"Only "+(S.me.unlocks||"one director")+" can unlock a closed day. Ask them if something needs changing."}),
-  (kind==="day"?!!(S.me&&S.me.hols):kind==="week"?boss():lvl()>=1)&&el("div",{class:"bar"},el("button",{class:"btn quiet",type:"button",text:kind==="day"?"Open this day again":kind==="week"?"Open this week again":"Open this review again",onclick:()=>confirmDlg("Open it again?","The sign-off is removed so records can be changed. This is kept in the record of changes with your name.","Open again",async()=>{ if(await save([{op:"reopen",id:kind+"-"+so.day}])) toast("Opened again"); })})));
+  (kind==="day"?!!(S.me&&S.me.hols):kind==="week"?sees("weekdone"):lvl()>=1)&&el("div",{class:"bar"},el("button",{class:"btn quiet",type:"button",text:kind==="day"?"Open this day again":kind==="week"?"Open this week again":"Open this review again",onclick:()=>confirmDlg("Open it again?","The sign-off is removed so records can be changed. This is kept in the record of changes with your name.","Open again",async()=>{ if(await save([{op:"reopen",id:kind+"-"+so.day}])) toast("Opened again"); })})));
 /* Something on a sign-off page still needs filling in: go to it, ready to type, with what to do beside it until it is done. m is the words, or [the words, which box]. */
 function needs(m,box){ const [say,k]=Array.isArray(m)?m:[m,box]; document.querySelectorAll(".needmsg").forEach(n=>n.remove()); document.querySelectorAll(".needs").forEach(n=>n.classList.remove("needs")); const n=k&&document.querySelector('#main [data-need="'+k+'"]'); if(!n){ toast(say); return; }
   const msg=el("p",{class:"needmsg",role:"alert",text:say}), off=()=>{ msg.remove(); n.classList.remove("needs"); }, t=n.matches("textarea,input")?n:n.querySelector("textarea,input"); n.before(msg); n.classList.add("needs"); n.addEventListener("input",off,{once:true}); n.addEventListener("click",()=>{ if(!t) off(); }); /* not on the way down: the page would move under the finger and the tap would miss */
@@ -1091,7 +1097,7 @@ function togglePeriodic(c,hit){ if(!needWho(()=>togglePeriodic(c,hit))) return;
   if(!hit) logEntry("c_"+c.id,{kind:"check",list:c.list,label:c.text,status:"ok"});
   else if(hit.day===today()) logEntry("c_"+c.id,null); else toast("Ticked on "+shortDate(hit.day)+" by "+(hit.by||"someone")+". It can’t be unticked now."); }
 function reviewPage(c){
-  if(c.kind==="week"&&boss()) return WeekSign.view(c.start); /* managers and directors finish the week on its own page */
+  if(c.kind==="week"&&sees("weekdone")) return WeekSign.view(c.start); /* managers and directors finish the week on its own page */
   const {kind,start}=c, end=kind==="week"?addDays(start,6):addDays(monthOf(addDays(start,31)),-1), so=S.signoffs[kind+"-"+start], now=today()>=start&&today()<=end, days=daysBetween(start,end).filter(k=>k!==today()||dayClosed(k)||listsFor(k).some(l=>ckState(l,k).any)), open=days.filter(k=>!dayClosed(k));
   const move=async n=>{ const s=kind==="week"?addDays(start,7*n):monthOf(addDays(start,n<0?-1:31)); if(s<dayKey(daysAgo(34))&&!Hub.covers(s)&&!await Hub.history(s)) return; ck({page:"review",kind:kind,start:s}); };
   const items=checkList().filter(x=>x.list===kind), hits=items.map(x=>periodDone(x,start,end)), q="Has everything that went wrong this "+kind+" been put right?", early=today()<addDays(end,kind==="week"?-1:-2);
@@ -1230,7 +1236,7 @@ const ROLECOL={"kitchen":1,"floor":2,"host":3,"coffee machine":4,"table clearer/
 /* A day with two roles shows each part in its own colour */
 const shiftBits=(s,txt)=>{ if(!s||!s.s) return [txt==="Holiday"?el("span",{class:"hol",text:txt}):txt]; const P=(s.parts||[]).filter(p=>p.a); return P.length?s.parts.map(p=>el("span",{class:"on"+roleCls(p.a)},p.s+"–"+p.e,p.a&&el("span",{class:"area",text:p.a}))):[el("span",{class:"on"},txt)]; };
 function viewRota(){
-  const mon=mondayOf(daysAgo(-7*S.week)), wk=dayKey(mon), sh=(S.rota[wk]||{}).shifts||{}, dir=lvl()>=2, mgr=dir&&!Look.on();
+  const mon=mondayOf(daysAgo(-7*S.week)), wk=dayKey(mon), sh=(S.rota[wk]||{}).shifts||{}, dir=lvl()>=2, mgr=dir&&!Look.on(), ed=mgr||!dir&&sees("rota",2); /* ed: may change one shift at a time */
   const end=new Date(mon); end.setDate(end.getDate()+6);
   const out=[el("h2",{text:"Rota"}),el("div",{class:"bar"},el("button",{class:"btn quiet",type:"button",text:"Earlier week",onclick:()=>{S.week--; render();}}),
     el("strong",{text:mon.toLocaleDateString("en-GB",{day:"numeric",month:"short"})+" to "+end.toLocaleDateString("en-GB",{day:"numeric",month:"short"})}),
@@ -1240,11 +1246,11 @@ function viewRota(){
   if(dir) out.push(RotaIn.undoLine(wk));
   let total=0,cost=0;
   const body=S.team.map(m=>{ let h=0; const cells=DAYS.map((d,idx)=>{ const off=onLeave(m.id,dayKey(new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+idx))); const s=off?null:(sh[m.id]||{})[idx]; h+=shiftHours(s); const txt=dir&&(off||s&&s.off)?"Holiday":s&&s.s?s.s+"–"+s.e:"Off", ar=s&&s.parts?shiftAreas(s):"";
-      return el("td",null,mgr?el("button",{type:"button",class:s&&s.s?"shift":"","aria-label":m.name+" "+d+" "+txt+(ar?" "+ar:""),onclick:()=>shiftDlg(wk,m,idx)},shiftBits(s,txt)):el("div",{class:s&&s.s?"shift":"muted"},shiftBits(s,txt))); });
+      return el("td",null,ed?el("button",{type:"button",class:s&&s.s?"shift":"","aria-label":m.name+" "+d+" "+txt+(ar?" "+ar:""),onclick:()=>shiftDlg(wk,m,idx)},shiftBits(s,txt)):el("div",{class:s&&s.s?"shift":"muted"},shiftBits(s,txt))); });
     total+=h; cost+=h*((S.staff[m.id]||{}).rate||0);
     return el("tr",null,el("td",null,m.name),cells,dir&&el("td",null,r2(h)+" h")); });
   out.push(el("div",{class:"scroll"},el("table",{class:"rota"},el("thead",null,el("tr",null,el("th",{text:"Name"}),DAYS.map((d,i)=>{ const k=addDays(wk,i); return el("th",{class:k===today()?"now":null,"aria-label":longDate(k),text:d+" "+(+k.slice(8))}); }),dir&&el("th",{text:"Hours"}))),el("tbody",null,body))));
-  if(!dir){ out.push(el("p",{class:"muted",text:"Only a director can change the rota."})); return out; }
+  if(!dir){ out.push(el("p",{class:"muted",text:ed?"Tap a shift to change it. Bringing in a whole rota is for directors.":"Only a director can change the rota."})); return out; }
   out.push(el("p",{class:"muted",text:r2(total)+" hours planned after breaks, about "+cash(cost)+" in wages."}));
   if(mgr){ const prev=new Date(mon); prev.setDate(prev.getDate()-7); const pk=dayKey(prev);
     if(S.rota[pk]&&!S.rota[wk]) out.push(el("div",{class:"bar"},el("button",{class:"btn ghost",type:"button",text:"Copy last week’s rota",onclick:async()=>{ if(await saveDoc("rota",wk,{week:wk,shifts:JSON.parse(JSON.stringify(S.rota[pk].shifts||{}))})) toast("Copied"); }}))); }
@@ -1302,7 +1308,7 @@ function alerts(){
   if(S.me&&S.me.prices){ const np=S.ingredients.filter(i=>i.review&&!(i.packCost>0)).length; if(np) add("warn",n(np,"ingredient needs","ingredients need")+" a price from you.","menu","ingredients","noprice"); }
   More.alerts(add,n);
   const ow=Object.keys(S.orders).filter(k=>!S.orders[k].received).length; if(ow) add("warn",n(ow,"order hasn’t","orders haven’t")+" been checked in yet.","stock","sunday");
-  const low=orderLines().length; if(low) add("warn",n(low,"stock item is","stock items are")+" below the top-up level.","stock","orders");
+  const low=sees("order")?orderLines().length:0; if(low) add("warn",n(low,"stock item is","stock items are")+" below the top-up level.","stock","orders");
   const thin=costs()?S.recipes.filter(r=>{const g=gpOf(r); return onMenu(r)&&g!=null&&g<tgtOf(r)-0.05;}).length:0; if(thin) add("warn",n(thin,"menu item is","menu items are")+" well under the profit target.","menu","menugp");
   return a.sort((p,q)=>(p[0]==="fail"?0:1)-(q[0]==="fail"?0:1));
 }
@@ -1596,6 +1602,7 @@ function homeTeam(){
     el("div",{class:"head"},el("h2",{text:"Your next shifts"}),TIMEOFF&&btnTo("Ask for time off",leaveDlg)),el("div",{class:"sheet"},mine.length?mine.map(([k,s])=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:k===today()?"Today":longDate(k)}),shiftAreas(s)&&el("div",{class:"small muted",text:shiftAreas(s)})),el("span",{class:"num",text:s.s+" to "+s.e}))):Art.row("art-bench","No shifts on the rota for the next 7 days."))];
 }
 function viewHome(){
+  if(Dash.on()&&!Day.on()) return Dash.page();
   if(lvl()>=2&&Day.on()) return Day.page();
   const h=new Date().getHours(), v={D:homeDirector,M:homeManager,C:homeChef,K:homeTeam,T:homeTeam}[role()]();
   return [el("div",{class:"hello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),el("div",{class:"muted",text:longDate(today())}),lvl()>=2&&el("p",{class:"dayline",text:Fam.first()?"At the café: "+dayLine().replace(/^N/,"n"):dayLine()}),Quote.home()),Quote.daily(),Fam.first()&&Fam.card(),StaffOn.card(),lvl()>=2&&Day.bar(),lvl()>=2&&Cal.late(),lvl()>=2&&Fridges.hint(),SignOff.half(),...More.unread(),...v];
@@ -1648,10 +1655,8 @@ function viewSetup(){
   const gp=el("input",{type:"text",inputmode:"numeric",value:String(S.settings.targetGP||70)}), lt=el("input",{type:"text",inputmode:"numeric",value:String(S.settings.labourTarget||30)}), wst=el("input",{type:"text",inputmode:"decimal",value:String(S.settings.wastage!=null?S.settings.wastage:5)}), vat=el("input",{type:"checkbox",checked:vatOn()});
   out.push(el("h2",{text:"Targets"}),el("div",{class:"two"},field("Gross profit target, %",gp),field("Wages target, % of sales",lt)),field("Wastage allowance added to recipe costs, %",wst),el("label",{class:"c"},vat,"We’re VAT registered"),
     el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Save targets",onclick:async()=>{ if(badFig([gp,"profit target"],[lt,"wages target"],[wst,"wastage"])) return; if(await saveDoc("settings","main",{targetGP:Math.min(95,Math.max(1,num(gp.value)||70)),labourTarget:Math.min(95,Math.max(1,num(lt.value)||30)),wastage:Math.min(50,Math.max(0,num(wst.value)==null?5:num(wst.value))),vat:vat.checked})) toast("Targets saved"); }})));
-  const cc=el("input",{type:"checkbox",checked:S.settings.chefCosts!==false});
   out.push(el("h2",{text:"Who sees money"}),el("p",{class:"muted",text:"Sales, wages and profit are for directors only. Managers count the cash drawer each day but never see card sales."}),
-    el("label",{class:"c"},cc,"Chefs can see what ingredients and dishes cost, and menu prices"),
-    el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Save who sees money",onclick:async()=>{ if(await saveDoc("settings","main",{chefCosts:cc.checked})) toast("Saved"); }})));
+    el("p",{class:"muted",text:"What food costs, and menu prices, can be switched on or off for each person under “Who sees what”."+(Sees.may()?"":" Only the owner who looks after HQ can change that.")}),Sees.may()&&el("div",{class:"bar"},btnTo("Open Who sees what",Sees.home)));
   if(S.me.prices){ const D=S.team.filter(m=>m.role==="Director"), now=S.settings.priceBy||[], ids=D.some(m=>now.includes(m.id))?now:D.map(m=>m.id), box=D.map(m=>[m,el("input",{type:"checkbox",checked:ids.includes(m.id)})]);
     out.push(el("h2",{text:"Who can change ingredient prices"}),el("p",{class:"muted",text:"Everyone else can add and adapt dishes, and add a new ingredient without a price."}),el("div",{class:"chips"},box.map(x=>el("label",{class:"c"},x[1],x[0].name))),
       el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Save who can change prices",onclick:async()=>{ const L=box.filter(x=>x[1].checked).map(x=>x[0].id); if(!L.length){toast("Tick at least one person."); return;} if(await saveDoc("settings","main",{priceBy:L})) toast("Saved"); }}))); }
@@ -1672,12 +1677,12 @@ function viewSetup(){
   const ut=()=>el("select",null,Object.keys(UNIT_TYPES).map(k=>el("option",{value:k,text:UNIT_TYPES[k]})));
   out.push(el("h2",{text:"Fridges, freezers and hot holding"}),el("div",{class:"sheet"},S.units.length?S.units.map(u=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:u.name}),el("div",{class:"small muted",text:UNIT_TYPES[u.type]})),rm("units",u,u.name))):el("div",{class:"empty",text:"Add each one by the name staff call it, like “Counter fridge” or “Cake display”."})),
     el("div",{class:"bar"},el("button",{class:"btn",type:"button",text:"Add equipment",onclick:()=>{const t=ut(); addDlg("Add equipment","Name",{label:"Type",node:t},n=>saveDoc("units",null,{name:n,type:t.value}));}})));
-  if(Lists.may()) out.push(el("h2",{text:"Checklists"}),el("p",{class:"muted",text:"The jobs and questions on each list have a page of their own."}),el("div",{class:"bar"},btnTo("Edit the checklists",()=>go("kitchen","lists"),true)),...Lists.parts());
+  if(Lists.may()) out.push(el("h2",{text:"Checklists"}),el("p",{class:"muted",text:"The jobs and questions on each list have a page of their own."}),el("div",{class:"bar"},btnTo("Edit the checklists",()=>go("kitchen","lists"),true)),...(Sees.may()?[]:Lists.parts()));
   return out;
 }
 
 /* ---------- shell ---------- */
-const VIEWS={kit:()=>Kit.view(),weekdone:()=>WeekSign.view(),hours:()=>Hours.view(),hrhome:()=>Hr.home(),starters:()=>Hr.starters(),absence:()=>Away.view(),home:viewHome,family:()=>Fam.view(),todos:viewTodos,requests:viewRequests,ideas:()=>Ideas.view(),glitches:()=>Glitch.view(),weekcount:()=>Counts.view(),social:()=>Social.view(),weekrep:()=>Week.report(),today:viewToday,prep:()=>Prep.view(),bills:()=>Bills.view(),onmenu:viewOnMenu,roles:viewRoles,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:()=>Cal.problems(),accidents:()=>Accident.view(),lists:()=>Lists.view(),calendar:()=>Cal.view(),leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,calc:()=>Calc.view(),recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,hrdocs:()=>Hr.docs(),training:()=>Hr.training(),learn:()=>Learn.view(),sheets:()=>Hr.sheets(),board:()=>More.board(),gear:()=>More.gear(),plan:()=>More.plan(),tips:()=>More.tips(),holiday:()=>Holiday.view(),overview:viewOverview,sales:viewSales,costs:()=>Costs.view(),records:viewRecords,files:()=>Docs.view(),insure:()=>Insure.view(),setup:viewSetup};
+const VIEWS={area:()=>Areas.view(),kit:()=>Kit.view(),weekdone:()=>WeekSign.view(),hours:()=>Hours.view(),hrhome:()=>Hr.home(),starters:()=>Hr.starters(),absence:()=>Away.view(),home:viewHome,family:()=>Fam.view(),todos:viewTodos,requests:viewRequests,ideas:()=>Ideas.view(),glitches:()=>Glitch.view(),weekcount:()=>Counts.view(),social:()=>Social.view(),weekrep:()=>Week.report(),today:viewToday,prep:()=>Prep.view(),bills:()=>Bills.view(),onmenu:viewOnMenu,roles:viewRoles,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:()=>Cal.problems(),accidents:()=>Accident.view(),lists:()=>Lists.view(),calendar:()=>Cal.view(),leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,calc:()=>Calc.view(),recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,hrdocs:()=>Hr.docs(),training:()=>Hr.training(),learn:()=>Learn.view(),sheets:()=>Hr.sheets(),board:()=>More.board(),gear:()=>More.gear(),plan:()=>More.plan(),tips:()=>More.tips(),holiday:()=>Holiday.view(),overview:viewOverview,sales:viewSales,costs:()=>Costs.view(),records:viewRecords,files:()=>Docs.view(),insure:()=>Insure.view(),setup:()=>Sees.at()?Sees.view():Areas.live()?Areas.setup(viewSetup()):viewSetup()};
 function go(group,tab,cat){ guard(()=>{ if(tab==="today") S.ck=cat==="temps"?{page:"list",day:today(),list:"temps"}:{page:"week"}; go2(group,tab,tab==="today"?"":cat); }); }
 function go2(group,tab,cat){S.group=group; S.tab=tab; S.q=""; S.cat=cat||""; S.sup=""; render(); window.scrollTo(0,0);}
 function render(soft){
@@ -1686,7 +1691,7 @@ function render(soft){
   const groups=NAV.map(g=>[g[0],g[1],g[2].filter(mayOpen)]).filter(g=>g[2].length);
   let g=groups.find(x=>x[0]===S.group)||groups[0]; if(!g[2].some(t=>t[0]===S.tab)){ S.group=g[0]; S.tab=g[2][0][0]; }
   SignOff.bar(); const ae=(typeof Urgent!=="undefined"&&Urgent.under())||document.activeElement; /* an urgent notice in front doesn’t mean they had finished typing */ if(soft&&ae&&ae.closest&&ae.closest("#main")&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)&&ae.type!=="checkbox") return;
-  if(soft&&(S.signing||(soft==="bg"&&How.hold()))) return;
+  if(soft&&(S.signing||Dash.busy()||(soft==="bg"&&How.hold()))) return;
   calcCache=new Map(); if(soft&&!S.gate&&RecipePage.shown()) return; /* never redraw a recipe someone is typing in */
   document.body.dataset.group=S.group;
   Menu.draw(); $("tabs").prepend(el("button",{class:"bird",type:"button",tabindex:"-1","aria-hidden":"true",onclick:goHome}));
@@ -1703,7 +1708,7 @@ function render(soft){
   const v=S.gate?viewGate():RecipePage.view()||Simple.view()||VIEWS[S.tab]();
   const y=window.scrollY; const unfolded=[...document.querySelectorAll("#main details[data-k]")].map(d=>[d.dataset.k,d.open]); $("main").replaceChildren(...[out,v,w&&!S.gate?Look.foot():null].flat(4).filter(Boolean)); window.scrollTo(0,y);
   document.querySelectorAll("#main details[data-k]").forEach(d=>{ const o=unfolded.find(x=>x[0]===d.dataset.k); if(o) d.open=o[1]; }); /* what was folded open stays open */
-  Kit.back(); How.put(); Art.top(); if(typeof Stay!=="undefined") Stay.put();
+  Areas.back(); Kit.back(); Dash.drawn(); How.put(); Art.top(); if(typeof Stay!=="undefined") Stay.put();
 }
 $("whoBtn").addEventListener("click",()=>guard(()=>pickWho()));
 const goHome=()=>{ Day.reset(); if(Simple.on()&&S.me) Simple.home(); else go(S.me?"home":"kitchen",S.me?"home":"today"); };
@@ -1723,7 +1728,7 @@ const Hub=(()=>{
   async function post(body){
     /* Plain text and no cookies: this is what lets a page on our own address talk to Google Apps Script. */
     const c=new AbortController(), t=setTimeout(()=>c.abort(),body.do==="practice"?240000:/^file(Add|Get)$/.test(body.do)?150000:45000);
-    try{ const r=await fetch(window.TBN_API,{method:"POST",body:JSON.stringify(Object.assign({device:device},S.practice?{practice:true,as:S.as||undefined}:S.view?{view:S.view.id}:null,body)),credentials:"omit",redirect:"follow",signal:c.signal}); if(!r.ok) throw new Error("http "+r.status); return JSON.parse(await r.text()); }
+    try{ const r=await fetch(window.TBN_API,{method:"POST",body:JSON.stringify(Object.assign({device:device,trust:TwoStep.all()},S.practice?{practice:true,as:S.as||undefined}:S.view?{view:S.view.id}:null,body)),credentials:"omit",redirect:"follow",signal:c.signal}); if(!r.ok) throw new Error("http "+r.status); return JSON.parse(await r.text()); }
     finally{ clearTimeout(t); }
   }
   /* Checks and readings wait on this device until they are saved, even if HQ is closed. Nothing about money is kept, and nor is a sign-in that could show it. */
@@ -1734,10 +1739,11 @@ const Hub=(()=>{
   const live=()=>queue.filter(q=>q.session); const noNet=()=>{ const L=live(); return "No connection. "+(!L.length?"Try again in a moment.":L.every(keep)?"It will save when the connection is back.":"Keep HQ open and it will save when the connection is back."); };
   function take(r){
     if(!r.data) return;
-    if(r.me&&S.me){ if(r.me.role!==S.me.role||r.me.costs!==S.me.costs||r.me.cash!==S.me.cash) forget(); if(!r.me.fam) S.family={}; S.me=r.me; }
-    revs=r.revs; S.mayNote="feedback" in r.revs&&(!!S.view||!(S.me&&S.me.look)); S.mayView=!!r.mayView; S.figPin=!!r.figPin; if(r.practiceMade!=null) S.practiceMade=r.practiceMade; S.backup=r.backup||null; S.hrDown=r.hrDown||""; S.hrUrl=r.hrUrl||"";
+    if(r.me&&S.me){ if(r.me.role!==S.me.role||r.me.costs!==S.me.costs||r.me.cash!==S.me.cash||JSON.stringify(r.me.sees)!==JSON.stringify(S.me.sees)) forget(); if(!r.me.fam) S.family={}; S.me=r.me; }
+    revs=r.revs; S.mayNote="feedback" in r.revs&&(!!S.view||!(S.me&&S.me.look)); S.mayView=!!r.mayView; S.figPin=!!r.figPin; S.two=r.two||null; if(r.practiceMade!=null) S.practiceMade=r.practiceMade; S.backup=r.backup||null; S.hrDown=r.hrDown||""; S.hrUrl=r.hrUrl||"";
     for(const c of SLIST) if(r.data[c]) S[c]=Object.keys(r.data[c]).map(id=>Object.assign({id:id},r.data[c][id])).sort((a,b)=>c==="checks"||c==="units"?0:(a.name||a.text||"").localeCompare(b.name||b.text||"")); /* checks and fridges stay in the order of the sheet */
     for(const c in SMAP) if(r.data[c]) S[c]=older&&(c==="days"||c==="deliveries")?Object.assign({},older[c],r.data[c]):r.data[c];
+    if(S.me) for(const c in SMAP) if(!(c in r.revs)&&!r.data[c]&&S[c]) S[c]=c==="banking"?null:{}; /* a tab this person isn’t sent never stays from whoever was here before */
     if(r.data.settings){ S.settings=r.data.settings.main||{}; S.prepSheet=r.data.settings.prepsheet||null; S.costImport=r.data.settings.costingImport||null; }
     if(r.data.recipes){ S.archived=S.recipes.filter(Arch.is); S.recipes=S.recipes.filter(x=>!Arch.is(x)); }
     S.imap=new Map(S.ingredients.map(i=>[i.id,i])); S.rmap=new Map(S.recipes.concat(S.archived).map(x=>[x.id,x])); calcCache=new Map();
@@ -1765,9 +1771,9 @@ const Hub=(()=>{
   async function ask(body){ const mine=epoch; try{ const r=await post(Object.assign({session:session},body)); if(mine!==epoch) return null; online(true); return problem(r)?null:r; }catch(e){ toast(noNet()); return null; } }
   async function login(m,pin,more){ /* more: the welcome page signs in with its code and details as well */
     const known=S.me?null:revs, mine=++epoch;
-    let r; try{ r=await post(Object.assign({do:"login",id:m.id,pin:pin,known:known},more)); }catch(e){ online(false); toast(more?"No connection. Try again in a moment.":Kept.SORRY); return false; }
-    if(mine!==epoch) return false; if(!r.ok){ if(r.code==="device") problem(r); else { toast(r.message); if(r.code==="hello") sync(); /* this device hadn’t heard yet */ } return false; }
-    if(S.me&&S.me.id!==r.me.id) forget(); S.avoid.clear(); ViewAs.set(null); session=r.session; S.me=r.me; S.figs=false; FigPin.end(); queue.forEach(q=>{ if(!q.session&&q.by.id===r.me.id) q.session=session; }); S.gate=null; take(r); keepQ(); run(); return true;
+    let r; try{ r=await post(Object.assign({do:"login",id:m.id,name:m.id?undefined:m.name,pin:pin,known:known,ticket:TwoStep.waiting(m)},more)); }catch(e){ online(false); toast(more?"No connection. Try again in a moment.":Kept.SORRY); return false; }
+    if(mine!==epoch) return false; if(!r.ok){ if(r.code==="second") return more&&more.again?r:TwoStep.step(m,pin,r); if(r.code==="device") problem(r); else { toast(r.message); if(r.code==="hello") sync(); /* this device hadn’t heard yet */ } return false; }
+    if(S.me&&S.me.id!==r.me.id) forget(); S.avoid.clear(); ViewAs.set(null); session=r.session; TwoStep.keep(r.me.id,r); S.me=r.me; S.figs=false; FigPin.end(); queue.forEach(q=>{ if(!q.session&&q.by.id===r.me.id) q.session=session; }); S.gate=null; take(r); keepQ(); run(); return true;
   }
   /* What one customer can’t have is never left on for the next person, whether HQ was locked, signed itself out or somebody else signed in */
   function wipe(){ epoch++; forget(); S.avoid.clear(); RecipePage.drop(); S.algchanges={}; S.ingredients=[]; S.recipes=[]; S.archived=[]; S.imap=new Map(); S.rmap=new Map(); S.gate="loading"; }
@@ -1795,7 +1801,7 @@ const Hub=(()=>{
         batch.forEach(q=>{ if(Object.hasOwn(KEEP,q.op.op)&&(r.code==="session"||r.code==="device")){ q.session=null; q.res({ok:true,held:true}); q.res=late(q); } else { queue.splice(queue.indexOf(q),1); q.res({ok:false,message:r.message}); } });
         keepQ(); if(r.code==="device"||mineNow()) problem(r); render("bg"); continue; }
       batch.forEach(q=>queue.splice(queue.indexOf(q),1)); keepQ();
-      const held=r.results.some(x=>x&&x.waits); if(held&&r.revs) delete r.revs.todos; /* a job drawn in its new place before it was approved is put back by the next look at the server */
+      const held=r.results.some(x=>x&&x.waits); if(held&&r.revs) r.revs.todos=""; /* a job drawn in its new place before it was approved is put back by the next look at the server */
       if(mineNow()) take(r); if(held){ Waits.sent(); setTimeout(sync,0); } batch.forEach((q,i)=>q.res(r.results[i]||{ok:false}));
     }
     running=false; status(); if(S.gate==="loading") sync(); render("bg"); /* a load that came back while something was saving was thrown away, so ask again */
@@ -1817,8 +1823,13 @@ const Hub=(()=>{
     if(running){ toast("Still saving. Try again in a moment."); return false; } const mine=++epoch, was=session; let r; try{ r=await post({do:"pinSet",session:was,old:old,pin:pin}); }catch(e){ toast("No connection. Try again in a moment."); return false; }
     if(mine!==epoch) return false; epoch++; online(true); if(problem(r)) return false; session=r.session; queue.forEach(q=>{ if(q.session===was) q.session=session; }); sync(); return true;
   }
+  /* The email code: turning it on or off ends every older sign-in, so this device takes the new one it is sent */
+  async function renew(body){
+    if(running){ toast("Still saving. Try again in a moment."); return null; } const mine=++epoch, was=session; let r; try{ r=await post(Object.assign({session:was},body)); }catch(e){ toast("No connection. Try again in a moment."); return null; }
+    if(mine!==epoch) return null; epoch++; online(true); if(problem(r)) return null; session=r.session; queue.forEach(q=>{ if(q.session===was) q.session=session; }); S.two=r.two||null; sync(); return r;
+  }
   async function newCode(){ const r=await ask({do:"newCafeCode"}); if(!r) return null; Kept.drop(); device=r.device; store.set("tbn-device",device); return r.code; }
-  return {save,login,newPin,lock,swap,sync,ask,docs,history,hello,enter,newCode,busyBtn:null,covers:k=>!!(older&&older.since<=k),waiting:()=>live().length,held:()=>queue.filter(q=>!q.session),word:q=>(q.op.data&&q.op.data.label)||KEEP[q.op.op].toLowerCase(),lost:()=>lost,found:()=>{ lost=[]; render(); },discard:()=>{ if(S.view){ toast(ViewAs.WHY()); return; } queue=queue.filter(q=>q.session); keepQ(); sync(); render(); }};
+  return {save,login,newPin,renew,lock,swap,sync,ask,docs,history,hello,enter,newCode,busyBtn:null,covers:k=>!!(older&&older.since<=k),waiting:()=>live().length,held:()=>queue.filter(q=>!q.session),word:q=>(q.op.data&&q.op.data.label)||KEEP[q.op.op].toLowerCase(),lost:()=>lost,found:()=>{ lost=[]; render(); },discard:()=>{ if(S.view){ toast(ViewAs.WHY()); return; } queue=queue.filter(q=>q.session); keepQ(); sync(); render(); }};
 })();
 function codeDlg(code){ const t=el("input",{type:"text",readonly:true,value:code,"aria-label":"Café code"}); openDlg("Your café code",[el("p",{text:"Every phone or tablet needs this once. Write it down now, because it won’t be shown again. If you lose it, make a new one in Set-up."}),t],[el("button",{class:"btn",type:"button",text:"Copy it",onclick:async()=>{ try{await navigator.clipboard.writeText(code); toast("Copied");}catch(e){t.select();} }}),el("button",{class:"btn ghost",type:"button",text:"I’ve got it",onclick:closeDlg})]); }
 function gateBtn(label,fn){ const b=el("button",{class:"btn",type:"button",text:label}); b.addEventListener("click",async()=>{ b.disabled=true; try{await fn();}finally{b.disabled=false;} }); return b; }

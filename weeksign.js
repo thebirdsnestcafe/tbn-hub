@@ -32,7 +32,7 @@ const WeekSign=(()=>{
 
   /* ---------- the page ---------- */
   function open(r,F,start){
-    if(r.id==="stock") return F.hit?Counts.see(F.hit.id):Counts.open(F.sat.id);
+    if(r.id==="stock"&&!sees("counts")) return toast("The stock count isn’t switched on for you, so ask whoever does it."); if(r.id==="stock") return F.hit?Counts.see(F.hit.id):Counts.open(F.sat.id);
     if(r.id==="weekly"||r.id==="fix"){ const n=$("wk-"+r.id); if(n) n.scrollIntoView({block:"start",behavior:"smooth"}); return; }
     if(r.id==="delivery"){ const h=SignOff.halves().find(d=>d.day>=start&&d.day<=addDays(start,6)); return h?ck({page:"delivery",id:h.id}):openDay(list(S.deliveries).filter(d=>!d.done).map(d=>dayAt(d.at)).find(k=>k>=start&&k<=addDays(start,6))||start); }
     if(r.id==="deep"){ const now=start===monday(); return now&&canFill(today())?openList(today(),"deep"):openWeek(); }
@@ -62,15 +62,15 @@ const WeekSign=(()=>{
       answers:()=>[{id:"wwhy",d:g.why.trim()},{id:"stock",d:g.stock.trim()},{id:"notes",d:g.notes.trim()}],done:()=>{ D=null; delete last[Dev.mode()+start]; },failed:()=>{ g.ask=true; render(); }}); g.sig=S.sig&&S.sig.id==="week-"+start?S.sig:null;
     return out.concat(el("h2",{text:"Sign off the week"}),
       needWhy?el("div",{class:"q"},el("h3",{text:"Not finished: "+(L.why.map(r=>r.t.toLowerCase()).join(", ")||"see the message from HQ")}),el("p",{class:"small muted",text:"Tap it in the list above to finish it. If it really can’t be done, say why."}),box("Why can’t it be finished?","why",g)):[],
-      L.stock?el("div",{class:"q"},el("h3",{text:"The Saturday stock count hasn’t been sent"}),el("div",{class:"bar"},btnTo("Do the count now",()=>Counts.open(F.sat.id))),box("Or say why it wasn’t done","stock",g)):[],
+      L.stock?el("div",{class:"q"},el("h3",{text:"The Saturday stock count hasn’t been sent"}),sees("counts")&&el("div",{class:"bar"},btnTo("Do the count now",()=>Counts.open(F.sat.id))),box("Or say why it wasn’t done","stock",g)):[],
       f[0],el("div",{class:"q"},box("Notes about the week, if you have any","notes",g,"Such as: quiet Tuesday, nearly out of takeaway cups"),el("p",{class:"small muted",text:"Only managers and directors can read this."})),f.slice(1)).flat().filter(Boolean);
   }
   const said=(so,id)=>(Array.isArray(so.answers)?so.answers:[]).find(a=>a&&a.id===id)||{}, text=(so,id)=>said(so,id).d||"";
 
   /* ---------- on the home page: from Saturday until the week is signed, and for a director a line to say it was ---------- */
-  const late=()=>boss()&&!!lateOne();
+  const late=()=>sees("weekdone")&&!!lateOne();
   function card(){
-    if(!S.me||!boss()) return null; const old=lateOne(), s=old||monday(), so=signed(s), w=wday(today());
+    if(!S.me||!sees("weekdone")) return null; const old=lateOne(), s=old||monday(), so=signed(s), w=wday(today());
     if(so) return lvl()>=2&&w>=6?el("section",{class:"card"},ckRow(dotOf(true,true),"This week is signed off","By "+first(so.by)+", "+shortDate(dayAt(so.at))+" at "+time(so.at),()=>go("kitchen","weekdone",s))):null;
     if(!old&&!ready(s)) return null; const L=facts(s).L; if(!L.used) return null;
     return el("section",{class:"card"},ckRow(dotOf(false,true),old?"Last week isn’t signed off yet":"Finish the week",L.done+" of "+L.total+" finished. Tap to see what’s left and sign it off",()=>go("kitchen","weekdone",s)));

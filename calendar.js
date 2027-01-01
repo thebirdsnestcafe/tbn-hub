@@ -8,10 +8,11 @@ const Cal=(()=>{
   /* ---------- the first day HQ was used, and old problems still open ---------- */
   let facts=null, asking=false, failed=0, user="", lost=""; /* failed: when HQ last couldn't be asked. lost: the older days that couldn't be fetched */
   const whose=()=>(S.practice?"p":"")+(S.me?S.me.id:"");
-  const mine=()=>facts&&lvl()>=1&&facts.id===whose()?facts:null;
+  const mine=()=>facts&&old()&&facts.id===whose()?facts:null;
   /* The next person on this device starts afresh */
   function me(){ if(user===whose()) return; user=whose(); facts=null; failed=0; lost=""; back=35; month=""; lowest=""; }
-  function need(){ me(); if(lvl()<1||asking||Date.now()-failed<60000||(mine()&&mine().src===S.days)) return; asking=true; const id=whose(), src=S.days;
+  const old=()=>lvl()>=1||sees("eho")||sees("weekdone"); /* who may be sent older days */
+  function need(){ me(); if(!old()||asking||Date.now()-failed<60000||(mine()&&mine().src===S.days)) return; asking=true; const id=whose(), src=S.days;
     Hub.ask({do:"safety"}).then(r=>{ asking=false; if(id!==whose()) return; if(r){ failed=0; facts={id:id,src:src,first:r.first,old:r.old||{}}; if(src===S.days&&stale()) return fresh(); } else failed=Date.now(); if(["calendar","log"].includes(S.tab)) render("bg"); }); }
   /* Older days are only fetched once, so when an old problem has been sorted since, they are fetched again. */
   let lowest="";

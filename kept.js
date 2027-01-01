@@ -9,7 +9,7 @@ const Kept=(()=>{
   const drop=()=>{ try{ localStorage.removeItem(KEY); }catch(e){} };
   function keep(){
     from=0; up=false; if(S.practice||S.as||S.view) return;
-    const dishes=allergenItems().map(d=>({n:d.name,s:Alg.secOf(d),c:d.contains,m:d.may,ok:d.checked===true,w:d.waits.length>0,note:!!String(d.notes||"").trim()})), names=StaffOn.inHQ().map(m=>({n:m.name.trim().split(/\s+/)[0],g:Who.of(m)}));
+    const dishes=allergenItems().map(d=>({n:d.name,s:Alg.secOf(d),c:d.contains,m:d.may,ok:d.checked===true,w:d.waits.length>0,note:!!String(d.notes||"").trim()})), names=StaffOn.inHQ().filter(TwoStep.shown).map(m=>({n:m.name.trim().split(/\s+/)[0],g:Who.of(m)}));
     try{ localStorage.setItem(KEY,JSON.stringify({v:V,at:Date.now(),dishes,names})); }catch(e){ drop(); } /* no room: better nothing than an old list */
   }
   const when=at=>new Date(at).toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})+", "+time(at);

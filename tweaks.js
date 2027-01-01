@@ -5,7 +5,7 @@
 const Tweak=(()=>{
   const KIND={method:["How it’s made","A new method, or how to plate it"],recipe:["What goes in it","Add, take out or change an amount"],allergens:["Allergens","Something missing, or that shouldn’t be there"],spice:["Spicy or not","Say if it’s spicy"],other:["Something else","Name, price, storage or anything else"],new:["New dish",""]};
   const first=n=>String(n||"").split(" ")[0], boss=()=>(S.me&&S.me.priceNames)||"A director", locked=()=>!!(S.me&&S.me.look);
-  const mayAnswer=()=>!!(S.me&&S.me.prices)&&!locked(), maySend=()=>lvl()>=1&&!(S.me&&S.me.prices)&&(!locked()||Look.asks());
+  const mayAnswer=()=>!!(S.me&&S.me.prices)&&!locked(), maySend=()=>lvl()>=1&&sees("recipes")&&!(S.me&&S.me.prices)&&(!locked()||Look.asks());
   const all=()=>Object.keys(S.tweaks||{}).map(id=>Object.assign({id:id},S.tweaks[id])).filter(x=>x.kind==="new"||recById(x.item)), waiting=()=>all().filter(x=>x.status==="waiting").sort((a,b)=>a.at-b.at);
   const stamp=ms=>shortDate(dayKey(new Date(ms)))+", "+time(ms), names=L=>(L||[]).map(aName).join(", ");
   /* which answers this person has already looked at, on this device */

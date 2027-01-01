@@ -34,5 +34,5 @@ const ViewAs=(()=>{
   const row=()=>S.mayView&&who()&&!S.view&&!S.practice&&!S.gate?el("button",{class:"row viewrow",type:"button",onclick:open},el("span",{class:"grow label",text:"View as somebody else"}),el("span",{class:"small muted",text:"No PIN needed"}),el("span",{class:"chev","aria-hidden":"true",text:"›"})):null;
   /* The strip along the top, on every page while it is on */
   const strip=()=>S.view?el("div",{class:"prac seeing",role:"status"},el("b",{text:"Viewing as "+first(S.view.name)}),el("span",{class:"grow",text:"Nothing you press is saved."}),!S.gate&&el("button",{class:"btn ghost",type:"button",text:"Someone else",onclick:()=>guard(open)}),el("button",{class:"btn",type:"button",text:"Back to me",onclick:back})):null;
-  return {on,set,open,row,strip,back,WHY};
+  return {on,set,as,open,row,strip,back,WHY};
 })();

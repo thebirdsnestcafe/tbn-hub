@@ -23,22 +23,22 @@ const Menu=(()=>{
   /* What fits along the bottom of a phone, in the menu's own order. “kit” is the Kitchen page in kit.js, which holds the kitchen's pages. Only a phone's bar has it: wider screens list those pages themselves. */
   const PHONE={D:["home","checks","kit","todos","more"],T:["home","checks","kit","more"],K:["home","checks","kit","more"],C:["home","checks","kit","more"],M:["home","checks","kit","hrhome","more"],"-":["home","allergens"]};
   /* The menu's own words, where the page's title is too long or means something else on its own */
-  const NAME={home:"Dashboard",checks:"Checks and temps",more:"More",today:"This week’s checks",weekdone:"Finish the week",recipes:"Menu",count:"Stock",weekcount:"Stock counts",hrhome:"HR",records:"EHO inspection",bills:"Invoices",overview:"Overview",people:"Staff profiles",setup:"Settings",ideas:"Suggest",glitches:"Glitches"};
+  const NAME={sunday:"Orders",home:"Dashboard",checks:"Checks and temps",more:"More",today:"This week’s checks",weekdone:"Finish the week",recipes:"Menu",count:"Stock",weekcount:"Stock counts",hrhome:"HR",records:"EHO inspection",bills:"Invoices",overview:"Overview",people:"Staff profiles",setup:"Settings",ideas:"Suggest",glitches:"Glitches"};
 
   const TOP={recipes:"Recipes",count:"Stock count",hrhome:"HR",rota:"Rota"};
 
   const pages=()=>{ const m={}; NAV.forEach(g=>g[2].filter(mayOpen).forEach(t=>{ m[t[0]]={id:t[0],group:g[0],title:t[1]}; })); if(S.me&&S.me.look) delete m.ideas; return m; };
   const list=x=>Array.isArray(x)?x:[x], plain=()=>Simple.on(), at=()=>Simple.where(), wide=()=>matchMedia("(min-width:68.75rem)").matches;
-  const nameOf=(id,P)=>id==="learn"&&!boss()?"Your training":id==="board"&&!partOn("board")?"Urgent notice":id==="recipes"&&!plain()?"Menu and recipes":NAME[id]||(P[id]?P[id].title:id);
+  const nameOf=(id,P)=>id==="learn"&&!sees("learn")?"Your training":id==="board"&&!partOn("board")?"Urgent notice":id==="recipes"&&!plain()?"Menu and recipes":NAME[id]||(P[id]?P[id].title:id);
   function open(id,P){
     if(id==="home") return S.me?plain()?Simple.home():go("home","home"):go("kitchen","today");
     if(id==="checks") return plain()?Simple.checks():openDay(today());
-    if(id==="more") return plain()?Simple.more():sheet();
+    if(id==="more") return plain()?Simple.more():Areas.live()?Areas.open(""):sheet();
     return plain()?Simple.open(id):go(P[id].group,id);
   }
   /* The menu for whoever is signed in, with only the pages they have: [{key, name, items:[{id, name, tabs}]}] */
   function build(){
-    const P=pages(), simple=plain(), seen=new Set(["home","kit"]), here=id=>id==="home"||(id==="checks"&&!!S.me)||(id==="more"&&simple&&!!S.me)||!!P[id];
+    const P=pages(), simple=plain(), seen=new Set(["home","kit","area"]), here=id=>id==="home"||(id==="checks"&&!!S.me)||(id==="more"&&simple&&!!S.me)||!!P[id];
     const L=(simple?STAFF[role()]:BOSS).map(([key,name,items])=>({key,name,items:items.map(x=>[list(x)[0],list(x).filter(here)]).filter(x=>x[1].length).map(([lead,x])=>{ x.forEach(id=>seen.add(id)); return {id:x[0],icon:lead,name:nameOf(x.length>1?lead:x[0],P),tabs:x}; }) /* a line keeps its name and icon when its first page is one this person hasn't got */}));
     if(!simple){ if(P.calendar&&P.today){ const s=L.find(g=>g.key==="safety"), a=s.items.find(i=>i.id==="calendar"), b=s.items.findIndex(i=>i.id==="today"); s.items.splice(b,1); a.tabs=["calendar","today"]; } /* the calendar is the way in to the weeks */
       Object.keys(P).filter(id=>!seen.has(id)).forEach(id=>L.find(g=>g.key===HOLDS[P[id].group]||g.key==="end").items.push({id,icon:id,name:nameOf(id,P),tabs:[id]})); }
@@ -46,7 +46,7 @@ const Menu=(()=>{
   }
   /* Which line of the menu the page on screen belongs to */
   function current(M){
-    if(Kit.on()) return "kit";
+    if(Kit.on()) return "kit"; if(!plain()&&S.tab==="area") return "more";
     if(plain()){ const w=at(); if(w) return w; const t=Simple.under(S.tab), ids=M.groups.flatMap(g=>g.items.map(i=>i.id)); return ids.includes(t)?t:"more"; }
     if(S.tab==="today"&&S.me&&S.ck.page!=="week"&&S.ck.page!=="review"&&(!S.ck.day||S.ck.day===today())) return "checks";
     if(S.tab==="today"&&!S.me) return "home";
@@ -62,19 +62,19 @@ const Menu=(()=>{
 
   /* ---------- drawing it ---------- */
   function draw(){
-    const M=build(), cur=current(M), inG=M.groups.find(g=>g.items.some(i=>i.id===cur)), curG=inG?inG.key:"", bar=PHONE[plain()||!S.me?role():"D"], nav=$("tabs"), y=nav.scrollTop;
+    const M=build(), cur=current(M), inG=M.groups.find(g=>g.items.some(i=>i.id===cur)), curG=S.tab==="area"?{safety:"safety",order:"stock",team:"team",hr:"team",biz:"biz"}[S.cat]||"":S.tab==="kit"?"kitchen":inG?inG.key:"", bar=PHONE[plain()||!S.me?role():"D"], nav=$("tabs"), y=nav.scrollTop;
     if(curG!==into){ into=curG; shut=""; }
     document.body.dataset.simple=plain()?S.me?"on":"door":""; document.body.dataset.menu=plain()?"staff":"boss";
     const item=i=>el("div",{class:"navg"+(bar.includes(i.id)?" inbar":"")+(i.id===cur?" on":"")},el("button",{type:"button","data-p":i.id,"data-g":i.icon,"aria-current":i.id===cur?"page":null,"aria-label":i.id==="checks"?"Checks and temps":null,onclick:()=>open(i.id,M.P)},el("span",{class:"ic","aria-hidden":"true"}),i.id==="checks"?el("span",null,"Checks",el("span",{class:"rest",text:" and temps"})):i.name));
     const kit=()=>el("div",{class:"navg inbar onphone"+(cur==="kit"?" on":"")},el("button",{type:"button","data-p":"kit","data-g":"kit","aria-current":cur==="kit"?"page":null,onclick:()=>go("kitchen","kit")},el("span",{class:"ic","aria-hidden":"true"}),"Kitchen"));
     const group=g=>{ if(!g.name) return el("div",{class:"navs n-"+g.key},g.items.flatMap(i=>i.id==="checks"&&bar.includes("kit")?[item(i),kit()]:[item(i)])); const o=isOpen(g,curG), id="nav-"+g.key;
       return el("div",{class:"navs"+(o?"":" shut")+(g.key===curG?" in":"")},plain()?el("p",{class:"navh",id:id+"-h",text:g.name}):[el("button",{class:"navh",type:"button","data-k":g.key,"aria-expanded":String(o),"aria-controls":id,onclick:()=>fold(g,curG)},g.name),
-          el("div",{class:"navg rail"+(g.key===curG?" on":"")},el("button",{type:"button","data-g":"g-"+g.key,"aria-haspopup":"dialog","aria-current":g.key===curG?"true":null,onclick:()=>sheet(g.key)},el("span",{class:"ic","aria-hidden":"true"}),g.name))],
+          el("div",{class:"navg rail"+(g.key===curG?" on":"")},el("button",{type:"button","data-g":"g-"+g.key,"aria-haspopup":Areas.live()?null:"dialog","aria-current":g.key===curG?"true":null,onclick:()=>Areas.live()?Areas.open({safety:"safety",kitchen:"kitchen",stock:"order",team:"team",biz:"biz"}[g.key]):sheet(g.key)},el("span",{class:"ic","aria-hidden":"true"}),g.name))],
         el("div",{class:"navl",id,role:"group","aria-label":g.name},g.items.map(item))); };
-    const known=bar.includes(cur), more=!plain()&&S.me&&el("div",{class:"navg inbar onphone"+(known?"":" on")},el("button",{type:"button","data-g":"more","aria-haspopup":"dialog","aria-current":known?null:"true",onclick:()=>sheet()},el("span",{class:"ic","aria-hidden":"true"}),"All pages"));
+    const known=bar.includes(cur), more=!plain()&&S.me&&el("div",{class:"navg inbar onphone"+(known?"":" on")},el("button",{type:"button","data-g":"more","aria-haspopup":Areas.live()?null:"dialog","aria-current":known?null:"true",onclick:()=>Areas.live()?Areas.open(""):sheet()},el("span",{class:"ic","aria-hidden":"true"}),"All pages"));
     nav.classList.toggle("known",known); nav.replaceChildren(...M.groups.map(group),...(more?[more]:[])); nav.scrollTop=y;
     const on=nav.querySelector(".navl [aria-current],.navs>.navg [aria-current]"); if(on&&cur!==seen&&wide()){ const r=on.getBoundingClientRect(), n=nav.getBoundingClientRect(); if(r.bottom>n.bottom-8||r.top<n.top) on.scrollIntoView({block:"nearest"}); } seen=cur;
-    const it=!plain()&&cur!=="checks"&&M.groups.flatMap(g=>g.items).find(i=>i.id===cur);
+    const it=!plain()&&cur!=="checks"&&M.groups.flatMap(g=>g.items).find(i=>i.id===cur||cur==="kit"&&S.tab!=="kit"&&i.tabs.includes(S.tab)); /* on a phone the Kitchen button stands for these, and this row is the way to On the menu, Sub-recipes and the rest */
     $("sub").replaceChildren(...(it&&it.tabs.length>1?it.tabs.map(id=>el("button",{type:"button","data-p":id,"aria-current":id===S.tab?"page":null,text:M.P[id].title,onclick:()=>go(M.P[id].group,id)})):[]));
   }
   let seen="";

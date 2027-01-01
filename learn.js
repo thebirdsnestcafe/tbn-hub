@@ -4,7 +4,7 @@
    The questions, the answers and who is sent whose results are all worked out by the server (menutest.js and lessons.js in src). Nothing here can mark an answer.
    S.cat says which part of the page is open, so moving to another page always comes back to the start: "read:id", "ask:id", "end:id", "lesson:id", or a tab for managers. */
 const Learn=(()=>{
-  const first=n=>String(n||"").split(" ")[0], runs=()=>!!S.me&&boss(), dir=()=>!!S.me&&lvl()>=2&&!S.me.look;
+  const first=n=>String(n||"").split(" ")[0], runs=()=>sees("learn"), dir=()=>!!S.me&&lvl()>=2&&!S.me.look;
   const own=()=>S.me&&(S.training||{})[S.me.id]||{}, swOf=id=>(S.training||{})[id]||{}, num1=(n,a,b)=>n+" "+(n===1?a:b);
   const tests=()=>Object.keys(S.menutests||{}).map(id=>Object.assign({id:id},S.menutests[id])).sort((a,b)=>b.at-a.at), resOf=(t,who)=>(S.menudone||{})[t+"-"+who];
   /* The allergies lesson can be switched on by itself. Everyone who has the full set has it anyway. */

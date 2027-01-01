@@ -29,7 +29,7 @@ const EhoPage=(()=>{
   const WORD={ok:"Ready",warn:"Check",fail:"To sort"};
   function row(x){ return el("div",{class:"row wrap"},el("div",{class:"grow"},el("div",{class:"label",text:x.name}),el("div",{class:"small muted",text:x.say})),el("span",{class:"tag "+x.s,text:WORD[x.s]}),may(x.go[1])&&el("button",{class:"btn "+(x.s==="ok"?"quiet":"ghost"),type:"button","aria-label":x.act+": "+x.name,text:x.act,onclick:()=>go(...x.go)})); }
   function view(){
-    if(lvl()<1) return [el("p",{class:"muted",text:"Ask a chef, manager or director to open this."})];
+    if(!sees("eho")) return [el("p",{class:"muted",text:"Ask a chef, manager or director to open this."})];
     if(forWho!==key()&&!asking&&!failed){ info=null; asking=true; load().finally(()=>{ asking=false; if(S.tab==="records") render("bg"); }); }
     const out=[el("div",{class:"head"},el("h2",{text:"EHO inspection"})),el("p",{class:"muted",text:"If an inspector comes in, start here. Make a pack for any dates, or open a month that’s ready."}),el("div",{class:"bar"},btnTo("Make an inspection pack",()=>Rep.dlg(),true))];
     if(forWho!==key()){ out.push(failed?el("p",{class:"banner"},"The rest of this page couldn’t be loaded. ",btnTo("Try again",()=>{ failed=false; render(); })):el("p",{class:"muted",role:"status",text:"Getting the list…"})); return out; }

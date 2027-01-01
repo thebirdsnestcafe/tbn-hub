@@ -127,3 +127,24 @@ function openPack(pack){
   var two=/^(\d{1,4})\s*[x×]\s*(\d{1,4})\s*[x×]\s*(.+)$/i.exec(p); if(two) return {n:two[1]*two[2],of:two[3]};
   var m=/^(\d{1,4})\s*[x×]\s*(.+)$/i.exec(p)||/^case of (\d{1,4})()$/i.exec(p)||/^(\d{1,4}) (eggs|pack)$/i.exec(p), n=m?+m[1]:0; return n>1?{n:n,of:!m[2]||/^pack$/i.test(m[2])?"singles":m[2]}:null;
 }
+/* ---------- who sees what, person by person ----------
+   Everything the owner can switch for one person, and what is normal for each role: 0 hidden, 1 only look, 2 on. look: it can also be set to "only look".
+   Directors see everything, so they have no switches. Allergens, daily checks, problems, adding to the accident book and urgent notices are always on, and pay, HR files, PINs, sales, costs and profit are always directors only, so none of those are here.
+   Both halves use this list: src/sees.js decides what is sent and saved, web/sees.js draws the switches. */
+var SEES={
+  prep:{g:"Kitchen",n:"Prep sheet",say:"What to make today",M:2,C:2,K:2,T:0},
+  waste:{g:"Kitchen",n:"Waste",say:"Write down what’s thrown away",M:2,C:2,K:2,T:0},
+  weekdone:{g:"Kitchen",n:"Finish the week",say:"The end of week sign-off",M:2,C:0,K:0,T:0},
+  onmenu:{g:"Menu",n:"On the menu",say:"Which dishes are on",look:1,M:0,C:2,K:0,T:0},
+  recipes:{g:"Menu",n:"Recipes",say:"How to make each dish",M:2,C:2,K:0,T:0},
+  ingredients:{g:"Menu",n:"Ingredients",say:"Packs and allergen labels",look:1,M:2,C:2,K:0,T:0},
+  costs:{g:"Menu",n:"What food costs",say:"Costs and prices of dishes and ingredients",M:0,C:2,K:0,T:0},
+  order:{g:"Stock",n:"Orders",say:"Orders, low stock and suppliers",M:2,C:2,K:0,T:0},
+  counts:{g:"Stock",n:"Stock counts",say:"Saturday and Costco counts",M:2,C:0,K:0,T:0},
+  rota:{g:"Team and inspections",n:"Team rota",say:"Everyone’s shifts, never pay",look:1,M:1,C:0,K:0,T:0},
+  learn:{g:"Team and inspections",n:"Staff training",say:"Everyone’s menu tests and lessons",M:2,C:0,K:0,T:0},
+  eho:{g:"Team and inspections",n:"EHO inspection",say:"The records an inspector asks for",M:2,C:2,K:0,T:0}};
+/* st is the main settings. chefCosts is the old switch for every chef, so a café that had turned it off stays that way. */
+function seeNormal(id,role,st){ if(role==="Director") return 2; if(id==="costs"&&role==="Chef"&&st&&st.chefCosts===false) return 0; var x=SEES[id], k=String(role||"Team").charAt(0); return x?x[k]||0:0; }
+/* A level somebody could really be on */
+function seeLevel(id,v){ var x=SEES[id]; return !!x&&(v===0||v===2||(v===1&&!!x.look)); }

@@ -5,10 +5,10 @@
    Numbers being typed stay on this device until they are sent, so a lock or a wrong tap never loses a half-done count.
    S.cat says which part of the page is showing: "" the lists, "do:" counting, "see:" one that was sent, "fix:" correcting it, "edit:" changing a list. Pressing the menu always comes back to the lists. */
 const Counts=(()=>{
-  const PAGE="weekcount", FIX=7*864e5, all=()=>Object.keys(S.counts||{}).map(id=>Object.assign({id:id},S.counts[id])), first=n=>String(n||"").split(" ")[0], looks=()=>!!(S.me&&S.me.look), mine=()=>boss()&&!looks();
+  const PAGE="weekcount", FIX=7*864e5, all=()=>Object.keys(S.counts||{}).map(id=>Object.assign({id:id},S.counts[id])), first=n=>String(n||"").split(" ")[0], looks=()=>!!(S.me&&S.me.look), mine=()=>sees("counts",2)&&!looks();
   const rank=l=>l.id==="cl-sat"?0:l.id==="cl-deli"?2:/^cl-/.test(l.id)?1:3; /* the ready-made lists first */
   const lists=()=>all().filter(d=>d.kind==="list").sort((a,b)=>rank(a)-rank(b)||a.at-b.at), sent=()=>all().filter(d=>d.kind==="count").sort((a,b)=>b.at-a.at), of=list=>sent().filter(c=>c.list===list).reverse(), last=(list,before)=>sent().find(c=>c.list===list&&(!before||c.at<before));
-  const asked=()=>role()==="M"?lists().filter(l=>l.ask):[];
+  const asked=()=>lvl()<2&&sees("counts")?lists().filter(l=>l.ask):[];
   const to=c=>go("stock",PAGE,c), home=()=>to(""), open=id=>to("do:"+id), see=id=>to("see:"+id);
   const day=at=>shortDate(dayKey(new Date(at))), amount=r=>r.q==null?"Not counted":countSaid(r.q,r.u);
 

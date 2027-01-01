@@ -9,7 +9,7 @@ const Prep=(()=>{
   const marked=k=>g=>g.items.some(i=>stateOf(k,i.id)), now=(which,k)=>!sheet()?[]:which==="shops"?sheet().shops:sheet().dishes.filter(g=>PrepMenu.shows(g,k,marked(k))); /* a dish that comes off the menu comes off here too */
   const items=(which,k)=>now(which,k).flatMap(g=>g.items);
   function tally(k,which){ let all=0, done=0; for(const i of items(which||"dishes",k)){ const s=stateOf(k,i.id); if(s) all++; if(s==="done") done++; } return {all,done}; }
-  const WORD={dishes:{"":"",todo:"To do",done:"Done"},shops:{"":"",todo:"To order",done:"Ordered"}}, mayChange=()=>lvl()>=1;
+  const WORD={dishes:{"":"",todo:"To do",done:"Done"},shops:{"":"",todo:"To order",done:"Ordered"}}, mayChange=()=>lvl()>=1&&sees("prep",2);
   const sameDay=k=>k===today()?undefined:k;
 
   /* ---------- marking ---------- */
