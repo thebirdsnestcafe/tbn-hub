@@ -8,7 +8,7 @@ window.Customer=(()=>{
   const newId=()=>[...crypto.getRandomValues(new Uint8Array(10))].map(b=>b.toString(16).padStart(2,"0")).join("");
   const WORD=["","Poor","Not great","OK","Good","Brilliant"];
   async function mount(root,ask,key){
-    const put=(...k)=>root.replaceChildren(el("img",{class:"cu-logo",src:"logo-stack.png",alt:"The Bird’s Nest Café"}),...k), sorry=(t,again)=>put(el("h1",{text:"Sorry"}),el("p",{role:"alert",text:t}),again&&el("button",{class:"cu-go",type:"button",text:"Try again",onclick:again}));
+    const put=(...k)=>root.replaceChildren(el("img",{class:"cu-logo",src:"logo-stack.png",alt:"The Bird’s Nest Café"}),...k.filter(Boolean)), sorry=(t,again)=>put(el("h1",{text:"Sorry"}),el("p",{role:"alert",text:t}),again&&el("button",{class:"cu-go",type:"button",text:"Try again",onclick:again}));
     const NET="We couldn’t connect. Check your signal and try again.";
     async function start(){
       put(el("p",{text:"One moment…"})); let t; try{ t=await ask({do:"cardOpen",key}); }catch(e){ return sorry(NET,start); } if(!t.ok) return sorry(t.message); form(t);
