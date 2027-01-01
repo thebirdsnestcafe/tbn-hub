@@ -4,7 +4,7 @@
    It works by watching what is on the screen, so nothing else has to know about it. Each page, and anything opened in front of a page, gets its own step in the browser's history.
    A step is never followed for a different person: once someone else signs in, or HQ locks, the old steps are passed over. Nothing private is kept in a step, only which page it was. */
 const Back=(()=>{
-  const SUBS=["family","learn","calendar","home","area","setup","hrhome","sunday","pots","onmenu"]; /* pages with pages inside them. Everywhere else S.cat is only a filter */
+  const SUBS=["family","learn","calendar","home","area","setup","hrhome","sunday","pots","onmenu","papers"]; /* pages with pages inside them. Everywhere else S.cat is only a filter */
   const who1=()=>S.me&&!S.gate?S.me.id+"|"+(S.view?1:0)+"|"+(S.practice?1:0):"";
   const place=()=>({hq:1,w:who1(),g:S.group,t:S.tab,c:S.cat||"",k:S.tab==="today"?{page:S.ck.page,day:S.ck.day,list:S.ck.list,id:S.ck.id,close:S.ck.close,from:S.ck.from}:null,s:Simple.on()?Simple.place():null});
   const key=p=>p?JSON.stringify([p.w,p.g,p.t,SUBS.includes(p.t)?p.c:"",p.k||null,p.s||null]):"";

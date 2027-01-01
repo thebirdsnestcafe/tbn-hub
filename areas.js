@@ -5,11 +5,11 @@
    To add a page: put its id in IN below. One that is forgotten shows on All pages or More by itself, so nothing can go missing. */
 const Areas=(()=>{
   const live=()=>!window.TBN_FULL, wide=()=>matchMedia("(min-width:68.75rem)").matches, D=()=>lvl()>=2;
-  const IN={safety:["records","calendar","log","accidents","gear","today","weekdone","plan","lists","files"],order:["night","sunday","count","weekcount","orders","suppliers","bills","prices"],
+  const IN={safety:["records","calendar","log","accidents","gear","today","weekdone","plan","papers","lists","files"],order:["night","sunday","count","weekcount","orders","suppliers","bills","prices"],
     team:["rota","people","holiday","leave","times","hr","todos","learn","hours","roles","requests","board"],hr:["training","starters","absence","learn","sheets","hrdocs"],biz:["overview","sales","costs","pots","menugp","cash","weekrep","tips","reviews","treats","social","insure"]};
   const INFO={safety:["Food safety",()=>D()?"Inspections, problems and accidents":"Inspections, problems, accidents","g-safety","mfsoft"],kitchen:["Kitchen",()=>"Allergens, prep and the menu","kit","mfwarm"],order:["Ordering",()=>"Orders, stock and suppliers","g-stock","mfsand"],team:["Team",()=>D()?"Rota, staff and training":role()==="M"?"Rota, HR and jobs":"Jobs, training and requests","g-team","mfrose"],
     biz:["Business",()=>"Sales, costs and profit","g-biz","mflilac"],setup:["Settings",()=>"How HQ is set up","setup","mfgrey"],hr:["HR",()=>"Training, new starters, lateness","hrhome","mfrose"]};
-  const MORE={D:["safety","kitchen","order","team","biz","setup","family","ideas","glitches"],M:["safety","kitchen","order","team","cash","treats","ideas","glitches"],C:["safety","kitchen","order","team","treats","ideas","glitches"],K:["kitchen","log","accidents","todos","learn","today","plan","treats","ideas","glitches"],T:["kitchen","log","accidents","todos","learn","today","plan","treats","ideas","glitches"]};
+  const MORE={D:["safety","kitchen","order","team","biz","setup","family","ideas","glitches"],M:["safety","kitchen","order","team","cash","treats","ideas","glitches"],C:["safety","kitchen","order","team","treats","ideas","glitches"],K:["kitchen","log","accidents","todos","learn","today","plan","papers","treats","ideas","glitches"],T:["kitchen","log","accidents","todos","learn","today","plan","papers","treats","ideas","glitches"]};
   /* A director's Business page already has Insurance inside Documents, and HR for a manager is the HR page itself */
   const page=id=>Simple.find(id), inside=a=>IN[a].filter(id=>id==="hr"?D():!!page(id)&&!(a==="team"&&id==="learn"&&role()!=="C")).concat(a==="team"&&page("hrhome")?["hrhome"]:[]);
   const has=a=>a==="kitchen"||a==="setup"?!!page(a==="kitchen"?"kit":"setup"):!!IN[a]&&inside(a).length>0&&(!["hr","biz"].includes(a)||D())&&!["K","T"].includes(role());
@@ -29,7 +29,7 @@ const Areas=(()=>{
   /* The way back from a page inside one of these. On a laptop the side menu is the way back, except out of a page that isn't in the menu. */
   function back(){
     if(!live()||!S.me||S.gate||RecipePage.on()) return; if(from&&!from.at&&key()!==from.was) from.at=key(); const m=$("main"), old=m.querySelector(".backbtn"), came=from&&from.who===S.me.id&&from.at===key()?from.up:null, set=S.tab==="setup"&&!!S.cat;
-    if(!came&&from&&from.at) from=null; if(S.tab==="home"&&!came||S.tab==="today"&&m.querySelector(".crumb")) return;
+    if(!came&&from&&from.at) from=null; if(S.tab==="home"&&!came||S.tab==="today"&&m.querySelector(".crumb")) return; if(S.tab==="papers"&&m.querySelector(".crumb")){ if(old) old.remove(); return; } /* an open document has its own way back, to the list */
     if(wide()&&!set&&S.tab!=="area"&&!came) return;
     const up=set||S.tab==="area"?parent():came||parent()||(old&&old.textContent==="‹ More"||!old?Kit.on()&&S.tab!=="kit"?null:S.tab==="kit"&&!Kit.phone()?{n:D()?"All pages":"More",fn:()=>open("")}:homeOf(S.tab):null);
     if(!up||(old&&!came&&old.textContent!=="‹ More")) return; if(old&&came&&!/^‹ (More|HR|Back to Menu)$/.test(old.textContent)) return;

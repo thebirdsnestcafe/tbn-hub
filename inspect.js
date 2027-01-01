@@ -10,7 +10,7 @@ var Inspect=(function(){
   var some=function(a,n){ return a.length>n?a.slice(0,n).join(", ")+" and "+(a.length-n)+" more":list(a); };
   var count=function(n,one,many){ return n+" "+(n===1?one:many); };
   function forInspector(f){ return GROUPS.indexOf(f.group)>=0&&!NOT_FOOD[f.id]; }
-  function stored(f){ return f.stored===true||(f.kept||[]).some(function(k){ return k.name; })||/^https:\/\//.test(f.link||""); }
+  function stored(f){ return f.stored===true||(f.kept||[]).some(function(k){ return k.name||k.paper; })||/^https:\/\//.test(f.link||""); }
   /* gone: nothing there. out: past its date. bare: a date or a tick, but nothing to show anyone. */
   function docState(f,today){ if(f.missing) return f.who?"theirs":f.law==="ask"?"ask":"gone"; if(f.expires&&f.expires<today) return "out"; return stored(f)?"ok":"bare"; }
   var sameName=function(doc,name){ return doc.toLowerCase().indexOf(name.toLowerCase())>=0; };

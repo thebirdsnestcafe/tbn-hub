@@ -6,7 +6,7 @@
 const Menu=(()=>{
   /* Directors: [key, heading, pages]. A page written as a list has the others as buttons along its top. */
   const BOSS=[["top","",["home","checks","weekdone","todos","family"]],
-    ["safety","Food safety",["allergens",["today"],"calendar","log","accidents","plan","gear","lists","records","files"]],
+    ["safety","Food safety",["allergens",["today"],"calendar","log","accidents","plan","papers","gear","lists","records","files"]],
     ["kitchen","Kitchen",[["prep","tuesday"],["recipes","onmenu","subs","ingredients","tocheck"],"calc","waste"]],
     ["stock","Ordering",["night","sunday",["count","weekcount","orders"],"suppliers",["bills","prices"]]],
     ["team","Team",[["rota","hours","roles"],"holiday","leave","times","people",["hrhome","training","learn","starters","absence","sheets","hrdocs"],"board","requests"]],
