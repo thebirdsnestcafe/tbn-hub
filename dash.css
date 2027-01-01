@@ -10,7 +10,7 @@
 .mftwo.kgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media (min-width:60rem){.mftwo.kgrid{grid-template-columns:repeat(3,minmax(0,1fr))} .mftwo.kgrid:not(.kwide)>:last-child:nth-child(odd),.mftwo.kwide>:last-child:nth-child(even):not(:first-child){grid-column:auto;flex-direction:column;align-items:flex-start;gap:.7rem} .mftwo.kgrid:not(.kwide)>:last-child:nth-child(odd)>.grow,.mftwo.kwide>:last-child:nth-child(even):not(:first-child)>.grow{flex:none;width:100%} .mftwo.kgrid:not(.kwide)>:last-child:nth-child(odd) .chev,.mftwo.kwide>:last-child:nth-child(even):not(:first-child) .chev{display:none}}
 .areaback{margin-bottom:.8rem}
-.dhello{margin-bottom:1rem} .dhello .homeq{font-size:clamp(1.15rem,3vw,1.45rem)}
+.dhello{margin-bottom:1rem} .dhello .homeq{font-size:clamp(1.15rem,3vw,1.45rem)} .dhello::after{top:.1rem;translate:none} .dhello .daily{margin:.7rem -7.5rem 0 0} @media (min-width:43.75rem){.dhello .daily{margin-right:-11rem}}
 .dnext{display:flex;align-items:center;gap:1rem;width:100%;margin:0 0 .8rem;padding:1rem 1.1rem;border:0;border-radius:15px;background:var(--accent);color:var(--accent-ink);text-align:left} .dnext .grow{flex:1;min-width:0} .dnext .grow>*{display:block} .dnext b{margin:.15rem 0 .2rem;font:800 1.45rem/1.2 var(--display)} .dnext .chev{color:inherit;font-size:2rem} .dnext .small{color:inherit} .dnext.done{background:var(--ok-bg);color:var(--ok)} .dnext img{width:auto;height:4.5rem}
 .dchange{display:block;width:100%;margin-top:.8rem}
 .dgrid,.dedit{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}

@@ -46,13 +46,13 @@ const Quote=(()=>{
   /* Home keeps one line all day, so it doesn't change while people work. The next day brings the next one. */
   const day=()=>Math.round(keyDate(today()).getTime()/864e5);
   const home=()=>el("p",{class:"homeq"},said(LINES[day()%LINES.length]));
-  /* Joke of the day and fact of the day: two buttons under the quote. Nothing shows until one is pressed, and pressing it again puts it away. Which one is open is remembered, so a redraw in the background doesn't shut it, but it starts shut for the next person and the next day. */
+  /* Joke of the day and fact of the day: two little speech bubbles right under the quote, on everyone’s dashboard. Nothing shows until one is pressed, and pressing it again puts it away. Which one is open is remembered, so a redraw in the background doesn't shut it, but it starts shut for the next person and the next day. */
   const DAILY=[["joke","Joke of the day",()=>{ const [q,a]=LINES_JOKES[day()%LINES_JOKES.length]; return [el("span",{text:q+" "}),el("b",{text:a})]; }],
                ["fact","Fact of the day",()=>[el("span",{text:LINES_FACTS[day()%LINES_FACTS.length][0]})]]];
   let open="", whose="";
   const daily=()=>{ const me=(S.me?S.me.name:"")+"|"+today(); if(whose!==me){ whose=me; open=""; }
     const say=el("p",{class:"dailysay",id:"dailySay",role:"status"});
-    const bs=DAILY.map(([k,t])=>el("button",{class:"dailyb",type:"button","aria-controls":"dailySay",text:t,onclick:()=>{ open=open===k?"":k; show(); }}));
+    const bs=DAILY.map(([k,t])=>el("button",{class:"dailyb "+k,type:"button","aria-controls":"dailySay",text:t,onclick:()=>{ open=open===k?"":k; show(); }}));
     const show=()=>{ DAILY.forEach(([k,,f],i)=>{ bs[i].setAttribute("aria-expanded",String(open===k)); if(open===k) say.replaceChildren(...f()); }); say.hidden=!open; if(!open) say.replaceChildren(); };
     show(); return el("div",{class:"daily"},el("div",{class:"dailybs"},bs),say); };
   return {LINES,ALI,said,home,daily,line:()=>el("p",{class:"quote"},said(LINES[n]))};

@@ -15,11 +15,11 @@ const Fresh=(()=>{
     const lines=[...hi.querySelectorAll(".muted,.dayline")];
     const top=el("section",{class:"hello fb"},el("div",{class:"fbt"},el("div",{class:"grow"},hi.querySelector(".hi"),lines,say&&el("p",{class:"fbsay",text:say})),press),el("div",{class:"fbb"},m.querySelector(".hero img.drawing")||next?.querySelector("img")||Art.img("art-sip") /* the bowl when the day is closed, the bench when the café is shut */));
     hi.replaceWith(top);
-    const how=q(".howcard"), first=[...m.querySelectorAll(":scope>.banner")].filter(x=>!loud.includes(x)), late=[...m.querySelectorAll(":scope>section.card")].find(x=>x.querySelector("h3")?.textContent==="Running late"), fam=Fam.first()&&[...m.querySelectorAll(":scope>.fam,:scope>:has(.fam):not(.cols)")][0], put=[...loud,fam,...first,late,q(".standlead"),mine,q(".quickbox"),how].filter(Boolean); let at=top; for(const x of put){ at.after(x); at=x; }
-    /* below the checks: other checks, then the quote, then the arrows to other days */
-    const strip=quote&&el("section",{class:"fq"},quote,daily), bar=q(".daybar"), on=q(".staffon"), cols=q(".cols");
-    if(cols){ if(strip) cols.before(strip); if(on) m.append(on); if(q(".famlink")) m.append(q(".famlink")); if(bar) mine?mine.after(bar):0; }
-    else { const last=[...m.querySelectorAll(":scope>section.card")].filter(x=>/^(Other people|Every time)/.test(x.textContent)).pop()||mine; if(last&&strip){ (how&&last.compareDocumentPosition(how)&4?how:last).after(strip); if(bar) strip.after(bar); } else if(strip) m.append(strip); }
+    const how=q(".howcard"), first=[...m.querySelectorAll(":scope>.banner")].filter(x=>!loud.includes(x)), late=[...m.querySelectorAll(":scope>section.card")].find(x=>x.querySelector("h3")?.textContent==="Running late"), fam=Fam.first()&&[...m.querySelectorAll(":scope>.fam,:scope>:has(.fam):not(.cols)")][0], strip=quote&&el("section",{class:"fq"},quote,daily), put=[...loud,strip,fam,...first,late,q(".standlead"),mine,q(".quickbox"),how].filter(Boolean); let at=top; for(const x of put){ at.after(x); at=x; }
+    /* the quote, with the joke and fact under it, is straight after the greeting. Below the checks: other checks, then the arrows to other days */
+    const bar=q(".daybar"), on=q(".staffon"), cols=q(".cols");
+    if(cols){ if(on) m.append(on); if(q(".famlink")) m.append(q(".famlink")); if(bar) mine?mine.after(bar):0; }
+    else { const last=[...m.querySelectorAll(":scope>section.card")].filter(x=>/^(Other people|Every time)/.test(x.textContent)).pop()||mine; if(last&&bar) (how&&last.compareDocumentPosition(how)&4?how:last).after(bar); }
     const btn=q(".howto"); if(btn) (bar||top).before(btn), bar&&bar.append(btn);
   }
   const main=document.getElementById("main"), ob=new MutationObserver(()=>draw());

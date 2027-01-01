@@ -20,7 +20,7 @@ main{margin-top:0;border-radius:0!important}
 .dayprog button{border-radius:12px} .find,.eye,.bell,.top .who{border-radius:12px}
 /* ---- buttons ---- */
 .btn{border-radius:15px} .btn:not(.ghost,.quiet,.danger){box-shadow:0 4px 0 var(--lip,rgba(0,0,0,.18))} .btn:not(.ghost,.quiet,.danger):active{transform:translateY(3px);box-shadow:0 1px 0 var(--lip,rgba(0,0,0,.18))} .btn:disabled{box-shadow:none!important}
-.btn.ghost{border-width:1px} .chip,.dailyb,.backbtn,.howbtn{border-radius:12px} .howto{border-radius:12px}
+.btn.ghost{border-width:1px} .chip,.backbtn,.howbtn{border-radius:12px} .howto{border-radius:12px}
 /* ---- lists and cards ---- */
 .nextup,.hero,.howcard,.daybar,.theirs,.algavoid,.bankbox{border-radius:var(--r)} .tag{border-radius:8px;padding:.2rem .7rem}
 .cardh{padding-top:.9rem} .cardh h3{font-size:1.25rem}
@@ -38,7 +38,7 @@ main{margin-top:0;border-radius:0!important}
 @media (max-width:68.74rem){.fbt{padding:1.1rem 1.3rem} .fbb{width:10rem}}
 @media (max-width:43.74rem){.fb{margin:-1.2rem calc(var(--gut)*-1) 1.2rem;border-radius:0} .fbt{flex-direction:column;align-items:flex-start;justify-content:center;padding:1.1rem 1rem} .fb .hi{font-size:1.6rem} .fbb{width:7rem} .fbb img{height:5.6rem}}
 /* ---- the quote, below the checks ---- */
-.fq{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem 1.5rem;margin:0 0 1.1rem;padding:1.1rem 1.4rem;border-radius:15px;background:var(--sunk)} .fq .homeq{flex:1 1 20rem;margin:0} .fq .daily{display:contents} .fq .dailybs{flex:0 1 auto;max-width:100%;margin:0} .fq .dailysay{flex:1 1 100%;margin:0;box-shadow:none}
+.fq{margin:0 0 1.1rem;padding:1.1rem 1.4rem;border-radius:15px;background:var(--sunk)} .fq .homeq{margin:0} .fq .daily{margin:.7rem 0 0} .fq .dailysay{box-shadow:none}
 .inbanner{display:none!important} .daybar .howto{float:none;margin:0} .card.today5{margin-bottom:1.1rem}
 .ckline{flex-wrap:nowrap!important} .ckline>.tag.plain{background:var(--sunk);color:var(--muted)}
 .savefab.idle{box-shadow:0 6px 16px -10px rgba(16,45,42,.5)!important}
@@ -51,4 +51,4 @@ main{margin-top:0;border-radius:0!important}
 .fbt{flex-wrap:wrap} .fbt>.grow{flex:1 1 15rem} .fb .hi{overflow-wrap:anywhere}
 @media (max-width:43.74rem){.fbt{flex-wrap:nowrap} .fbt>.grow{flex:none} .fb .nextup{flex:none;width:100%}}
 @media (max-width:23rem){.fbb{width:4.6rem} .fbb img{height:4rem} .fb .hi{font-size:1.55rem}}
-@media (max-width:43.74rem){.fq{padding:1rem} .fq .dailysay{padding:.7rem .8rem}}
+@media (max-width:43.74rem){.fq{padding:1rem} .fq .dailysay{padding:.7rem .8rem}} @media (max-width:23.4rem){.fq .dailyb{padding:.4rem .5rem;font-size:.9rem}}

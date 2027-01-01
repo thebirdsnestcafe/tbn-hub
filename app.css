@@ -543,8 +543,8 @@ a.btn{text-decoration:none}
 .homeq{margin:.4rem 0 0;color:var(--soft-ink);font:400 clamp(1.25rem,3.2vw,1.55rem)/1.3 "Courgette",var(--display);text-wrap:balance}
 /* joke and fact of the day: two buttons, and the words only once one is pressed */
 .hello:has(+.daily),.hello:has(+.howto+.daily){margin-bottom:.6rem} .hello+.howto:has(+.daily){float:right;margin:0 0 .5rem .8rem} .daily{margin:0 0 1.1rem} .daily+*{clear:both}
-.dailybs{display:flex;flex-wrap:wrap;gap:.5rem} .dailyb{min-height:44px;padding:.4rem 1rem;border:0;border-radius:999px;background:var(--soft);color:var(--soft-ink);font:700 .95rem/1.2 var(--body);cursor:pointer} .dailyb[aria-expanded="true"]{background:var(--accent);color:var(--accent-ink)}
-.dailysay{clear:both;margin:.6rem 0 0;padding:.8rem 1rem;border-radius:var(--r);background:var(--surface);box-shadow:var(--lift);font-size:1.1rem;line-height:1.45} .dailysay[hidden]{display:none} .dailysay b{font-weight:700;color:var(--soft-ink)}
+.dailybs{display:flex;flex-wrap:wrap;gap:.9rem .6rem;padding-bottom:10px} .dailyb{position:relative;min-height:44px;padding:.4rem 1rem;border:0;border-radius:18px;background:var(--bub);color:var(--ink);font:700 .95rem/1.2 var(--body);cursor:pointer} .dailyb.joke{--bub:var(--c-stock)} .dailyb.fact{--bub:var(--c-team)} .dailyb::after{content:"";position:absolute;left:1.3rem;top:calc(100% - 1px);width:16px;height:10px;background:inherit;clip-path:polygon(0 0,100% 0,15% 100%)} @media (max-width:23.4rem){.dailybs{column-gap:.4rem} .dailyb{padding:.4rem .75rem}} .dailyb[aria-expanded="true"]{background:var(--accent);color:var(--accent-ink)}
+.dailysay{clear:both;margin:.3rem 0 0;padding:.8rem 1rem;border-radius:var(--r);background:var(--surface);box-shadow:var(--lift);font-size:1.1rem;line-height:1.45} .dailysay[hidden]{display:none} .dailysay b{font-weight:700;color:var(--soft-ink)}
 .saidby{display:block;margin-top:.15rem;color:var(--muted);font:400 .95rem/1.4 var(--body)}
 @media (max-width:23rem){[data-simple="on"] .navg>button{font-size:.68rem}}
 /* signing off a day */ .signgap .in{padding:.2rem 1.1rem 1.1rem} .addone{margin-top:.9rem}

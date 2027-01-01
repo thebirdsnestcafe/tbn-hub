@@ -7,9 +7,9 @@
 const Dash=(()=>{
   const on=()=>Areas.live()&&window.TBN_HOME!=="old"&&!!S.me&&!S.gate&&!(typeof Fam!=="undefined"&&Fam.first()); /* someone whose home rota comes first keeps the dashboard they have */
   const KEEP0={next:true,d_checks:true,allergens:true,d_sort:true}, fixed=id=>{ const k=(S.settings.keep||{})[id]; return typeof k==="boolean"?k:!!KEEP0[id]; };
-  const USUAL={D:["d_checks","d_you","d_sort","allergens","todos","d_sales","d_in","d_week","d_mail","d_new","family","d_smile"],
-    M:["d_checks","todos","delivery","sunday","cash","d_sort","problem","accidents","allergens","rota","waste","weekcount","weekdone","d_smile"],
-    C:["d_checks","d_sort","allergens","prep","todos","records","log","d_smile"],K:["d_checks","allergens","prep","delivery","problem","accidents","todos","d_smile"],T:["d_checks","allergens","delivery","problem","accidents","todos","d_smile"]};
+  const USUAL={D:["d_checks","d_you","d_sort","allergens","todos","d_sales","d_in","d_week","d_mail","d_new","family"],
+    M:["d_checks","todos","delivery","sunday","cash","d_sort","problem","accidents","allergens","rota","waste","weekcount","weekdone"],
+    C:["d_checks","d_sort","allergens","prep","todos","records","log"],K:["d_checks","allergens","prep","delivery","problem","accidents","todos"],T:["d_checks","allergens","delivery","problem","accidents","todos"]};
   const many=(n,a,b)=>n+" "+(n===1?a:b), dir=()=>lvl()>=2, home=()=>{ if(Simple.on()) Simple.home(); else go("home","home"); }, sect=id=>()=>go("home","home",id);
 
   /* ---------- what each of the dashboard's own buttons says and opens ---------- */
@@ -26,7 +26,6 @@ const Dash=(()=>{
     d_week:{n:"The week ahead",g:"calendar",can:dir,say:()=>"Jobs and who’s on, day by day"},
     d_mail:{n:"Emails",g:"requests",can:()=>!!S.me.hols&&!!(S.mails||{}).list,say:()=>mails()?mails()+" to look at":"Nothing needs you",badge:mails},
     d_new:{n:"What’s changed",g:"lists",can:dir,say:()=>"What the team changed"},
-    d_smile:{n:"Joke and fact",g:"tips",say:()=>"A new one each day"},
     delivery:{n:"A delivery has come",g:"suppliers",can:()=>!S.me.look,say:()=>"Check it in",go:()=>deliveryDlg()},
     problem:{n:"Report a café problem",g:"log",can:()=>!S.me.look,say:()=>"Something broken or not right",go:()=>problemDlg()}};
   const SAY={todos:()=>mine()?many(mine(),"job","jobs")+" for today":"No jobs for today"}, BADGE={todos:mine};
@@ -51,7 +50,7 @@ const Dash=(()=>{
 
   /* ---------- the page ---------- */
   function greet(){ const h=new Date().getHours(), shift=rotaFor(new Date()).find(x=>x.m.id===S.me.id);
-    return el("div",{class:"hello dhello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),el("div",{class:"muted",text:shift?"You’re on "+shift.s.s+" to "+shift.s.e+".":longDate(today())}),Quote.home()); }
+    return el("div",{class:"hello dhello"},el("div",{class:"hi",text:(h<12?"Good morning, ":h<17?"Good afternoon, ":"Good evening, ")+S.me.name.split(" ")[0]}),el("div",{class:"muted",text:shift?"You’re on "+shift.s.s+" to "+shift.s.e+".":longDate(today())}),Quote.home(),Quote.daily()); }
   /* The one thing to do next. A director's answers come first, because somebody is waiting for them. */
   function next(){
     if(dir()){ const a=asks(), u=unclosed().length, k=today(); if(a) return {title:"Answer "+many(a,"request","requests"),sub:u?"Then there’s "+many(u,"day","days")+" to close":"Someone is waiting for you",go:()=>Areas.through(up,sect("d_you"))};
@@ -76,7 +75,7 @@ const Dash=(()=>{
     const IN={d_checks:()=>{ const x=Same.card(k), st=!dayClosed(k)&&!Look.on()&&Start.press(k); return [Day.bar(),st&&el("div",{class:"bar"},btnTo(st.text,st.go,true)),x.box,btnTo("Open the day’s checks",()=>openDay(k))]; },
       d_you:()=>dir()?[WeekSign.card(),unclosed().length>0&&el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:"Days not closed"}),el("span",{class:"count",text:String(unclosed().length)})),unclosed().map(d=>ckRow(dotOf(false,true),longDate(d),"Look it over, then close it",()=>openDay(d)))),Waits.card(),requestCard(),mondayCard(),el("h3",{text:"Reminders"}),alertRows(alerts())]:[WeekSign.card(),Simple.also().length>0&&el("div",{class:"sheet"},Simple.also().map(([c,t,fn])=>el("button",{class:"row",type:"button",onclick:fn},el("span",{class:"cdot "+c,"aria-hidden":"true"}),el("span",{class:"grow label",text:t}),el("span",{class:"chev","aria-hidden":"true",text:"›"}))))],
       d_sort:()=>[openActions().length?el("section",{class:"card"},actionRows()):el("div",{class:"sheet"},Art.row("art-ok","Nothing to fix.")),!S.me.look&&el("div",{class:"bar"},btnTo("Report a café problem",problemDlg))],
-      d_sales:()=>[salesCard(),Day.sellers(),Week.card(),costCard()],d_in:()=>[homeOn(),StaffOn.card()],d_week:()=>[weekAhead()],d_mail:()=>[Mails.card()],d_new:()=>[Changes.card()],d_smile:()=>[Quote.daily()]};
+      d_sales:()=>[salesCard(),Day.sellers(),Week.card(),costCard()],d_in:()=>[homeOn(),StaffOn.card()],d_week:()=>[weekAhead()],d_mail:()=>[Mails.card()],d_new:()=>[Changes.card()]};
     return IN[id]?head.concat(IN[id]()).filter(Boolean):null;
   }
 
