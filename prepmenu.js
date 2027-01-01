@@ -17,9 +17,10 @@ const PrepMenu=(()=>{
 
   /* ---------- what is there to prep? ---------- */
   const heads=()=>{ let h=""; return sheet().dishes.map(g=>{ if(g.head) h=g.name; return h; }); }, low=t=>String(t||"").trim().toLowerCase();
+  const under=(h,s)=>low(h)===low(s)||low(h)===low(Sections.top(s)); /* Breakfast sides go under Breakfast on the sheet */
   /* Only ever a suggestion, picked in the box for someone to look at: every word of the name on the sheet is in the dish's name, under the same heading */
-  function guess(r){ const words=low(r.name+" "+called(r)).split(/[^a-z0-9]+/), H=heads(); return sheet().dishes.find((g,i)=>!g.head&&!rids(g).some(on)&&(!r.section||!H[i]||low(H[i])===low(r.section))&&low(g.name).split(/[^a-z0-9]+/).filter(Boolean).every(w=>words.includes(w))); }
-  function place(dishes,section){ const at=dishes.findIndex(g=>g.head&&low(g.name)===low(section)); if(at<0) return dishes.length; let i=at+1; while(i<dishes.length&&!dishes[i].head) i++; return i; }
+  function guess(r){ const words=low(r.name+" "+called(r)).split(/[^a-z0-9]+/), H=heads(); return sheet().dishes.find((g,i)=>!g.head&&!rids(g).some(on)&&(!r.section||!H[i]||under(H[i],r.section))&&low(g.name).split(/[^a-z0-9]+/).filter(Boolean).every(w=>words.includes(w))); }
+  function place(dishes,section){ const own=dishes.findIndex(g=>g.head&&low(g.name)===low(section)), at=own>=0?own:dishes.findIndex(g=>g.head&&under(g.name,section)); if(at<0) return dishes.length; let i=at+1; while(i<dishes.length&&!dishes[i].head) i++; return i; }
   function ask(r){
     const v=sheet().v, hit=guess(r), G=sheet().dishes.filter(g=>!g.head), sel=el("select",null,el("option",{value:"",text:"No, it needs its own jobs"}),G.map(g=>el("option",{value:g.id,text:"Yes, as "+g.name}))), name=el("input",{type:"text",maxlength:"40",value:called(r).slice(0,40)}), jobs=el("textarea",{rows:"6"}), has=el("p",{class:"muted"}), own=el("div",{class:"stack"},field("Name on the prep sheet",name),field("Prep jobs, one on each line",jobs));
     const draw=()=>{ const g=G.find(x=>x.id===sel.value); own.hidden=!!g; has.hidden=!g; if(g) has.textContent=g.items.length?"Its jobs: "+g.items.map(i=>i.t).join(", ")+".":"No jobs are listed under "+g.name+" yet."; }; sel.value=hit?hit.id:""; sel.addEventListener("change",draw); draw();

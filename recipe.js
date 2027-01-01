@@ -78,7 +78,7 @@ const RecipePage=(()=>{
     const me={node:null,save:null,dirty:!!from,y:window.scrollY}, touch=()=>{ me.dirty=true; };
     const name=el("input",{type:"text",maxlength:"80",value:d.name});
     const type=el("select",null,[["dish","Menu item we sell"],["prep","Sub-recipe used in other recipes"]].map(([v,t])=>el("option",{value:v,text:t,selected:d.type===v})));
-    const section=el("input",{type:"text",maxlength:"40",value:d.section||"",list:"secs"}), dls=el("datalist",{id:"secs"},[...new Set(S.recipes.map(r=>r.section).filter(Boolean))].sort().map(s=>el("option",{value:s})));
+    const part=Sections.picker(d.type==="prep"?"":d.section), group=el("input",{type:"text",maxlength:"40",value:d.type==="prep"?d.section||"":"",list:"secs"}), partW=field("Which part of the menu?",part), groupW=field("Category",group), dls=el("datalist",{id:"secs"},[...new Set(S.recipes.filter(r=>r.type==="prep").map(r=>r.section).filter(Boolean))].sort().map(s=>el("option",{value:s})));
     const portions=el("input",{type:"text",inputmode:"decimal",value:String(d.portions||1)}), spice=Learn.spicePick(d.spice,()=>touch()), spiceW=el("div",{class:"hq"},el("b",{text:"Is it spicy?"}),spice.box);
     const yunit=el("select",null,["portion","g","ml","each"].map(u=>el("option",{value:u,text:u,selected:(d.yieldUnit||"portion")===u})));
     const price=el("input",{type:"text",inputmode:"decimal",value:d.price?String(d.price):""});
@@ -129,7 +129,7 @@ const RecipePage=(()=>{
     const sell=card("Selling it",priceWrap,zeroW,gpWrap,field("Name customers see on the menu, if different",mname),el("p",{class:"small muted",text:"Customers’ allergens and the printed menu only ever use dishes that are on the menu now."}));
     const costCard=costs()&&card("What it costs",preview), tempCard=card("Temperature checks",el("p",{class:"small muted",text:"Which checks does this dish need? It only comes up in the ones you tick, while it’s on the menu. On a day it isn’t made, staff can mark it “Not today”."}),probes.box);
     function calc(){
-      const prep=type.value==="prep"; sell.hidden=tempCard.hidden=prep; const onOpt=[...live.options].find(o=>o.value==="on"); onOpt.hidden=onOpt.disabled=prep; if(prep&&live.value==="on") live.value="off"; draftBar.hidden=live.value!=="dev"; upWrap.hidden=prep&&!mine; gpWrap.hidden=!costs()||lvl()<2; yWrap.hidden=!prep; const n=num(portions.value)||1;
+      const prep=type.value==="prep"; sell.hidden=tempCard.hidden=partW.hidden=prep; groupW.hidden=!prep; const onOpt=[...live.options].find(o=>o.value==="on"); onOpt.hidden=onOpt.disabled=prep; if(prep&&live.value==="on") live.value="off"; draftBar.hidden=live.value!=="dev"; upWrap.hidden=prep&&!mine; gpWrap.hidden=!costs()||lvl()<2; yWrap.hidden=!prep; const n=num(portions.value)||1;
       whatGoes.textContent=prep?"What goes in one batch?":"What goes in this dish?"; makes.textContent=prep?"One batch makes":"How many portions does it make?";
       whatFor.textContent=(prep?"":n===1?"Put in what one portion uses. ":"Put in what all "+n+" portions use. ")+"Weights in grams, liquids in ml, or a count.";
       rows.forEach(r=>{ if(r.say) r.say(); }); drawAlg(); sum.hidden=foot.hidden=!costs()||!collect().length; if(!costs()) return;
@@ -155,8 +155,8 @@ const RecipePage=(()=>{
       const lost=rows.find(r=>!r.x&&!r.sel.value&&(r.sel.typed()||num(r.q.value)>0)); if(lost) return stop(lost.sel.typed()?"Pick “"+lost.sel.typed()+"” from the list, or clear that line.":"Say what that amount is for, or clear the line.",lost.sel.box);
       const blank=rows.find(r=>!r.x&&r.sel.value&&!(num(r.q.value)>0)); if(blank) return stop("Type an amount in numbers for "+blank.sel.label()+".",blank.q);
       if(!(num(portions.value)>0)) return stop(type.value==="prep"?"Say how much one batch makes.":"Say how many portions it makes.",portions);
-      const prep=type.value==="prep"; if(badFig([price,"menu price"],[waste,"wastage"],[tgt,"profit target"],[par,"number to have ready"])) return false;
-      const data={name:name.value.trim(),type:type.value,section:section.value.trim(),portions:num(portions.value)||1,yieldUnit:prep?yunit.value:"portion",
+      const prep=type.value==="prep"; if(!prep&&!part.value&&live.value==="on") return stop("Choose which part of the menu it goes in.",part); if(badFig([price,"menu price"],[waste,"wastage"],[tgt,"profit target"],[par,"number to have ready"])) return false;
+      const data={name:name.value.trim(),type:type.value,section:prep?group.value.trim():part.value,portions:num(portions.value)||1,yieldUnit:prep?yunit.value:"portion",
         price:prep?0:(num(price.value)||0),zeroVat:zero.checked,onMenu:!prep&&live.value==="on",status:live.value==="dev"?"Developing":d.status==="Developing"?"":d.status||"",wastage:num(waste.value),targetGP:num(tgt.value),lines:collect(),also:hand.list("yes"),alsoMay:hand.list("may"),method:method.value.trim(),plating:plating.value.trim(),
         spice:prep?"":spice.value,probes:prep?"":probes.value(),allergenNote:algNote.value.trim(),menuName:prep?"":mname.value.trim(),storage:storage.value.trim(),shelf:shelf.value.trim(),tillName:till.value.trim(),prepPar:num(par.value)||0};
       if(prep){ data.live=true; } if(!costs()) delete data.price; if(!costs()||lvl()<2) ["wastage","targetGP","zeroVat"].forEach(k=>{ delete data[k]; });
@@ -170,7 +170,7 @@ const RecipePage=(()=>{
       rec&&lvl()>=2&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+rec.name+"?","It comes off the costing, allergen list and prep list.","Remove",async()=>{ if(await delDoc("recipes",rec.id)&&page===me) back(); })}));
     me.node=el("div",{class:"recpage"},crumb(rec?rec.name:d.type==="prep"?"Add a sub-recipe":"Add a recipe",rec?"Edit recipe":"",()=>leave(()=>{ render(); window.scrollTo(0,me.y); })),Tweak.note(rec),draftBar,
       el("div",{class:"rcols"},
-        el("div",null,card("The basics",field("Name",name),el("div",{class:"two"},field("What is it?",type),field("Category",section)),dls,el("div",{class:"two"},el("label",{class:"f"},makes,portions),yWrap),spiceW,upWrap),
+        el("div",null,card("The basics",field("Name",name),el("div",{class:"two"},field("What is it?",type),partW,groupW),dls,el("div",{class:"two"},el("label",{class:"f"},makes,portions),yWrap),spiceW,upWrap),
           el("section",{class:"card pad1"},el("div",{class:"cardh"},whatGoes),el("div",{class:"in stack"},whatFor,linesBox,el("div",{class:"bar"},btnTo("Add a line",()=>{addLine(null); rows[rows.length-1].sel.box.focus();})),sum,foot)),
           card("How to make it",field("Method",method),field("Plating and service",plating),el("div",{class:"two"},field("Storage",storage),field("Shelf life",shelf)),field("Keep this many ready each day (puts it on the prep list)",par))),
         el("div",null,card("Allergens",algSay,algs.node,field("Allergen and must-know notes",algNote)),tempCard,costCard,rec&&Arch.compare(rec),sell)),extra,saveBtn);

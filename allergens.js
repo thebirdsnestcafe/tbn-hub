@@ -2,7 +2,7 @@
    The rules live on the server. A warning that is added shows at once. Taking one away, answering "No" or saying a label is checked waits for a sign-off.
    Nothing here ever reads as "free from" until every label in a dish is checked. */
 const Alg=(()=>{
-  const WORD={yes:"contains",may:"may contain",no:"doesn’t contain","":"not checked"}, SECTIONS=["Breakfast","Lunch","Cakes"], TABIC={Breakfast:"breakfast",Lunch:"lunch",Cakes:"cakes",signoffs:"signoffs"}, RANK={no:0,"":1,may:2,yes:3};
+  const WORD={yes:"contains",may:"may contain",no:"doesn’t contain","":"not checked"}, SECTIONS=Sections.TOPS, TABIC={Breakfast:"breakfast",Lunch:"lunch",Cakes:"cakes",signoffs:"signoffs"}, RANK={no:0,"":1,may:2,yes:3};
   const names=L=>L.map(aName).join(", "), first=n=>String(n||"").split(" ")[0], crew=()=>lvl()>=1, mayEdit=()=>crew()&&role()!=="M"; /* a manager sees them all and changes none, and the server checks that too */
   const stamp=ms=>new Date(ms).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})+", "+time(ms);
   const all=()=>Object.keys(S.algchanges||{}).map(id=>Object.assign({id:id},S.algchanges[id]));
@@ -32,7 +32,7 @@ const Alg=(()=>{
   const sendWord=d=>maySign(d)&&S.me.signsOwn?"Save and sign off":"Send to be signed off";
 
   /* ---------- the page ---------- */
-  const secOf=d=>{ const s=String(d.section||"").trim().toLowerCase().replace(/^cake$/,"cakes"); return SECTIONS.find(x=>x.toLowerCase()===s)||"Everything else"; };
+  const secOf=d=>Sections.top(d.section);
   /* Big buttons at the top, like a chef’s Menu page, and only the one that is pressed is shown below. S.cat remembers which. */
   function view(){
     const list=allergenItems(), avoid=[...S.avoid], mgr=crew(), rank=d=>avoid.some(k=>d.contains.includes(k))?2:avoid.some(k=>d.may.includes(k))?1:0;
