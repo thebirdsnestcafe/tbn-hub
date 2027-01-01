@@ -601,3 +601,7 @@ label.row:has(.cntq){flex-wrap:nowrap}  .cntl{flex-wrap:wrap} .cntgo{background:
 /* a director's phone has one more button along the top, which left room for one letter of the name. The circle has the initials, and the name is still read out. */
 @media (max-width:27rem){[data-menu="boss"] .who b{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 /* finishing the week */ .wkbar{clear:both} .wkhead{display:flex;flex-direction:column;gap:.15rem;background:var(--soft);border-radius:18px;padding:1rem 1.2rem;margin:0 0 1.2rem} .wkhead b{font:800 1.3rem/1.2 var(--display)} .wkhead.ok{background:var(--ok-bg);color:var(--ok)}
+
+/* What has gone up: the card on Ingredients and Price changes */
+.moves{margin:0 0 1.1rem;overflow:hidden} .moveper{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;padding:.9rem 1.1rem 0} .moveper .chip{justify-content:center;padding-inline:.3rem} .movetop{padding:.8rem 1.1rem .9rem} .movetop h3{margin:0;font-weight:800;font-size:1.3rem} .movetop p{margin:.3rem 0 0} .movewait{margin:0;padding:1.1rem}
+.movemore{display:block;width:100%;min-height:2.9rem;border:0;border-top:1px solid var(--line);background:none;color:var(--accent);font-weight:700} .moves .row:disabled{opacity:1;cursor:default} .movelast{margin:1.3rem 0 .3rem}

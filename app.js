@@ -294,13 +294,14 @@ function usageMap(){ const m=new Map(); S.recipes.forEach(r=>{ if(r.type!=="dish
 async function loadInv(){
   if(S.inv) return S.inv; const r=await Hub.ask({do:"invoices"}); if(!r) return null; S.inv=r.lines; return S.inv;
 }
+const sameWords=(a,b)=>{ const f=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim(); return !!f(a)&&f(a)===f(b); };
 async function histDlg(ing){
   const title="Price history: "+ing.name, back=()=>el("button",{class:"btn",type:"button",text:"Back to the ingredient",onclick:()=>ingDlg(ing)});
   openDlg(title,el("p",{class:"muted",text:"Loading invoices…"}),[back()]);
   const inv=await loadInv();
-  const L=(inv||[]).filter(l=>codeOf(l.sku)===codeOf(ing.sku)&&l.supplier===ing.supplier).sort((a,b)=>String(b.d).localeCompare(String(a.d)));
+  const L=(inv||[]).filter(l=>l.supplier===ing.supplier&&(ing.sku&&codeOf(l.sku)===codeOf(ing.sku)||sameWords(l.desc,ing.desc)||sameWords(l.desc,String(ing.name||"").replace(/^[A-Z][a-z]{2}\d\d /,"")))).sort((a,b)=>String(b.d).localeCompare(String(a.d)));
   openDlg(title,inv===null?el("p",{class:"muted",text:"Couldn’t load the invoices. Check the connection and try again."})
-    :L.length?el("div",{class:"sheet"},L.map(l=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:niceDate(l.d)}),el("div",{class:"small muted",text:l.pack+" · "+l.q+" bought · invoice "+l.inv})),el("span",{class:"num",text:money(l.p)}))))
+    :L.length?el("div",{class:"sheet"},L.map(l=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:niceDate(l.d)}),el("div",{class:"small muted",text:(l.pack?l.pack+" · ":"")+l.q+" bought · invoice "+l.inv})),el("span",{class:"num",text:money(l.p)}))))
     :el("p",{class:"muted",text:"No invoice lines are stored for this item."}),[back()]);
 }
 function ingDlg(ing,queue,fresh){
@@ -338,7 +339,7 @@ function ingDlg(ing,queue,fresh){
       if(!costs()){ delete data.packCost; delete data.notes; }
       if(!pricer) ["packCost","prevCost","histCost","prevDate"].concat(ing?["pack","packQty","base"]:[]).forEach(k=>{ delete data[k]; }); if(crew) ["name","supplier","category","use","review","notes"].forEach(k=>{ delete data[k]; });
       const sid=await saveDoc("ingredients",ing&&ing.id,data,ing&&{exists:true,v:ing.v}); if(sid){closeDlg(); if(fresh) fresh.done(sid); Alg.sent("ingredients",sid,()=>{ const nx=(queue||[]).map(ingById).filter(Boolean); if(nx.length) ingDlg(nx[0],queue.slice(queue.indexOf(nx[0].id)+1)); else closeDlg(); },"Ingredient saved",A.v); }
-   }}),costs()&&ing&&d.sku&&el("button",{class:"btn ghost",type:"button",text:"Price history",onclick:()=>histDlg(ing)}),
+   }}),costs()&&ing&&el("button",{class:"btn ghost",type:"button",text:"Price history",onclick:()=>histDlg(ing)}),
    ing&&!crew&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+ing.name+"?","Recipes that use it will show a gap, and their allergens will show as not checked, until you replace it.","Remove",()=>delDoc("ingredients",ing.id))}),cancelBtn()]);
 }
 /* A dish is only on the menu when someone has switched it on in HQ. Everything else is the recipe builder: old, in progress or practice. */
@@ -674,16 +675,17 @@ function viewIngredients(){
     foot.textContent=L.length>80?"Showing the first 80 of "+L.length+". Search to narrow it down.":L.length+" of "+S.ingredients.length+" ingredients.";
   };
   supSel.addEventListener("change",()=>{S.sup=supSel.value; fill();});
+  if(S.cat==="") out.push(Moves.card());
   out.push(el("div",{class:"bar"},searchBox("Search by name or supplier code",fill),supSel,el("button",{class:"btn",type:"button",text:"Add an ingredient",onclick:()=>ingDlg(null)})),
     pickChips([["","All"],["used","Used in dishes"],["review","Needs reviewing"],...(S.me.prices?[["noprice","Needs a price"]]:[]),["noalg","Labels to check"]]),foot,list);
   fill(); return out;
 }
 function viewPrices(){
-  const um=usageMap(), out=[el("h2",{text:"Price changes"})];
+  const um=usageMap(), out=[el("h2",{text:"Price changes"}),Moves.card()];
   const ch=S.ingredients.filter(i=>i.prevCost>0&&i.histCost>0&&Math.abs(i.histCost-i.prevCost)>0.004).map(i=>({i,pc:(i.histCost-i.prevCost)/i.prevCost,n:(um.get(i.id)||[]).length}));
   if(!ch.length){ out.push(el("div",{class:"sheet"},emptyRow("No price changes recorded yet. When you change a pack price, the old and new price show here with the dishes it affects."))); return out; }
   const up=ch.filter(x=>x.pc>0).length;
-  out.push(el("p",{class:"muted",text:ch.length+" items changed price between their last two invoices: "+up+" went up and "+(ch.length-up)+" came down. Recipes already use the newest price."}));
+  out.push(el("h3",{class:"movelast",text:"Since the last invoice"}),el("p",{class:"muted",text:ch.length+" items changed price between their last two invoices: "+up+" went up and "+(ch.length-up)+" came down. Recipes already use the newest price."}));
   const list=el("div",{class:"sheet"});
   const fill=()=>{ const L=ch.filter(x=>(S.cat!=="used"||x.n)&&matchQ(x.i.name)).sort((a,b)=>(b.n>0)-(a.n>0)||Math.abs(b.pc)-Math.abs(a.pc));
     list.replaceChildren(...(L.length?L.map(x=>el("button",{class:"row",type:"button",style:"flex-wrap:wrap",onclick:()=>ingDlg(x.i)},
@@ -714,8 +716,8 @@ const groupFor=s=>(S.ingredients.find(i=>i.supplier===s&&i.orderGroup)||{}).orde
 const slug=t=>String(t||"x").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"x";
 function sunDraft(){ if(S.sun&&S.sun.day===today()) return S.sun; let d=null; try{d=JSON.parse(Dev.getItem("tbn-sun")||"null");}catch(e){} S.sun=(d&&d.day===today()&&d.have&&d.order)?d:{day:today(),have:{},order:{}}; return S.sun; }
 function sunSave(){ try{Dev.setItem("tbn-sun",JSON.stringify(S.sun));}catch(e){} }
-function weekAvg(i){ if(!S.inv||!i.sku) return null; const L=S.inv.filter(l=>l.supplier===i.supplier&&l.sku===i.sku&&l.d); if(L.length<2) return null;
-  const all=S.inv.filter(l=>l.supplier===i.supplier&&l.d).map(l=>l.d).sort(); const weeks=Math.max(1,(keyDate(all[all.length-1])-keyDate(all[0]))/6048e5); return L.reduce((s,l)=>s+(l.q||0),0)/weeks; }
+function weekAvg(i){ if(!S.inv||!i.sku) return null; const from=addDays(today(),-84), L=S.inv.filter(l=>l.supplier===i.supplier&&l.sku===i.sku&&isoDay(l.d)>=from); if(L.length<2) return null; /* the last 12 weeks, so an old code or last year’s habits don’t pull it down */
+  const all=S.inv.filter(l=>l.supplier===i.supplier&&isoDay(l.d)>=from).map(l=>isoDay(l.d)).sort(); const weeks=Math.max(1,(keyDate(all[all.length-1])-keyDate(all[0]))/6048e5); return L.reduce((s,l)=>s+(l.q||0),0)/weeks; }
 const sunSuggest=(i,d)=>Math.max(0,Math.ceil((i.usual||0)-(num(d.have[i.id])||0)-1e-9));
 const sunQty=(i,d)=>d.order[i.id]!=null&&d.order[i.id]!==""?Math.max(0,num(d.order[i.id])||0):sunSuggest(i,d);
 const sunText=lines=>"Order for The Bird’s Nest, "+longDate(today())+"\n"+lines.map(x=>x.q+" x "+x.i.name+(x.i.pack?" ("+x.i.pack+")":"")).join("\n");
@@ -1739,7 +1741,7 @@ const Hub=(()=>{
     queue.forEach(q=>{ if(q.op.op!=="entry"||!sameP(q.p,now())||(!q.session&&StaffOn.isOff(q.by.id))) return; /* someone switched off can’t come back to finish it, so it shows as still to do */ const k=q.op.day||dayKey(new Date(q.op.at)), d=S.days[k]=S.days[k]||{day:k,entries:{}}; if(q.op.data===null) takeOff(d,q.op.key,q.by.name,q.op.at||Date.now()); else d.entries[q.op.key]=Object.assign({},q.op.data,{by:q.by.name,byId:q.by.id,at:q.op.at}); });
     Kept.keep();
   }
-  function forget(){ revs=null; older=null; S.inv=null; S.invTried=false; ["files","todos","requests","tweaks","ideas","glitches","counts","deliveries","orders","suppliers","cashups","staff","sales","costs","feedback","hr","hrlog","menutests","menudone","training","people","posts","gear","tips","hols","mails","family","plan","waits","payweeks"].forEach(c=>{S[c]={};}); S.banking=null; S.bankWk=null; if(typeof Costs!=="undefined") Costs.forget(); S.costImport=null; S.prepSheet=null; if(typeof Fam!=="undefined") Fam.reset(); S.backup=null; S.hrDown=""; S.hrUrl=""; if(typeof Hr!=="undefined") Hr.leave(); if(typeof Away!=="undefined") Away.forget(); if(typeof Learn!=="undefined") Learn.forget(); }
+  function forget(){ revs=null; older=null; S.inv=null; S.moves=null; S.invTried=false; ["files","todos","requests","tweaks","ideas","glitches","counts","deliveries","orders","suppliers","cashups","staff","sales","costs","feedback","hr","hrlog","menutests","menudone","training","people","posts","gear","tips","hols","mails","family","plan","waits","payweeks"].forEach(c=>{S[c]={};}); S.banking=null; S.bankWk=null; if(typeof Costs!=="undefined") Costs.forget(); S.costImport=null; S.prepSheet=null; if(typeof Fam!=="undefined") Fam.reset(); S.backup=null; S.hrDown=""; S.hrUrl=""; if(typeof Hr!=="undefined") Hr.leave(); if(typeof Away!=="undefined") Away.forget(); if(typeof Learn!=="undefined") Learn.forget(); }
   function online(ok){ if(S.offline===!ok) return; S.offline=!ok; render("bg"); }
   function problem(r){ /* true if it was dealt with */
     if(r.ok) return false;
