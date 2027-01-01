@@ -6,7 +6,7 @@ const Art=(()=>{
   /* An empty list, with a drawing beside the words */
   const row=(n,t)=>el("div",{class:"empty drawn"},img(n),el("span",{text:t}));
   /* The drawing beside a page's title. Pages about allergens, recipes, temperatures, checks, problems, inspections, equipment, lessons, absence, HR papers and insurance, and pages that open with warnings (Overview, Documents), are left out on purpose. */
-  const TOP={todos:"ok",requests:"ride",ideas:"two",glitches:"sip",social:"vibes",board:"skate",kit:"bowl",waste:"bowl",sunday:"run",weekcount:"bench",orders:"sip",suppliers:"ride",prices:"cap",bills:"run",rota:"two",hours:"bench",roles:"two",holiday:"bowl",leave:"bowl",people:"cap",hrhome:"two",starters:"skate",sales:"vibes",costs:"sip",cash:"ok",weekrep:"bench",tips:"ride"};
+  const TOP={todos:"ok",requests:"ride",ideas:"two",glitches:"sip",social:"vibes",board:"skate",kit:"bowl",waste:"bowl",night:"ride",sunday:"run",weekcount:"bench",orders:"sip",suppliers:"ride",prices:"cap",bills:"run",rota:"two",hours:"bench",roles:"two",holiday:"bowl",leave:"bowl",people:"cap",hrhome:"two",starters:"skate",sales:"vibes",costs:"sip",cash:"ok",weekrep:"bench",tips:"ride"};
   /* After every draw. One drawing a page: an empty list that has its own keeps it, and the title goes without. */
   function top(){ const n=TOP[How.key()], main=$("main"); if(!n||main.querySelector(".drawing")) return;
     const h=[...main.querySelectorAll("h2")].find(x=>!x.closest(".card,.howcard,details,.sheet,.hello")); if(!h) return; h.classList.add("drawntop"); h.prepend(img("art-"+n)); }

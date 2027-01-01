@@ -5,7 +5,7 @@
    To add a page: put its id in IN below. One that is forgotten shows on All pages or More by itself, so nothing can go missing. */
 const Areas=(()=>{
   const live=()=>!window.TBN_FULL, wide=()=>matchMedia("(min-width:68.75rem)").matches, D=()=>lvl()>=2;
-  const IN={safety:["records","calendar","log","accidents","gear","today","weekdone","plan","lists","files"],order:["sunday","count","weekcount","orders","suppliers","bills","prices"],
+  const IN={safety:["records","calendar","log","accidents","gear","today","weekdone","plan","lists","files"],order:["night","sunday","count","weekcount","orders","suppliers","bills","prices"],
     team:["rota","people","holiday","leave","times","hr","todos","learn","hours","roles","requests","board"],hr:["training","starters","absence","learn","sheets","hrdocs"],biz:["overview","sales","costs","menugp","cash","weekrep","tips","social","insure"]};
   const INFO={safety:["Food safety",()=>D()?"Inspections, problems and accidents":"Inspections, problems, accidents","g-safety","mfsoft"],kitchen:["Kitchen",()=>"Allergens, prep and the menu","kit","mfwarm"],order:["Ordering",()=>"Orders, stock and suppliers","g-stock","mfsand"],team:["Team",()=>D()?"Rota, staff and training":role()==="M"?"Rota, HR and jobs":"Jobs, training and requests","g-team","mfrose"],
     biz:["Business",()=>"Sales, costs and profit","g-biz","mflilac"],setup:["Settings",()=>"How HQ is set up","setup","mfgrey"],hr:["HR",()=>"Training, new starters, lateness","hrhome","mfrose"]};

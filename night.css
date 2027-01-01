@@ -1,0 +1,7 @@
+/* Tonight's order */
+.ncard{margin:.9rem 0;padding:0;overflow:hidden} .nsay{margin:0;padding:0 1.1rem .7rem} .nbar{padding:0 1.1rem 1rem;margin:0} .nwide{width:100%;margin-top:.7rem} .ncard>.nwide{margin:0;border-top:1px solid var(--line);border-radius:0}
+.nname{padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:700;text-align:left;min-height:1.9rem;overflow-wrap:anywhere} .nrow .grow{min-width:0}
+.nstep{display:flex;align-items:center;flex:none} .nstep button{width:2.75rem;height:2.75rem;border:0;border-radius:var(--r);background:var(--sec);color:var(--ink);font-size:1.3rem;font-weight:700} .nstep b{min-width:2rem;text-align:center;font-variant-numeric:tabular-nums}
+.nadd{flex:none} .nfind{padding:0 1.1rem 1rem} .nfind input{width:100%}
+.ntot,.ncount{padding:1rem 1.1rem} .ntot{margin-top:.9rem} .ntot p{margin:0} .ntot p b{font-size:1.9rem;font-variant-numeric:lining-nums} .nbarr{height:.9rem;margin:.6rem 0;border-radius:999px;background:var(--line);overflow:hidden} .nbarr i{display:block;height:100%;border-radius:999px;background:var(--soft-ink)} .nbarr i.on{background:var(--accent)}
+.ncount{display:block;width:100%;margin:.9rem 0;text-align:left;color:inherit;font:inherit} .ncount span{display:block;margin-top:.2rem}
