@@ -21,7 +21,7 @@ const Areas=(()=>{
   /* ---------- opening one, and the way back ----------
      from: the page of buttons somebody came through, so the way back says where it goes. It is forgotten as soon as they are on any other page. */
   let from=null;
-  const key=()=>S.tab+"|"+(S.tab==="home"||S.tab==="area"?S.cat||"":"")+(S.tab==="home"&&Simple.on()?"|"+Simple.where():""), here=()=>{ const a=S.cat; return {n:INFO[a][0],fn:()=>open(a)}; };
+  const key=()=>S.tab+"|"+(S.tab==="home"||S.tab==="area"||S.tab==="family"?S.cat||"":"")+(S.tab==="home"&&Simple.on()?"|"+Simple.where():""), here=()=>{ const a=S.cat; return {n:INFO[a][0],fn:()=>open(a)}; };
   function through(up,fn){ const mine=from={who:S.me&&S.me.id,up,was:key(),at:null}; fn(); if(from===mine&&!mine.at) from=null; }
   function open(a){ if(!a) return Simple.on()?Simple.more():go("home","area",""); if(a==="kitchen") return go("kitchen","kit"); if(a==="setup") return go("biz","setup"); if(a==="hr"&&page("hrhome")) return go("hr","hrhome"); go("home","area",a); }
   const homeOf=id=>{ const a=["safety","order","hr","team","biz"].find(a=>has(a)&&inside(a).includes(id)); return a?{n:INFO[a][0],fn:()=>open(a)}:(MORE[role()]||[]).includes(id)?{n:D()?"All pages":"More",fn:()=>open("")}:null; };

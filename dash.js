@@ -67,7 +67,7 @@ const Dash=(()=>{
     const clock=CLOCK&&btnTo(clockedIn(S.me.id)?"Clock out":"Clock in",clockToggle);
     /* the button for jobs that stay until they are done (standing.js) */
     const jobs=dir()&&!edit?Stand.card():null;
-    return [greet(),jobs,...first(),showNext()?nextBox():null,!dir()&&!edit&&Simple.on()?Simple.pointer("now"):null,clock&&el("div",{class:"bar"},clock),edit?editor(L):hold(Kit.squares(all)),!edit&&!S.view&&el("button",{class:"btn ghost dchange lookok",type:"button",text:"Change my buttons",onclick:()=>start()})].filter(Boolean);
+    return [greet(),jobs,...first(),!edit&&typeof Teas!=="undefined"?Teas.nudge():null,showNext()?nextBox():null,!dir()&&!edit&&Simple.on()?Simple.pointer("now"):null,clock&&el("div",{class:"bar"},clock),edit?editor(L):hold(Kit.squares(all)),!edit&&!S.view&&el("button",{class:"btn ghost dchange lookok",type:"button",text:"Change my buttons",onclick:()=>start()})].filter(Boolean);
   }
   /* What is inside each of the dashboard's own buttons: what the dashboard used to show all at once */
   function section1(id){

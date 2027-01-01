@@ -1789,7 +1789,7 @@ const Hub=(()=>{
   async function ask(body){ const mine=epoch; try{ const r=await post(Object.assign({session:session},body)); if(mine!==epoch) return null; online(true); return problem(r)?null:r; }catch(e){ toast(noNet()); return null; } }
   async function login(m,pin,more){ /* more: the welcome page signs in with its code and details as well */
     const known=S.me?null:revs, mine=++epoch;
-    let r; try{ r=await post(Object.assign({do:"login",id:m.id,name:m.id?undefined:m.name,pin:pin,known:known,ticket:TwoStep.waiting(m)},more)); }catch(e){ online(false); toast(more?"No connection. Try again in a moment.":Kept.SORRY); return false; }
+    let r; try{ r=await post(Object.assign({do:"login",id:m.id,name:m.id?undefined:m.name,pin:pin,known:known,ticket:TwoStep.waiting(m),keep:m.keep},more)); }catch(e){ online(false); toast(more?"No connection. Try again in a moment.":Kept.SORRY); return false; }
     if(mine!==epoch) return false; if(!r.ok){ if(r.code==="second") return more&&more.again?r:TwoStep.step(m,pin,r); if(r.code==="device") problem(r); else { toast(r.message); if(r.code==="hello") sync(); /* this device hadn’t heard yet */ } return false; }
     if(S.me&&S.me.id!==r.me.id) forget(); S.avoid.clear(); ViewAs.set(null); session=r.session; TwoStep.keep(r.me.id,r); S.me=r.me; S.figs=false; FigPin.end(); queue.forEach(q=>{ if(!q.session&&q.by.id===r.me.id) q.session=session; }); S.gate=null; take(r); keepQ(); run(); return true;
   }

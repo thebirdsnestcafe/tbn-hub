@@ -1,0 +1,23 @@
+/* ---- planning the teas: a page inside the home rota (.fam, family.css) ---- */
+.tsayso{margin:0 0 .7rem} .tset{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .8rem;margin-bottom:.8rem} .tbar{margin-bottom:.9rem}
+.tgrid{display:grid;gap:.6rem}
+.tcard{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:18px;background:var(--surface);overflow:hidden} .tcard.now{border-color:var(--accent)} .tcard.idea{background:var(--soft);border-color:transparent} .tcard.past{opacity:.75}
+.tmain{display:flex;flex-direction:column;align-items:flex-start;gap:.2rem;flex:1;width:100%;padding:.8rem 1rem .4rem;border:0;background:none;color:var(--ink);text-align:left;line-height:1.3} .tcard.past .tmain{padding-bottom:.8rem}
+.tday{display:flex;align-items:center;justify-content:space-between;gap:.4rem;width:100%;min-height:1.6rem} .tname{font:800 1.15rem/1.25 var(--display);overflow-wrap:anywhere} .tname.none{font-weight:600;color:var(--muted)} .twhy{font-weight:700} .tsee{margin-top:auto;padding-top:.3rem;color:var(--soft-ink);font-weight:700;text-decoration:underline}
+.tacts{display:flex;flex-wrap:wrap;gap:.5rem;padding:.3rem 1rem .9rem} .tacts .btn{flex:1;min-height:2.75rem;padding:.3rem .6rem;background:var(--surface)}
+.trec{display:grid;gap:.4rem 2rem} .tfor{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem} .tfor h3{margin:0} .fnav>b{min-width:2.5rem;text-align:center}
+.ting{margin:.6rem 0 1rem;padding:0;list-style:none} .ting li{padding:.4rem 0;border-bottom:1px solid var(--line)} .tdo{margin:.6rem 0 1rem;padding-left:1.6rem;font-size:1.1rem;line-height:1.5} .tdo li{margin-bottom:.8rem;padding-left:.3rem} .tdo li::marker{font-weight:800;color:var(--soft-ink)}
+.tlist{margin-top:.6rem} .tlist .row{width:100%;text-align:left} .tlist .label,.tlist .grow .small{display:block}
+.tshop{display:grid;gap:.2rem 2rem} .tshop h3{margin:.8rem 0 .2rem} .twhy1{display:block} .tshop .row .plain{text-align:left;min-height:2.75rem}
+@container fam (min-width:30rem){.tgrid{grid-template-columns:1fr 1fr}} @container fam (min-width:60rem){.tgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (min-width:43.75rem){.trec{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)} .tshop{grid-template-columns:1fr 1fr;align-items:start} dialog.wide:has(.trec),dialog.wide:has(.tshop){width:min(56rem,calc(100vw - 1.5rem))}}
+/* picking a dish for each night */
+.tnudge{align-items:center!important;flex-wrap:wrap} .tpick{position:sticky;top:calc(var(--ttop,0px) + .3rem);z-index:4;margin:0 0 .8rem;padding:.6rem;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:0 6px 18px -12px rgba(10,25,23,.5)}
+.tnights{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.3rem} .tnight{display:flex;flex-direction:column;align-items:center;min-height:3.4rem;padding:.35rem .15rem;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--ink);line-height:1.15;overflow:hidden} .tnight span{font-size:.75rem;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere} .tnight.has{background:var(--soft)} .tnight:disabled{opacity:.6} .tnight[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.tnow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem .8rem;margin-top:.5rem} .tnow p{margin:0} .tfilt{margin-bottom:.4rem}
+.tdish .tacts{align-items:center;justify-content:space-between} .tdish .tacts .btn{flex:0 1 auto;background:none;border:0;padding-left:0;text-decoration:underline} .tdish .tag{align-self:flex-start}
+.theart{flex:none;width:2.75rem;height:2.75rem;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:none;color:var(--accent);font-size:1.6rem;line-height:1}
+button.row.plain.tfavgo{width:100%;margin-top:.7rem;padding:.8rem 1rem;border:1px solid var(--line);border-radius:18px;background:var(--surface);text-align:left} .tfavgo .label,.tfavgo .small{display:block} .tcard>.row{margin:0;padding-inline:1rem} .tcard>.row .label,.tcard>.row .small{display:block} .tcard>.row .plain{text-align:left} .ttwo{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
+@container fam (max-width:29.99rem){.tnight span{display:none} .tnight{min-height:2.75rem;justify-content:center} .tnight.has b::after{content:" ✓"}}
+html:has(.tpick){scroll-padding:calc(var(--ttop,0px) + 10.5rem) 0 6rem} .tpick~h3,.tfav~h3,.tfilt~h3{margin:1.2rem 0 .5rem} .tgrid+.bar{margin-top:.7rem}
+@media (max-height:600px){.tpick{position:static} html:has(.tpick){scroll-padding-top:calc(var(--ttop,0px) + 1rem)}}

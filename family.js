@@ -64,12 +64,11 @@ const Fam=(()=>{
 
   /* ---------- tea ---------- */
   const tea=k=>(S.family["tea-"+k]||{}).text||"";
-  const teaBtn=k=>el("button",{class:"fteab"+(tea(k)?"":" none"),type:"button","aria-label":"Tea on "+longDate(k)+": "+(tea(k)||"nothing planned"),onclick:()=>teaDlg(k)},el("span",{class:"small muted",text:"Tea"}),el("span",{text:tea(k)||"Add"}));
-  function teaDlg(k){ const t=el("input",{type:"text",maxlength:"120",value:tea(k)}); const go1=async()=>{ if(await op({op:"famTea",day:k,text:t.value.trim()})) closeDlg(); }; t.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); go1(); } }); famDlg("What’s for tea?",[el("p",{class:"muted",text:k===today()?"Today":longDate(k)}),field("Tea",t)],[btnTo("Save",go1,true),cancelBtn()]); t.focus(); }
+  const teaBtn=k=>el("button",{class:"fteab"+(tea(k)?"":" none"),type:"button","aria-label":"Dinner on "+longDate(k)+": "+(tea(k)||"nothing planned"),onclick:()=>Teas.tap(k)},el("span",{class:"small muted",text:"Dinner"}),el("span",{text:tea(k)||"Add"}));
 
   /* ---------- shopping ---------- */
   function shop(open1){
-    const L=all().filter(d=>d.kind==="shop").sort((a,b)=>!!a.done-!!b.done||a.at-b.at), n=L.filter(d=>!d.done).length, box=el("input",{type:"text",maxlength:"600",placeholder:"Milk, bread, bin bags","aria-label":"Add to the shopping list",enterkeyhint:"done",autocomplete:"off"}); box.value=addTo; box.addEventListener("input",()=>{addTo=box.value;});
+    const L=all().filter(d=>d.kind==="shop"&&!(d.done&&d.doneAt<Date.now()-864e5)).sort((a,b)=>!!a.done-!!b.done||a.at-b.at), n=L.filter(d=>!d.done).length, box=el("input",{type:"text",maxlength:"600",placeholder:"Milk, bread, bin bags","aria-label":"Add to the shopping list",enterkeyhint:"done",autocomplete:"off"}); box.value=addTo; box.addEventListener("input",()=>{addTo=box.value;});
     const add=async()=>{ const t=box.value.trim(); if(!t) return box.focus(); if(await op({op:"famShop",text:t})){ addTo=""; box.value=""; render(); const b=document.querySelector(".fshop input"); if(b) b.focus({preventScroll:true}); } }; box.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); add(); } });
     const got=d=>{ S.family[d.id].done=!d.done; S.family[d.id].doneAt=Date.now(); render(true); op({op:"famGot",id:d.id,done:!d.done}).then(ok=>{ if(!ok&&S.family[d.id]){ S.family[d.id].done=d.done; render(true); } }); };
     return el("details",{class:"fshop","data-k":"famshop",open:!!open1},el("summary",{text:"Shopping list"+(n?" ("+n+")":"")}),el("div",{class:"faddl"},box,btnTo("Add",add)),
@@ -100,7 +99,7 @@ const Fam=(()=>{
       hol(k)&&el("span",{class:"fhols",text:"School hols"}),(more?L.slice(0,MOST-1):L).map(o=>block(o,all)),more>0&&el("button",{class:"fmore",type:"button","aria-label":more+" more on "+longDate(k),text:"+"+more+" more",onclick:e=>{ e.stopPropagation(); pick(k); }}),
       art&&Art.img("art-bowl"),!L.length&&el("span",{class:"fnil",text:"Nothing on"}),
       el("button",{class:"fplus",type:"button","aria-label":"Add to "+longDate(k),text:"+",onclick:e=>{ e.stopPropagation(); addTo1(k); }}),
-      el("div",{class:"fteat"},el("span",{class:"small muted",text:"Tea"}),el("button",{type:"button",class:"fteax"+(tea(k)?"":" none"),"aria-label":"Tea on "+longDate(k)+": "+(tea(k)||"nothing planned"),text:tea(k)||"Add",onclick:e=>{ e.stopPropagation(); teaDlg(k); }})));
+      el("div",{class:"fteat"},el("span",{class:"small muted",text:"Dinner"}),el("button",{type:"button",class:"fteax"+(tea(k)?"":" none"),"aria-label":"Dinner on "+longDate(k)+": "+(tea(k)||"nothing planned"),text:tea(k)||"Add",onclick:e=>{ e.stopPropagation(); Teas.tap(k); }})));
   }
   /* ---------- a month, and a whole year, for things further off ---------- */
   const count=n=>n?n+(n===1?" thing":" things")+" on":"nothing on", monthDays=m=>[...Array(new Date(+m.slice(0,4),+m.slice(5,7),0).getDate())].map((_,i)=>m+"-"+String(i+1).padStart(2,"0")), gaps=k=>[...Array(wday(k)-1)].map(()=>el("span"));
@@ -156,7 +155,7 @@ const Fam=(()=>{
     const put=(op,o)=>steps.push(Object.assign({op},o)), back1=(id,k,d)=>{ const x=(d.ex||{})[k]||{}; return [{op:"famSkip",id,day:k,skip:false},..."who" in x?[{op:"famGive",id,day:k,who:x.who}]:[]]; };
     for(const o of L){
       if(o.do==="shop"){ put({op:"famShop",text:o.list.join(", ")},{shop:true}); words.push(o.list.join(", ")+" on the shopping list"); }
-      else if(o.do==="tea"){ const k=o.day, id="tea-"+k; put({op:"famTea",day:k,text:o.text},{id,v:((S.family[id]||{}).v||0)+1,back:[{op:"famTea",day:k,text:tea(k)}]}); words.push("tea on "+shortDate(k)); }
+      else if(o.do==="tea"){ const k=o.day, id="tea-"+k; put({op:"famTea",day:k,text:o.text},{id,v:((S.family[id]||{}).v||0)+1,back:[{op:"famTea",day:k,text:tea(k),r:((S.family[id]||{}).ex||{}).r||""}]}); words.push("dinner on "+shortDate(k)); }
       else if(o.do==="cancel"||o.do==="move"){
         const id=o.item.id, d=S.family[id], k=o.item.day; if(!d) return toast("That was removed."); if((d.v||0)!==o.item.v){ hear(); return toast("That has just been changed. Have another look."); }
         const copy=clean1(d), one=d.repeat&&!o.all; if(keeps(o,d)) sure=false;
@@ -190,7 +189,7 @@ const Fam=(()=>{
     const askDay=()=>chips("Which day?",[...Array(7)].map((_,n)=>addDays(today(),n)).map((k,n)=>[k,n===0?"Today":n===1?"Tomorrow":shortDate(k)]).concat(o.do==="add"?[["any","Any day"]]:[]),k=>o.day===k,k=>{ o.day=k; });
     const noDate=()=>el("p",{class:"small muted",text:"There’s no such date, so pick the day."});
     if(o.do==="shop") return [el("p",{class:"fgot"},el("b",{text:"Shopping list: "}),o.list.join(", "))];
-    if(o.do==="tea") return [el("p",{class:"fgot"},el("b",{text:"Tea: "}),o.text+(o.day?", "+longDate(o.day):"")),!o.day&&askDay()];
+    if(o.do==="tea") return [el("p",{class:"fgot"},el("b",{text:"Dinner: "}),o.text+(o.day?", "+longDate(o.day):"")),!o.day&&askDay()];
     if(o.do==="cancel"||o.do==="move"){ const d=o.item&&S.family[o.item.id]; if(!d&&o.near&&o.near.length) return [el("p",{class:"fgot"},el("b",{text:o.do==="move"?"Move something":"Take something off"})),chips("Which one do you mean?",o.near.map(x=>[x.id,x.text+(x.day?", "+shortDate(x.day):"")+(x.time?" at "+x.time:"")]),()=>false,id=>{ o.item=o.near.find(x=>x.id===id); if(!o.day&&o.do==="move"&&o.newTime&&!o.nodate) o.day=o.item.day; if(!o.time) o.time=o.item.time||""; })]; if(!d) return [el("p",{class:"fgot",text:"I can’t find “"+o.text+"” on the home rota. Try its name as it’s written on the week, or tap it below."})];
       return [el("p",{class:"fgot"},el("b",{text:(o.do==="move"?"Move ":"Take off ")+d.text}),el("span",{class:"small",text:[o.item.day&&(o.do==="move"?"from ":"")+shortDate(o.item.day),o.do==="move"&&o.day&&"to "+longDate(o.day)+yr(o.day)+(o.time?" at "+o.time:"")].filter(Boolean).join(" ")})),o.do==="move"&&o.nodate&&noDate(),o.do==="move"&&(!o.day||o.askday||o.nodate)&&askDay(),keeps(o,d)&&el("p",{class:"small",text:"You can’t undo this one. It has messages, ticks or changed days that would go."}),o.do==="cancel"&&d.repeat&&chips("Just this once?",[["","Just "+shortDate(o.item.day)],["all","Every one"]],k=>!!k===!!o.all,k=>{ o.all=!!k; })]; }
     return [el("p",{class:"fgot"},el("b",{text:o.text||"What is it?"}),el("span",{class:"small",text:whenOf(o)})),o.nodate&&noDate(),(!o.day||o.askday||o.nodate)&&!o.once&&askDay(),o.check==="every week?"&&chips("How often?",[["1","Just once each"],["","Every week"]],k=>!!k===!!o.once,k=>{ o.once=!!k; }),o.check&&/^Is that/.test(o.check)&&el("p",{class:"small muted",text:o.check+" If not, tap “Change something else”."}),o.not&&el("p",{class:"small muted",text:o.not+" can’t do it, so it needs someone."}),
@@ -219,9 +218,9 @@ const Fam=(()=>{
     const U=undated(), fr=fresh().length, teas=days.filter(tea).length, sub=[fr&&fr+" new from "+first(mate()),U.length&&U.length+(U.length===1?" job":" jobs")+" with no day"].filter(Boolean).join(", ");
     return [el("div",{class:"fhead"},el("h2",{text:"Home rota"}),el("div",{class:"fsw",role:"group","aria-label":"How to show it"},MODES.map(([v,t])=>el("button",{type:"button","data-m":v,"aria-pressed":String(mode===v),text:t,onclick:()=>show(v)}))),
         el("div",{class:"fnav"},el("button",{class:"fstep",type:"button",text:"‹","aria-label":"The "+(far()?mode:"week")+" before",onclick:()=>go1(-1)}),el("b",{"aria-live":"polite",text:mode==="year"?y:mode==="month"?keyDate(m+"-01").toLocaleDateString("en-GB",{month:"long",year:"numeric"}):span(mon,days[6])+yr(days[6])}),el("button",{class:"fstep",type:"button",text:"›","aria-label":"The "+(far()?mode:"week")+" after",onclick:()=>go1(1)}),!isNow&&btnTo("This "+(far()?mode:"week"),()=>{ at=null; ref=null; sel=null; render(); }))),
-      down(),share(),asked().map(askRow),sayBox(),lateRow(),
+      down(),share(),Teas.nudge(),asked().map(askRow),sayBox(),lateRow(),
       mode==="month"?month(m):mode==="year"?year(y):big?el("div",{class:"fweek"},days.map((k,i)=>box(k,i,W[i],W[i],k===sel,i===bird)),el("div",{class:"fbird"},Art.img("art-bowl"))):[el("div",{class:"fstripd",role:"group","aria-label":"Pick a day"},days.map((k,i)=>chipDay(k,i,W[i],k===cur))),panel(cur,W[days.indexOf(cur)])],
-      el("div",{class:"fbot"},shop(),!far()&&el("details",{class:"fteas","data-k":"famteas"},el("summary",{text:"Teas this week ("+teas+" of 7)"}),days.map((k,i)=>el("button",{class:"row plain fteaw",type:"button","aria-label":"Tea on "+longDate(k)+": "+(tea(k)||"nothing planned"),onclick:()=>teaDlg(k)},el("b",{text:DAYN[i]}),el("span",{class:"grow"+(tea(k)?"":" muted"),text:tea(k)||"Add"}))))),
+      el("div",{class:"fbot"},shop(),!far()&&el("details",{class:"fteas","data-k":"famteas"},el("summary",{text:"Dinners this week ("+teas+" of 7)"}),el("div",{class:"bar"},btnTo("Plan dinners and shopping",()=>Teas.go(mon),true)),days.map((k,i)=>el("button",{class:"row plain fteaw",type:"button","aria-label":"Dinner on "+longDate(k)+": "+(tea(k)||"nothing planned"),onclick:()=>Teas.tap(k)},el("b",{text:DAYN[i]}),el("span",{class:"grow"+(tea(k)?"":" muted"),text:tea(k)||"Add"}))))),
       el("details",{class:"fmoreall","data-k":"fammore"},el("summary",null,el("b",{text:"More"}),sub&&el("span",{class:"small muted",text:sub})),news(),gapsRow(),
         el("h3",{text:"Jobs with no day"}),U.length?U.map(o=>row(o,U)):el("p",{class:"small muted",text:"None. Pick “Any day” when you add a job and it goes here."}),el("div",{class:"bar"},btnTo("Children, holidays and pictures",kidsDlg)),
         mate()&&el("p",{class:"small muted"},"Only you and "+first(mate())+" can see this page. ",S.me.fam.picks&&el("button",{class:"btn quiet",type:"button",text:"Stop sharing",onclick:()=>famSure("Stop sharing with "+first(mate())+"?","They won’t see the home rota any more. Nothing on it is removed.","Stop sharing",()=>op({op:"famWith",id:""},"Not shared any more"))})))];
@@ -238,7 +237,7 @@ const Fam=(()=>{
     if(!S.me.fam.picks) return null; return el("div",{class:"fnews"},el("div",{class:"grow"},el("b",{text:"Only you can see this so far"}),el("div",{class:"small",text:D.length?"Pick who shares it with you. They’ll see everything on it, and it goes at the top of their home page.":"Add the other person as a director under HR, Staff profiles. Then pick them here."})),D.length?D.map(m=>btnTo("Share with "+m.name.split(" ")[0],()=>famSure("Share the home rota with "+m.name+"?","They’ll see and change everything on it. Nobody else can see it.","Share it",()=>op({op:"famWith",id:m.id},"Shared")))):btnTo("Staff profiles",()=>go("hr","people"))); }
 
   /* ---------- the page of its own ---------- */
-  const view=()=>el("section",{class:"fam"},week());
+  const view=()=>el("section",{class:"fam"},/^tea(s|pick|fav)$/.test(S.cat)?Teas.view():week());
 
   /* ---------- one thing, opened ---------- */
   /* Moving one day of something that repeats takes it off that day and puts a copy on the other one. The copy goes on first, so nothing can be lost in between. */
@@ -327,5 +326,5 @@ const Fam=(()=>{
   function remind(){ if(!on()) return; const now=time(Date.now()), from=time(Date.now()-6e5), k=today(); dayOf(k).forEach(o=>{ const key=o.d.id+k+o.d.time; if(!o.d.remind||o.done||!has(o,S.me.id)||o.d.time>now||(from<now&&o.d.time<from)||told.has(key)) return; told.add(key); toast("Reminder: "+o.d.text);
     try{ if("Notification" in window&&Notification.permission==="granted"&&navigator.serviceWorker) navigator.serviceWorker.ready.then(r=>r.showNotification("Home rota",{body:"Something at "+o.d.time,icon:"icon-180.png",tag:key})); }catch(e){} }); } /* the pop-up can show on a locked screen, so it doesn't say what */
   setInterval(remind,3e4);
-  return {hush:hush,card:card,button:button,view:view,quick:quick,on:on,asked:()=>on()?asked():[],first:()=>on()&&!!S.me.fam.first,read:read,remind:remind,reset:()=>{ at=null; ref=null; addTo=""; sel=null; said=""; heard=null; undo=null; }};
+  return {parts:{dlg:famDlg,sure:famSure,op:op,dayOf:dayOf,shift:shift,two:two,first:first,span:span,down:down,shop:shop},hush:hush,card:card,button:button,view:view,quick:quick,on:on,asked:()=>on()?asked():[],first:()=>on()&&!!S.me.fam.first,read:read,remind:remind,reset:()=>{ at=null; ref=null; addTo=""; sel=null; said=""; heard=null; undo=null; Teas.reset(); }};
 })();

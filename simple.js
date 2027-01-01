@@ -36,7 +36,7 @@ const Simple=(()=>{
 
   /* ---------- nobody signed in ---------- */
   function door(){
-    if(!S.team.length) return null;
+    if(!S.team.length&&!S.settings.someone) return null;
     return [el("div",{class:"hello"},el("div",{class:"hi",text:"Who’s here?"}),el("div",{class:"muted",text:"Tap your name to start."})),AlgPdf.button(),
       ...Who.names(StaffOn.inHQ().filter(TwoStep.shown),"door",m=>el("button",{class:"btn ghost",type:"button",onclick:()=>Who.tap(m)},el("span",{class:"av","aria-hidden":"true",text:m.name.split(/\s+/).map(p=>p[0]).slice(0,2).join("")}),el("span",{class:"nm",text:m.name}))),TwoStep.link()];
   }
