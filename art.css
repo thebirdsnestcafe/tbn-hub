@@ -8,6 +8,13 @@
 .gate img.drawing{width:11rem;height:auto;max-width:none;padding:1.2rem;filter:none}
 @media (max-width:30rem){.drawing,.nextup .drawing{height:4.6rem;max-width:7rem} .hero img.drawing{height:5.2rem;max-width:6.2rem} .drawing.thumb,.nextup .drawing.thumb{height:auto;width:5.6rem} .empty.drawn{gap:1rem}}
 /* Beside a page's title */
-h2.drawntop{display:flex;align-items:center;gap:.8rem} h2.drawntop .drawing{height:3.9rem;max-width:5.8rem}
-@media (max-width:30rem){h2.drawntop{gap:.6rem} h2.drawntop .drawing{height:3.2rem;max-width:4.8rem}}
-@media print{h2.drawntop .drawing{display:none}}
+h2.drawntop{display:flex;align-items:center;gap:.8rem} h2.drawntop .drawing{height:4.6rem;max-width:6.6rem}
+@media (max-width:30rem){h2.drawntop{gap:.6rem} h2.drawntop .drawing{height:3.9rem;max-width:5.4rem}}
+/* On a page of big buttons: on the right, standing on the first button */
+main>h2.drawnbig,h2.drawnbig{display:flex;align-items:flex-end;justify-content:space-between;gap:.6rem;margin-bottom:0;padding-bottom:.7rem}
+h2.drawnbig .drawing{height:8rem;max-width:11rem;margin:0 1.4rem -.7rem 0} h2.drawnbig .art-fly{margin-bottom:-.3rem}
+@media (max-width:43.74rem){h2.drawnbig .drawing{height:6.4rem;max-width:8.6rem;margin-right:.6rem} h2.drawnbig .art-fly{height:5.4rem;max-width:6.4rem;margin-right:0}}
+@media (max-width:22rem){h2.drawnbig .drawing{height:5.6rem} h2.drawnbig .art-fly{height:4rem;max-width:4.6rem}}
+h2.drawntop .art-skate,h2.drawntop .art-fly{max-width:7.2rem}
+h2.drawnbig.over{padding-bottom:0} h2.drawnbig.over .drawing{margin-bottom:calc(var(--under)*-1)}
+@media print{h2.drawnbig .drawing,h2.drawntop .drawing{display:none}}

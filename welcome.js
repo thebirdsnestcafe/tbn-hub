@@ -14,7 +14,7 @@ const Welcome=(()=>{
     const d={m:m,then:then,x:{}}, code=el("input",{type:"password",inputmode:"numeric",autocomplete:"off",maxlength:"6"});
     const b=next("Start",async()=>{ const v=code.value.replace(/\D/g,""); if(v.length!==6){ toast("The code is 6 numbers."); code.focus(); return; }
       const r=await Hub.ask({do:"helloOpen",id:m.id,code:v}); if(!code.isConnected) return; if(!r){ code.value=""; code.focus(); return; } d.code=v; d.least=r.least; d.ask=r.ask; d.young=r.young; r.ask.length?details(d):pin(d); });
-    press(b,code); page(d,1,"Welcome to HQ, "+first(m.name),[el("div",{class:"whello"},Art.img("art-two"),el("p",{text:"HQ is where we do our checks, look up allergens and see what needs doing. This takes about two minutes, and you only do it once."})),Who.box("Welcome code",code,"code"),el("p",{class:"small muted",text:"A director gives you this. If that isn’t your name at the top, press Cancel."})],
+    press(b,code); page(d,1,"Welcome to HQ, "+first(m.name),[el("div",{class:"whello"},Art.img("art-fly"),el("p",{text:"HQ is where we do our checks, look up allergens and see what needs doing. This takes about two minutes, and you only do it once."})),Who.box("Welcome code",code,"code"),el("p",{class:"small muted",text:"A director gives you this. If that isn’t your name at the top, press Cancel."})],
       [b,m.pinHash&&el("button",{class:"btn ghost",type:"button",text:"Use the PIN I already have",onclick:()=>pinDlg(m,then)}),cancelBtn()]); code.focus();
   }
   function details(d){

@@ -70,7 +70,7 @@ const Simple=(()=>{
     return {left,box:{title:"Add the finish temperature",sub:C[0].label+": "+(left>0?left+" minute"+(left===1?"":"s")+" left":"should have finished cooling by now")+(C.length>1?". "+foods(C.length)+" still cooling":""),go:()=>openList(k,"cool")}}; }
   function next(k,L){
     const has=l=>L.includes(l)&&part(l,k,true).total>0, full=l=>!has(l)||part(l,k,true).full, units=items("temps",k).filter(x=>mine("temps",x)), none=units.filter(x=>!did("temps",x,k,1)).length, box=(l,sub)=>({title:DO[l][0],sub:sub||DO[l][1],list:l,go:()=>openList(k,l)});
-    if(dayClosed(k)) return {done:true,art:"art-bowl",title:"Today is closed",sub:"Closed by "+dayClosed(k).by+". Thank you."};
+    if(dayClosed(k)) return {done:true,art:"art-cup",title:"Today is closed",sub:"Closed by "+dayClosed(k).by+". Thank you."};
     const hot=cooling(k); if(hot&&hot.left<=SOON) return hot.box;
     if(!full("open")) return box("open");
     if(has("temps")&&none) return box("temps",none===units.length?"First time today":none+" still to do");
