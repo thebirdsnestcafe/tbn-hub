@@ -1,0 +1,11 @@
+/* Reviews. Stars are teal: red, amber and green only ever mean problem, watch and fine. */
+.stars{color:var(--teal);letter-spacing:.12em;font-size:1.15rem;line-height:1.2;white-space:nowrap}
+.revtop{display:flex;flex-wrap:wrap;gap:.4rem .8rem;align-items:center;justify-content:space-between}
+.revtiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;margin:.9rem 0}
+.revtile{border-radius:var(--r);padding:1rem;display:grid;gap:.15rem;background:var(--c-home)} .revtile.b{background:var(--c-menu)}
+.revtile b{font:800 1.9rem/1.1 var(--display);font-feature-settings:"lnum" 1}
+.revlist{display:grid;gap:.75rem;margin:1rem 0}
+.revcard{display:grid;gap:.5rem;width:100%;text-align:left;margin:0}
+.revtext{overflow-wrap:anywhere;white-space:pre-line}
+.revtext.cut{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.revcard{padding:.9rem 1rem} .revtell{padding:0 1rem .9rem} .revtell .cardh{margin:0 -1rem .3rem}

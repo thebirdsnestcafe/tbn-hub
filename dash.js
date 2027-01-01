@@ -28,7 +28,7 @@ const Dash=(()=>{
     d_new:{n:"What’s changed",g:"lists",can:dir,say:()=>"What the team changed"},
     delivery:{n:"A delivery has come",g:"suppliers",can:()=>!S.me.look,say:()=>"Check it in",go:()=>deliveryDlg()},
     problem:{n:"Report a café problem",g:"log",can:()=>!S.me.look,say:()=>"Something broken or not right",go:()=>problemDlg()}};
-  const SAY={todos:()=>mine()?many(mine(),"job","jobs")+" for today":"No jobs for today"}, BADGE={todos:mine};
+  const SAY={reviews:()=>Reviews.waiting().length?many(Reviews.waiting().length,"review","reviews")+" to answer":"All answered",todos:()=>mine()?many(mine(),"job","jobs")+" for today":"No jobs for today"}, BADGE={todos:mine,reviews:()=>Reviews.waiting().length};
   function item(id){
     const b=B[id]; if(b) return b.can&&!b.can()?null:{id,n:b.n,g:b.g,say:b.say(),badge:b.badge?b.badge():0,go:b.go||sect(id)};
     const x=Simple.find(id)&&!["home","today","kit","area","setup"].includes(id)?Areas.one(id):null; return x&&Object.assign(x,{say:SAY[id]?SAY[id]():x.say,badge:BADGE[id]?BADGE[id]():0});

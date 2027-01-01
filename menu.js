@@ -10,7 +10,7 @@ const Menu=(()=>{
     ["kitchen","Kitchen",[["prep","tuesday"],["recipes","onmenu","subs","ingredients","tocheck"],"calc","waste"]],
     ["stock","Ordering",["night","sunday",["count","weekcount","orders"],"suppliers",["bills","prices"]]],
     ["team","Team",[["rota","hours","roles"],"holiday","leave","times","people",["hrhome","training","learn","starters","absence","sheets","hrdocs"],"board","requests"]],
-    ["biz","Business",[["overview","weekrep"],"sales","costs","pots","menugp","cash","tips","social"]],
+    ["biz","Business",[["overview","weekrep"],"sales","costs","pots","menugp","cash","tips","social","reviews"]],
     ["end","",["ideas","glitches","setup"]]];
   const HOLDS={home:"team",kitchen:"safety",stock:"stock",menu:"kitchen",team:"team",hr:"team",biz:"biz"};
   /* Everyone else: a short list of what they use most. The rest is under More. */
