@@ -8,7 +8,7 @@
    Food safety limits repeat what HQ asks for and what law.js quotes from the official pages. Change those first, never only here. */
 const HOW_WORDS={
   /* ---------- the team's day ---------- */
-  now:{title:"Your day in HQ",jobs:[{name:"Your day in HQ",steps:["Press “Do this next” first. It’s the next job.","Every other button opens one thing. “‹ Dashboard” at the top brings you back.","A number on a button means something is waiting.","Need something else? Tap “More” in the menu."]},
+  now:{title:"Your day in HQ",jobs:[{name:"Your day in HQ",steps:["Look at the box at the top first. It’s your next job, or says you’re all done.","Every other button opens one thing. “‹ Dashboard” at the top brings you back.","A number on a button means something is waiting.","Need something else? Tap “More” in the menu."]},
     {name:"Change your buttons",change:true,steps:["Tap “Change my buttons” at the bottom, or press and hold any button.","Drag one to move it, or use the arrows. Tap the cross to take one off.","Tap one under “Add a button” to put it on.","Tap “Done”. Your buttons are the same on every phone and tablet.","Got in a muddle? Tap “Put it back to normal”."]},
     {name:"Change your colours",steps:["Tap your name at the top.","Tap “Your colours” and pick one. It only changes HQ for you."]},
     {name:"Change your PIN",change:true,steps:["Tap your name at the top.","Tap “Change your PIN”. It’s there once you have one.","The button in the box shows what you’re typing.","Forgotten it? A director can let you pick a new one."]}]},

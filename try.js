@@ -67,5 +67,5 @@ const Try=(()=>{
     const o=N.filter(n=>n.status!=="done"), d=N.filter(n=>n.status==="done");
     show("My notes",[el("div",{class:"sheet"},o.length?o.map(row):emptyRow("No notes waiting.")),d.length&&el("details",null,el("summary",{text:"Done ("+d.length+")"}),el("div",{class:"sheet"},d.map(row)))],[btn("Back",menu,"ghost"),btn("Close",shut,"quiet")]);
   }
-  return {bar,strip,stop:()=>{ on=false; }};
+  return {bar,strip,stop:()=>{ on=false; if(hot) hot.classList.remove("hot"); hot=null; }};
 })();

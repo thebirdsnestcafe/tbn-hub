@@ -202,7 +202,7 @@ function pickWho(then){
 }
 function pinDlg(m,then){
   const pin=el("input",{type:"password",inputmode:"numeric",autocomplete:"off",maxlength:"12"}), btn=el("button",{class:"btn",type:"button",text:"Unlock"});
-  const ok=async()=>{ if(btn.disabled||!pin.value.trim()) return; btn.disabled=true; btn.textContent="Checking…"; if(!await setWho(m,pin.value.trim(),then)){ pin.value=""; btn.disabled=false; btn.textContent="Unlock"; pin.focus(); } };
+  const ok=async()=>{ if(btn.disabled) return; if(!pin.value.trim()){ toast("Type your PIN."); pin.focus(); return; } btn.disabled=true; btn.textContent="Checking…"; if(!await setWho(m,pin.value.trim(),then)){ pin.value=""; btn.disabled=false; btn.textContent="Unlock"; pin.focus(); } };
   btn.addEventListener("click",ok);
   pin.addEventListener("keydown",e=>{ if(e.key==="Enter") ok(); });
   openDlg("PIN for "+m.name,Who.box("Enter your PIN",pin),[btn,cancelBtn()]); pin.focus();
@@ -397,7 +397,7 @@ function prepDlg(r){
 
 /* ----- team dialogs ----- */
 function personDlg(m,back){
-  const d=m||{name:"",role:"Team"}, st=(m&&S.staff[m.id])||{};
+  const d=m||{name:"",role:"Team"}, st=(m&&S.staff[m.id])||{}, saw=m?{name:m.name,role:m.role,title:m.title,look:m.look,asks:m.asks,under:m.under,staff:{rate:st.rate,foodHygiene:st.foodHygiene,allergen:st.allergen}}:undefined;
   const name=el("input",{type:"text",maxlength:"60",value:d.name});
   const role=el("select",null,Object.keys(ROLES).map(r=>el("option",{value:r,text:r,selected:d.role===r})));
   const pin=el("input",{type:"password",inputmode:"numeric",maxlength:"12",autocomplete:"new-password",placeholder:m&&m.pinHash?"Leave blank to keep the current PIN":""}), pinSay=el("p",{class:"small"}), pinRule=()=>{ pinSay.textContent=(!ROLES[role.value]?"Leave this blank and introduce them to HQ, and they pick their own. Or type 4 numbers or more.":"Leave this blank and introduce them to HQ, and they pick their own. A "+role.value.toLowerCase()+"’s PIN is 6 numbers or more, and they can’t sign in without one.")+" Nothing easy to guess, like 123456."; };
@@ -414,7 +414,7 @@ function personDlg(m,back){
     field("Hourly pay in £",rate),el("div",{class:"two"},field("Food hygiene certificate runs out",fh),field("Allergen training runs out",al))],
    [el("button",{class:"btn",type:"button",text:"Save person",onclick:async()=>{
       if(!name.value.trim()){toast("Type a name."); return;} if(badFig([rate,"hourly pay"])) return;
-      if(!await save([{op:"person",id:m&&m.id||undefined,data:{name:name.value.trim(),role:role.value,look:!lookBox.hidden&&look.value!=="",asks:!lookBox.hidden&&look.value==="asks",title:title.value.trim(),under:under.value,newPin:pin.value.trim(),staff:{rate:num(rate.value)||0,foodHygiene:fh.value||"",allergen:al.value||"",notes:st.notes||""}}}])) return;
+      if(!await save([{op:"person",id:m&&m.id||undefined,saw:saw,data:{name:name.value.trim(),role:role.value,look:!lookBox.hidden&&look.value!=="",asks:!lookBox.hidden&&look.value==="asks",title:title.value.trim(),under:under.value,newPin:pin.value.trim(),staff:{rate:num(rate.value)||0,foodHygiene:fh.value||"",allergen:al.value||"",notes:st.notes||""}}}])) return;
       closeDlg(); toast("Saved"); if(back) back();
    }}),m&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+m.name+"?","They can’t sign in any more, and past records keep the name. Their staff file moves to “People who’ve left” until you delete it.","Remove",()=>delDoc("team",m.id))}),cancelBtn()]);
 }
@@ -739,10 +739,12 @@ function weekAvg(i){ if(!S.inv||!i.sku) return null; const from=addDays(today(),
   const all=S.inv.filter(l=>l.supplier===i.supplier&&isoDay(l.d)>=from).map(l=>isoDay(l.d)).sort(); const weeks=Math.max(1,(keyDate(all[all.length-1])-keyDate(all[0]))/6048e5); return L.reduce((s,l)=>s+(l.q||0),0)/weeks; }
 const sunSuggest=(i,d)=>Math.max(0,Math.ceil((i.usual||0)-(num(d.have[i.id])||0)-1e-9));
 const sunQty=(i,d)=>d.order[i.id]!=null&&d.order[i.id]!==""?Math.max(0,num(d.order[i.id])||0):sunSuggest(i,d);
+/* Something typed that isn’t a number is never quietly left off an order */
+const notNum=(L,d)=>{ const i=L.find(i=>[d.have[i.id],d.order[i.id]].some(v=>v!=null&&String(v).trim()!==""&&!(num(v)>=0&&num(v)!==null))); if(i) toast("Check the number you typed for "+(i.name||i.n)+"."); return !!i; };
 const sunText=lines=>"Order for The Bird’s Nest, "+longDate(today())+"\n"+lines.map(x=>x.q+" x "+x.i.name+(x.i.pack?" ("+x.i.pack+")":"")).join("\n");
 async function copyText(text,said){ if(S.practice) text="PRACTICE ONLY, MADE-UP DATA\n"+text; try{await navigator.clipboard.writeText(text); toast(said||"Copied");}catch(e){ const ta=el("textarea",{readonly:true,rows:"10"}); ta.value=text; openDlg("Copy this",ta,[el("button",{class:"btn",type:"button",text:"Close",onclick:closeDlg})]); ta.focus(); ta.select(); } }
 async function sunSend(sup,L,d){
-  if(!needWho(()=>sunSend(sup,L,d))) return;
+  if(!needWho(()=>sunSend(sup,L,d))||notNum(L,d)) return;
   const lines=L.map(i=>({i,q:sunQty(i,d)})).filter(x=>x.q>0); if(!lines.length){toast("Nothing to order from "+sup+"."); return;}
   const w=who(), doc={date:today(),supplier:sup,lines:lines.map(x=>({id:x.i.id,name:x.i.name,pack:x.i.pack||"",q:x.q,cost:r2(x.q*(x.i.packCost||0))})),total:r2(lines.reduce((s,x)=>s+x.q*(x.i.packCost||0),0)),by:w.name,at:Date.now(),received:false};
   if(!await saveDoc("orders",today()+"-"+slug(sup),doc)) return;
@@ -805,14 +807,14 @@ function viewSunday(){
         const usual=el("input",{type:"text",inputmode:"decimal",value:i.usual?String(i.usual):"",placeholder:a1||"0","aria-label":"Usual weekly amount of "+i.name});
         const have=el("input",{type:"text",inputmode:"decimal",value:d.have[i.id]!=null?String(d.have[i.id]):"",placeholder:"0","aria-label":"How many "+i.name+" we have"});
         const order=el("input",{type:"text",inputmode:"decimal",value:d.order[i.id]!=null?String(d.order[i.id]):"",placeholder:String(sunSuggest(i,d)),"aria-label":"How many "+i.name+" to order"});
-        usual.addEventListener("change",async()=>{ const v=Math.max(0,num(usual.value)||0); i.usual=v; order.placeholder=String(sunSuggest(i,d)); total();
+        usual.addEventListener("change",async()=>{ if(badFig([usual,"usual amount"])){ usual.value=i.usual?String(i.usual):""; return; } const v=num(usual.value)||0; i.usual=v; order.placeholder=String(sunSuggest(i,d)); total();
           await saveDoc("ingredients",i.id,{usual:v},{exists:true}); });
         have.addEventListener("input",()=>{ if(have.value==="") delete d.have[i.id]; else d.have[i.id]=have.value; sunSave(); order.placeholder=String(sunSuggest(i,d)); total(); });
         order.addEventListener("input",()=>{ if(order.value==="") delete d.order[i.id]; else d.order[i.id]=order.value; sunSave(); total(); });
         return el("div",{class:"row sun"},el("div",{class:"grow"},el("div",{text:i.name}),el("div",{class:"small muted",text:[i.pack,costs()&&money(i.packCost)+" a pack",a1&&"we buy about "+a1+" a week"].filter(Boolean).join(" · ")})),
           mini("Usual",usual),mini("Have",have),mini("Order",order)); });
       out.push(el("h3",{style:"margin:1.4rem 0 .4rem"},sup+" ",sent&&el("span",{class:"tag ok",text:sent&&sent.received?"Arrived":"Sent today"})),supInfo(sup)&&el("p",{class:"small muted",text:supInfo(sup)}),el("div",{class:"sheet"},rows),
-        el("div",{class:"bar"},totalEl,el("button",{class:"btn ghost",type:"button",text:"Copy order",onclick:()=>{ const ls=lines(); ls.length?copyText(sunText(ls)):toast("Nothing to order from "+sup+"."); }}),
+        el("div",{class:"bar"},totalEl,el("button",{class:"btn ghost",type:"button",text:"Copy order",onclick:()=>{ if(notNum(L,d)) return; const ls=lines(); ls.length?copyText(sunText(ls)):toast("Nothing to order from "+sup+"."); }}),
           el("button",{class:"btn",type:"button",text:sent?"Send again":"Mark as sent",disabled:!!(sent&&sent.received),onclick:()=>sunSend(sup,L,d)}),el("button",{class:"btn quiet",type:"button",text:"Change what’s on this order",onclick:()=>sunPickDlg(bySup[sup][0].supplier)})));
       total();
   });
@@ -1214,7 +1216,7 @@ function cashDlg(c,on){ /* c: a day already cashed up. on: the day for a new one
   const day=el("input",{type:"date",value:d.day}), mk=v=>el("input",{type:"text",inputmode:"decimal",value:v!=null?String(v):""});
   const tc=mk(d.tillCash), td=mk(d.tillCard), cnt=mk(d.counted), fl=mk(d.float!=null?d.float:(S.settings.float||"")), notes=el("input",{type:"text",maxlength:"200",value:d.notes||""}), note=el("textarea",{rows:"3",maxlength:"600",placeholder:"Like: really busy at 11:30, sent someone home at 2pm"}), res=el("p",{class:"banner"}), clash=el("div",{class:"banner",role:"status",hidden:true});
   note.value=d.dayNote||"";
-  const calc=()=>{ const a=num(tc.value)||0, b=num(cnt.value), f=num(fl.value)||0; if(b===null){res.textContent="Type what’s in the drawer to see the difference."; return null;} const diff=r2(b-f-a);
+  const calc=()=>{ const a=num(tc.value), b=num(cnt.value), f=num(fl.value)||0; if(a===null||b===null){res.textContent=a===null?"Type the cash sales the till says. If there weren’t any, type 0.":"Type what’s in the drawer to see the difference."; return null;} const diff=r2(b-f-a);
     res.textContent="Cash to bank: "+money(b-f)+". "+(Math.abs(diff)<0.005?"The drawer matches the till.":"The drawer is "+money(Math.abs(diff))+(diff>0?" over.":" short.")); return diff; };
   [tc,cnt,fl].forEach(i=>i.addEventListener("input",calc)); calc();
   /* Another day's figures are never written over: a day that's done has to be opened first, and one day's figures are never saved under another */
@@ -1223,7 +1225,7 @@ function cashDlg(c,on){ /* c: a day already cashed up. on: the day for a new one
     clash.replaceChildren(el("div",{text:(x?shortDate(k)+" is already cashed up, by "+(x.by||"someone")+".":"These figures are for "+shortDate(c.day)+".")+(typed?" What you’ve typed here won’t be kept if you open "+shortDate(k)+".":"")}),btnTo(x?"Open "+shortDate(k):"Start "+shortDate(k),()=>x?cashDlg(x):cashDlg(null,k))); return true; }
   day.addEventListener("input",look); look();
   openDlg("Cash up",[field("Day",day),clash,el("div",{class:"two"},field("Till says: cash sales, £",tc),lvl()>=2&&field("Till says: card sales, £",td)),el("div",{class:"two"},field("Cash counted in the drawer, £",cnt),field("Float left in, £",fl)),res,field("Anything about the cash (optional)",notes),field("How was the day? (optional)",note),el("p",{class:"small muted",text:"Managers and directors can read both notes."})],
-   [el("button",{class:"btn",type:"button",text:"Save cash-up",onclick:async()=>{ const diff=calc(); if(!day.value||diff===null){toast("Fill in the day and the cash counted."); return;} if(look()){toast(S.cashups[day.value]?"That day is already cashed up. Open it to change it.":"Start that day first."); return;} if(num(cnt.value)<0||num(fl.value)<0){toast("The cash counted and the float can’t be less than zero."); return;}
+   [el("button",{class:"btn",type:"button",text:"Save cash-up",onclick:async()=>{ const diff=calc(); if(look()){toast(S.cashups[day.value]?"That day is already cashed up. Open it to change it.":"Start that day first."); return;} const odd=[[tc,"cash sales"],[td,"card sales"],[cnt,"cash counted"],[fl,"float"]].find(x=>x[0].value.trim()&&num(x[0].value)===null); if(odd){toast("Type the "+odd[1]+" as a number, such as 4.50."); odd[0].focus(); return;} if(num(cnt.value)<0||num(fl.value)<0){toast("The cash counted and the float can’t be less than zero."); return;} if(!tc.value.trim()){toast("Type the cash sales the till says. If there weren’t any, type 0."); tc.focus(); return;} if(!day.value||diff===null){toast("Fill in the day and the cash counted."); return;} 
       if(await save([{op:"set",col:"cashups",id:day.value,was:c?c.at||0:null,data:{day:day.value,tillCash:num(tc.value)||0,...(lvl()>=2?{tillCard:num(td.value)}:{}),counted:num(cnt.value),float:num(fl.value)||0,diff:diff,notes:notes.value.trim(),dayNote:note.value.trim(),by:who().name,at:Date.now()}}])){closeDlg(); toast("Cash-up saved");} }}),
     c&&lvl()>=2&&el("button",{class:"btn quiet",type:"button",text:"Delete",onclick:()=>confirmDlg("Delete this cash-up?","","Delete",()=>delDoc("cashups",c.day))}),cancelBtn()]);
 }
@@ -1365,8 +1367,10 @@ function todoRow(t,done){ const fin=done===true||t.done, late=!fin&&t.due&&t.due
     late?el("span",{class:"tag fail",text:"Late"}):now?el("span",{class:"tag warn",text:"Due now"}):t.due===today()&&!fin&&S.tab!=="home"?el("span",{class:"tag warn",text:"Today"}):null,
     !fin&&!Social.isPost(t)&&(t.steps||[]).length>0&&el("div",{class:"steps"},t.steps.map(x=>el("label",null,el("input",{type:"checkbox",checked:x.d,onchange:e=>stepTick(t,x.t,e.target.checked)}),el("span",{class:x.d?"off":"",text:x.t}))))); }
 async function stepTick(t,s,on){ const c=S.todos[t.id], x=c&&(c.steps||[]).find(y=>y.t===s); if(!x) return; x.d=on; render(true); if(!await save([{op:"todoStep",id:t.id,t:s,done:on}])){ x.d=!on; render(true); } }
+/* What a job said when its box was opened, so saving never undoes a change someone else made since */
+const todoSaw=t=>t?["text","who","due","time","repeat","days","priority","list","section","notes","remind","area"].reduce((o,k)=>{ o[k]=t[k]||""; return o; },{steps:(t.steps||[]).map(x=>x.t).join("\n"),ticks:Object.fromEntries((t.steps||[]).map(x=>[x.t,!!x.d]))}):undefined;
 function todoDlg(t,pre){
-  if(Social.isPost(t)&&lvl()>=2) return Social.open(t);
+  if(Social.isPost(t)&&lvl()>=2) return Social.open(t); const saw=todoSaw(t);
   const v=t||pre||{area:S.area==="home"?"home":""}, tx=el("input",{type:"text",maxlength:"200",value:v.text||""}), due=el("input",{type:"date",value:v.due||""}), tm=el("input",{type:"time",value:v.time||""}); let days=v.days&&v.repeat==="days"?v.days:"", area=v.area==="home"?"home":"", pri=v.priority||4;
   const opts=[[S.me.id,"Me"],["all","Everyone"],["role:Director","Directors"],["role:Manager","Managers"],["role:Chef","Chefs"],["role:Kitchen assistant","Kitchen assistants"],["role:Team","Team members"],...S.team.filter(m=>m.id!==S.me.id).map(m=>[m.id,m.name])].filter(([k])=>partOn("todos")||k===S.me.id||k==="role:Director"||(S.team.find(m=>m.id===k)||{}).role==="Director"||(t&&t.who===k)); /* with the team’s list off, they’d never see it */
   const w=el("select",null,opts.map(([k,x])=>el("option",{value:k,text:x,selected:k===v.who}))), rep=el("select",null,[["","Just once"],["days","Certain days"],["week","Every week"],["2week","Every 2 weeks"],["month","Every month"],["quarter","Every 3 months"]].map(([k,x])=>el("option",{value:k,text:x,selected:k===(v.repeat||"")})));
@@ -1377,7 +1381,7 @@ function todoDlg(t,pre){
   const notes=el("textarea",{maxlength:"1000"}), steps=el("textarea",{maxlength:"3000",placeholder:"One step on each line"}), rem=el("input",{type:"checkbox",checked:!!v.remind}); notes.value=v.notes||""; steps.value=(v.steps||[]).map(x=>x.t).join("\n");
   const quick=el("div",{class:"chips"},[["Today",0],["Tomorrow",1],["Next week",7]].map(([n,d])=>el("button",{class:"chip",type:"button",text:n,onclick:()=>{due.value=addDays(today(),d);}})));
   const send=async()=>{ if(!tx.value.trim()){toast("Type what needs doing."); return;} if(rep.value==="days"&&!days){toast("Pick at least one day."); return;} if(rem.checked&&!tm.value){toast("Put in a time for the reminder."); return;} if(rem.checked) askNotify(); const was=v.steps||[];
-    if(await save([{op:"todo",id:t?t.id:undefined,data:{text:tx.value.trim(),who:lvl()>=1?w.value:t?t.who:S.me.id,due:due.value,time:tm.value,repeat:rep.value,days:days,area:area,priority:pri,list:list.value.trim(),section:sec.value.trim(),notes:notes.value.trim(),ext:v.ext,remind:rem.checked,steps:steps.value.split("\n").map(x=>x.trim()).filter(Boolean).map(x=>({t:x,d:was.some(y=>y.t===x&&y.d)}))}}])){closeDlg(); toast(t?"Saved":"Added");} };
+    if(await save([{op:"todo",id:t?t.id:undefined,saw:saw,data:{text:tx.value.trim(),who:lvl()>=1?w.value:t?t.who:S.me.id,due:due.value,time:tm.value,repeat:rep.value,days:days,area:area,priority:pri,list:list.value.trim(),section:sec.value.trim(),notes:notes.value.trim(),ext:v.ext,remind:rem.checked,steps:steps.value.split("\n").map(x=>x.trim()).filter(Boolean).map(x=>({t:x,d:was.some(y=>y.t===x&&y.d)}))}}])){closeDlg(); toast(t?"Saved":"Added");} };
   openDlg(t?"Change this job":"Add a job",[field("What needs doing?",tx),ar,quick,el("div",{class:"two"},field("Day",due),field("Time (optional)",tm)),field("How often?",rep),dw,whoF,
     el("details",{class:"more",open:!!(v.notes||v.list||(v.steps||[]).length||v.remind||pri<4)},el("summary",{text:"Steps, notes, list, priority and reminder"}),field("Steps",steps),field("Notes",notes),el("div",{class:"two"},field("List",list),field("Heading in the list",sec)),dl,ds,el("p",{class:"f",text:"Priority"}),pick("Priority",[[1,"First"],[2,"High"],[3,"Medium"],[4,"Normal"]],k=>pri===k,k=>{pri=k;}),el("label",{class:"chk"},rem," Remind me at that time, if HQ is open"))],
    [el("button",{class:"btn",type:"button",text:t?"Save":"Add it",onclick:send}),t&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove this job?",t.text+(t.repeat?" It won’t come back again.":""),"Remove",()=>delDoc("todos",t.id))}),cancelBtn()]); if(!t&&!pre) tx.focus();
@@ -1725,7 +1729,8 @@ function render(soft){
   if(S.offline&&(!S.gate||Hub.waiting())) out.push(el("p",{class:"banner",text:Hub.waiting()?"No connection. "+Hub.waiting()+" change"+(Hub.waiting()>1?"s are":" is")+" waiting to save. Keep HQ open.":"No connection. What you see may be out of date."+Kept.line()}));
   if(Hub.lost().length&&!S.gate) out.push(el("p",{class:"banner"},Hub.lost().join(" ")+" Put it in again if it’s still needed. ",el("button",{class:"btn ghost",type:"button",text:"OK",onclick:Hub.found})));
   const held=Hub.held(); if(held.length&&!S.gate) out.push(el("p",{class:"banner"},held.length+" record"+(held.length>1?"s":"")+" by "+[...new Set(held.map(q=>q.by.name))].join(" and ")+" didn’t save. "+(held.some(q=>StaffOn.isOff(q.by.id))?"Do any checks that show as not done again, or ask a director to switch them back on so they can sign in here and finish. ":"They need to sign in again on this device to finish. "),w&&w.lvl>=1&&el("button",{class:"btn ghost",type:"button",text:"Throw them away",onclick:()=>confirmDlg("Throw these records away?",held.map(q=>q.by.name+": "+Hub.word(q)).join(", "),"Throw away",()=>Hub.discard())})));
-  if(w&&!S.gate&&!RecipePage.on()&&(w.lvl>=2||S.tab!=="today")&&(w.lvl>=2||partOn("todos"))&&(!w.look||Fam.on())) out.push(el("button",{class:"fab",type:"button","aria-label":w.look?"Add to the home rota":w.lvl>=2?"Add something":"Quick add a job",title:w.look?"Add to the home rota":w.lvl>=2?"Add something":"Add a job",text:"+",onclick:Look.on()?()=>Fam.quick():addSomething}));
+  const clear=S.tab==="allergens"&&!S.gate; document.body.classList.toggle("clear",clear); if(clear) Try.stop(); /* nothing sits on top of allergens: no + and no Notes button there */
+  if(w&&!clear&&!S.gate&&!RecipePage.on()&&(w.lvl>=2||S.tab!=="today")&&(w.lvl>=2||partOn("todos"))&&(!w.look||Fam.on())) out.push(el("button",{class:"fab",type:"button","aria-label":w.look?"Add to the home rota":w.lvl>=2?"Add something":"Quick add a job",title:w.look?"Add to the home rota":w.lvl>=2?"Add something":"Add a job",text:"+",onclick:Look.on()?()=>Fam.quick():addSomething}));
   if(!w&&!S.gate&&!Simple.on()) out.push(el("p",{class:"banner",text:"Tap “Who’s logging?” and pick your name to tick checks or see more."}));
   if(w&&!S.gate) out.push(Look.line(),Hr.kept());
   const eye=$("figBtn"), dir=!!w&&!S.gate&&lvl()>=2; eye.hidden=!dir; if(!dir) FigPin.end(); eye.setAttribute("aria-label",S.figs?"Hide figures":"Show figures"); eye.title=S.figs?"Hide figures":"Show figures"; eye.lastElementChild.textContent=S.figs?"Hide figures":"Show figures"; eye.classList.toggle("on",!!S.figs); document.body.dataset.figs=figs()?"":"off";

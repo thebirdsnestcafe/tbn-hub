@@ -34,7 +34,7 @@ const Menu=(()=>{
     if(id==="home") return S.me?plain()?Simple.home():go("home","home"):go("kitchen","today");
     if(id==="checks") return plain()?Simple.checks():openDay(today());
     if(id==="more") return plain()?Simple.more():Areas.live()?Areas.open(""):sheet();
-    return plain()?Simple.open(id):go(P[id].group,id);
+    return plain()?Simple.open(id):go((P[id]||{group:NAV.find(g=>g[2].some(t=>t[0]===id))[0]}).group,id); /* a page left out of the menu, such as Ideas for someone who can only look, still opens from its button */
   }
   /* The menu for whoever is signed in, with only the pages they have: [{key, name, items:[{id, name, tabs}]}] */
   function build(){
