@@ -1,4 +1,4 @@
-/* The colour schemes people can pick for themselves. Café teal and dark are in app.css.
+/* The colour schemes people can pick for themselves. Café teal is in app.css and fresh.css.
    Red, amber and green (--fail, --yolk, --ok) are left out on purpose: they look the same in every light scheme.
    Screen only, so anything printed looks the same whoever prints it. */
 @media screen{
@@ -27,8 +27,6 @@ button.row.lookrow{width:100%;margin:0 0 1rem;padding:0 2.6rem 0 1rem;border:1px
 .look[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)} .look[aria-pressed="true"] .lookname::before{content:"✓ ";color:var(--accent)}
 .swatch{position:relative;display:block;height:4.6rem;border-radius:11px;overflow:hidden;background:var(--bg);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)} .swatch i{position:absolute;display:block}
 .sw-nav{inset:0 auto 0 0;width:24%;background:var(--nav)} .sw-top{inset:0 0 auto 24%;height:30%;background:var(--c-home)} .sw-card{left:33%;right:9%;top:42%;height:22%;border-radius:4px;background:var(--surface);box-shadow:0 0 0 1px var(--line)} .sw-btn{left:33%;width:34%;bottom:11%;height:15%;border-radius:99px;background:var(--accent)}
-.swatch:not([data-look="dark"]){--surface:#FFFFFF}
+.swatch{--surface:#FFFFFF}
 .swatch[data-look="teal"]{--bg:#F5F2EC;--line:#E3DED4;--accent:#1E6B64;--nav:#17403C;--c-home:#DCE9E5}
-.swatch[data-look="dark"]{--bg:#121A19;--surface:#1C2726;--line:#2E3B39;--accent:#8CCBC1;--nav:#0E1615;--c-home:#223B38}
-.lookauto{min-height:2.75rem;padding:0;border:0;background:none;color:var(--soft-ink);text-decoration:underline;text-align:left}
 @media (max-width:23rem){.looks{grid-template-columns:repeat(2,minmax(0,1fr))}}

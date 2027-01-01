@@ -21,3 +21,8 @@ button.row.plain.tfavgo{width:100%;margin-top:.7rem;padding:.8rem 1rem;border:1p
 @container fam (max-width:29.99rem){.tnight span{display:none} .tnight{min-height:2.75rem;justify-content:center} .tnight.has b::after{content:" ✓"}}
 html:has(.tpick){scroll-padding:calc(var(--ttop,0px) + 10.5rem) 0 6rem} .tpick~h3,.tfav~h3,.tfilt~h3{margin:1.2rem 0 .5rem} .tgrid+.bar{margin-top:.7rem}
 @media (max-height:600px){.tpick{position:static} html:has(.tpick){scroll-padding-top:calc(var(--ttop,0px) + 1rem)}}
+/* finding a dish, and the shopping list in the order of the shop */
+.tfind{display:grid;grid-template-columns:1fr 1fr;gap:.2rem .8rem;margin-bottom:.4rem} .tfind .f{margin:0;min-width:0} .tfind .f:last-child{grid-column:1/-1} .tfind select,.tfind input{width:100%;min-width:0} @media (min-width:43.75rem){.tfind{grid-template-columns:1fr 1fr 1fr} .tfind .f:last-child{grid-column:auto}}
+.tbad{display:block;color:var(--bad);font-weight:700} .tlab{margin-top:-.4rem} .tsec h3{margin:1rem 0 .2rem} .tlistb{margin:.7rem 0 0} .tsecs .row select{width:5rem;flex:none} .tpick~div>h3{margin:1.2rem 0 .5rem}
+.tcols section{margin-bottom:.9rem;break-inside:avoid} .tcols h3{margin:0 0 .3rem} .tline{display:flex;align-items:flex-start;gap:.6rem;padding:.25rem 0;break-inside:avoid} .tbox{flex:none;width:1rem;height:1rem;margin-top:.2rem;border:1px solid var(--muted);border-radius:3px}
+.tlistp{font-size:1.15rem}

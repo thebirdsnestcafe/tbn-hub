@@ -119,14 +119,15 @@ const Paper=(()=>{
   let box=null, url="", job=0, late=false; /* job: goes up each time, so nothing old opens after HQ locks or another box is up */
   function shut(){ job++; if(frame) frame.remove(); frame=null; if(box&&box.open) box.close(); }
   function wipe(){ if(url) URL.revokeObjectURL(url); url=""; if(box) box.replaceChildren(); }
-  async function pdf(node){
+  async function pdf(node,say){ /* say: the words in the box, when it is a file they want and not a print */
+    say=say||{h:"Print",can:"It’s ready. Press “Print or share”, then scroll down the list and choose “Print”.",no:"This browser didn’t start printing. Save it as a PDF, then open that and print it.",share:"Print or share",bad:"HQ couldn’t get this ready to print. Open HQ in Safari or Chrome, not from its icon, and press Print there."};
     node=node||page(); if(!node){ toast("There’s nothing open to print."); return; }
     if(!box){ box=el("dialog",{id:"paperDlg"}); box.addEventListener("click",e=>{ if(e.target===box) box.close(); }); box.addEventListener("close",wipe); document.body.append(box); }
-    wipe(); const out=el("div",{role:"status"},el("p",{text:"Getting it ready…"})), bar=el("div",{class:"bar"}), no=el("button",{class:"btn quiet",type:"button",text:"Close",onclick:shut}); bar.append(no); box.replaceChildren(el("div",{class:"dlg"},el("h2",{text:"Print"}),out,bar)); if(!box.open) box.showModal();
-    let r; try{ r=await make(node); }catch(e){ console.error(e); if(out.isConnected) out.replaceChildren(el("p",{class:"banner",text:"HQ couldn’t get this ready to print. Open HQ in Safari or Chrome, not from its icon, and press Print there."})); return; } if(!out.isConnected||!box.open) return;
+    wipe(); const out=el("div",{role:"status"},el("p",{text:"Getting it ready…"})), bar=el("div",{class:"bar"}), no=el("button",{class:"btn quiet",type:"button",text:"Close",onclick:shut}); bar.append(no); box.replaceChildren(el("div",{class:"dlg"},el("h2",{text:say.h}),out,bar)); if(!box.open) box.showModal();
+    let r; try{ r=await make(node); }catch(e){ console.error(e); if(out.isConnected) out.replaceChildren(el("p",{class:"banner",text:say.bad})); return; } if(!out.isConnected||!box.open) return;
     url=URL.createObjectURL(r.blob); const F=new File([r.blob],r.name,{type:"application/pdf"}), can=!!(navigator.canShare&&navigator.canShare({files:[F]})), save=el("a",{class:"btn"+(can?" ghost":""),href:url,download:r.name,text:"Save as a PDF"});
-    const share=can&&el("button",{class:"btn",type:"button",text:"Print or share",onclick:async()=>{ share.disabled=true; try{ await navigator.share({files:[F]}); share.disabled=false; }catch(e){ share.disabled=false; if(e.name!=="AbortError") out.replaceChildren(el("p",{class:"banner",text:"That didn’t open. Press “Save as a PDF”, then print it from there."})); } }});
-    out.replaceChildren(el("p",{text:can?"It’s ready. Press “Print or share”, then scroll down the list and choose “Print”.":"This browser didn’t start printing. Save it as a PDF, then open that and print it."})); bar.replaceChildren(...[share,save,no].filter(Boolean)); (share||save).focus();
+    const share=can&&el("button",{class:"btn",type:"button",text:say.share,onclick:async()=>{ share.disabled=true; try{ await navigator.share({files:[F]}); share.disabled=false; }catch(e){ share.disabled=false; if(e.name!=="AbortError") out.replaceChildren(el("p",{class:"banner",text:"That didn’t open. Press “Save as a PDF”, then print it from there."})); } }});
+    out.replaceChildren(el("p",{text:can?say.can:say.no})); bar.replaceChildren(...[share,save,no].filter(Boolean)); (share||save).focus();
   }
 
   /* ---------- the button ---------- */

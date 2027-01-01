@@ -1,6 +1,7 @@
 /* What a customer sees after scanning the card, and the card itself. Always light: it stands for paper and for somebody else's phone. */
+html[data-page="feedback"]{color-scheme:only light}
 html[data-page="feedback"] body{margin:0;background:#F5F2EC}
-.cu{--ct:#1E6B64;color:#1D2B29;background:#fff;font:400 1.0625rem/1.5 "Atkinson Hyperlegible",Verdana,system-ui,sans-serif;max-width:30rem;margin:0 auto;padding:1.25rem 1.1rem 2rem;box-sizing:border-box;border-radius:16px;color-scheme:light}
+.cu{--ct:#1E6B64;color:#1D2B29;background:#fff;font:400 1.0625rem/1.5 "Atkinson Hyperlegible",Verdana,system-ui,sans-serif;max-width:30rem;margin:0 auto;padding:1.25rem 1.1rem 2rem;box-sizing:border-box;border-radius:16px;color-scheme:only light}
 .cu *{box-sizing:border-box} .cu [hidden]{display:none!important} .cu h1,.cu h2{font-family:"Raleway","Trebuchet MS",sans-serif;font-weight:800;line-height:1.15;margin:.8rem 0 .4rem;color:#17403C} .cu h1{font-size:1.8rem} .cu h1:focus{outline:0} .cu h2{font-size:1.25rem} .cu p{margin:.4rem 0;overflow-wrap:anywhere}
 .cu .cu-logo{display:block;width:6rem;height:auto}
 .cu-stars{display:flex;gap:.4rem;margin-top:1rem} .cu-stars button{flex:1;min-width:0;min-height:3.5rem;border:0;border-radius:12px;background:#DCE9E5;color:var(--ct);font-size:1.9rem;line-height:1;cursor:pointer}

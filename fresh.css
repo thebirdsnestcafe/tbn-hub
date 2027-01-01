@@ -1,11 +1,7 @@
 /* The new look: Todoist's calm layout for the working pages, a slim bird banner on the dashboard. fresh.js moves the dashboard's parts about.
-   The light teal colours are here. The other colour schemes and dark keep their own. */
+   The light teal colours are here. The other colour schemes keep their own. */
 :root{--r:10px;--lift:none}
-@media (prefers-color-scheme:light){:root:not([data-theme="dark"]):not([data-look]){
-  --bg:#FDFBF7;--surface:#FFFFFF;--sunk:#F3EFE7;--line:#E4DFD5;--soft:#DCE9E5;--lift:none;--r:10px;--lip:#A9CEC4;--navline:#E4DFD5;
-  --nav:#F7F3EB;--nav-ink:#4F5C59;--nav-on:#1D2B29;--nav-pill:#DCE9E5;--logo:#DCE9E5;--logo-ink:#17403C;--tabbg:#F3EFE7;
-}}
-:root[data-theme="light"][data-look="teal"]{
+:root:not([data-look]),:root[data-look="teal"]{
   --bg:#FDFBF7;--surface:#FFFFFF;--sunk:#F3EFE7;--line:#E4DFD5;--soft:#DCE9E5;--lift:none;--r:10px;--lip:#A9CEC4;--navline:#E4DFD5;
   --nav:#F7F3EB;--nav-ink:#4F5C59;--nav-on:#1D2B29;--nav-pill:#DCE9E5;--logo:#DCE9E5;--logo-ink:#17403C;--tabbg:#F3EFE7;
 }
