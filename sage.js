@@ -1,6 +1,6 @@
 "use strict";
 /* ---- Sage's payroll report ----
-   Reads the Management Report for one weekly pay run, on this device. Tax, take-home pay and what each person earns never leave it: what goes to HQ is the week's three totals and the directors' part of them.
+   Reads the Management Report for one weekly pay run, on this device. Take-home pay and what each person earns or is taxed never leave it: what goes to HQ is the week's totals (pay, National Insurance, pension and what the whole run owes HMRC) and the directors' part of the first three.
    The cost is everything paid, plus the employer's National Insurance and pension. Sage's own "Total Cost" leaves out untaxed payments, so it can be a little lower. */
 const Sage=(()=>{
   const fail=t=>{ const e=new Error(t); e.plain=true; return e; }, p2=n=>Math.round(n*100)/100, near=(a,b)=>Math.abs(a-b)<.006, NUM=/^-?[\d,]+\.\d\d$/, words=s=>String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z]+/g," ").trim().split(" ");
@@ -21,14 +21,14 @@ const Sage=(()=>{
     if(paid<S4.tot[0]-.006) throw fail("The payments on that report don’t match its employer costs, so HQ hasn’t used them."+AGAIN);
     /* each person's untaxed payments are only in the first table */
     const extra=p2(paid-S4.tot[0]), key=s=>words(s).join(""), own=S4.rows.map(r=>{ const L=S1.rows.filter(q=>key(q.n)===key(r.n)); return L.length===1?p2(L[0].v.slice(4).reduce((s,v)=>s+v,0)):extra?null:r.v[0]; }); if(own.includes(null)) throw fail("HQ can’t match up the names in that report’s two tables."+AGAIN);
-    return {run:+run[1],date,pay:paid,ni:p2(S4.tot[2]+S4.tot[3]),pen:S4.tot[1],extra,staff:S4.rows.map((r,i)=>({n:r.n,pay:own[i],pen:r.v[1],ni:p2(r.v[2]+r.v[3])}))};
+    return {run:+run[1],date,pay:paid,ni:p2(S4.tot[2]+S4.tot[3]),pen:S4.tot[1],hmrc:p2(S1.tot[5]+S1.tot[6]+S1.tot[7]+S4.tot[2]+S4.tot[3]),extra,staff:S4.rows.map((r,i)=>({n:r.n,pay:own[i],pen:r.v[1],ni:p2(r.v[2]+r.v[3])}))};
   }
   /* null if it isn't from Sage at all */
   async function from(f){ if(f.size>2e7) return null; let P; try{ P=PdfText.pages(new Uint8Array(await f.arrayBuffer())); }catch(e){ return null; } return read(P); }
   /* Payroll often has the longer version of a name. Two people who both fit is no match, and one word has to be the only name that starts that way. */
   function find(rep,name){ const a=words(name), hit=rep.staff.filter(s=>{ const b=words(s.n), two=a.length>1&&b.length>1; return two?a[0]===b[0]&&a[a.length-1]===b[b.length-1]:b[0].startsWith(a[0]); }); return hit.length===1&&words(hit[0].n)[0]===a[0]?rep.staff.indexOf(hit[0]):-1; }
   /* what HQ keeps. at: which rows are the directors */
-  function keep(rep,at){ const D=at.map(i=>rep.staff[i]), sum=k=>p2(D.reduce((s,d)=>s+d[k],0)); return {run:rep.run,date:rep.date,pay:rep.pay,ni:rep.ni,pen:rep.pen,n:D.length,dpay:sum("pay"),dni:sum("ni"),dpen:sum("pen")}; }
+  function keep(rep,at){ const D=at.map(i=>rep.staff[i]), sum=k=>p2(D.reduce((s,d)=>s+d[k],0)); return {run:rep.run,date:rep.date,pay:rep.pay,ni:rep.ni,pen:rep.pen,hmrc:rep.hmrc,n:D.length,dpay:sum("pay"),dni:sum("ni"),dpen:sum("pen")}; }
   return {read,from,find,keep};
 })();
 if(typeof module!=="undefined") module.exports=Sage;

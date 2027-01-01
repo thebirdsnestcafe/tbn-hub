@@ -54,7 +54,7 @@ const AlgPdf=(()=>{
 
   /* ---------- the button ---------- */
   let url="";
-  /* look: they pressed “Open the full allergen sheet” on the Allergens page, so it opens to read or print instead of downloading by itself */
+  /* look: they pressed “Print the whole allergen sheet” on the Allergens page, so it opens to read or print instead of downloading by itself */
   async function open(look){ look=look===true;
     const out=el("div",{role:"status"},el("p",{text:"Getting the latest allergens…"})), shut=el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg}); openDlg(look?"Full allergen sheet":"Allergen list",[out],[shut]);
     const L=await latest()||kept(); if(!out.isConnected) return;
@@ -62,14 +62,14 @@ const AlgPdf=(()=>{
     let r; try{ r=await make(L); }catch(e){ console.error(e); if(out.isConnected) out.replaceChildren(el("p",{class:"banner",text:"Couldn’t make the PDF. Ask the kitchen, and tell a director."})); return; } if(!out.isConnected) return;
     if(url) URL.revokeObjectURL(url); url=URL.createObjectURL(r.blob); const F=new File([r.blob],r.name,{type:"application/pdf"}), share=matchMedia("(pointer:coarse)").matches&&navigator.canShare&&navigator.canShare({files:[F]}), a=el("a",{class:"btn",href:url,download:r.name,text:"Download the PDF"}), icon=navigator.standalone||matchMedia("(display-mode:standalone)").matches;
     /* opened from the Home Screen there are no tabs, so there it goes through the phone’s own list, which has Print in it */
-    const bar=look?[icon&&share?el("button",{class:"btn",type:"button",text:"Open or print",onclick:()=>navigator.share({files:[F]}).catch(()=>{})}):el("a",{class:"btn",href:url,target:"_blank",text:"Open the sheet"}),el("a",{class:"btn ghost",href:url,download:r.name,text:"Download"})]:[a,share&&el("button",{class:"btn ghost",type:"button",text:"Open or share",onclick:()=>navigator.share({files:[F]}).catch(()=>{})})];
+    const bar=look?[icon&&share?el("button",{class:"btn",type:"button",text:"Open or print",onclick:()=>navigator.share({files:[F]}).catch(()=>{})}):el("a",{class:"btn",href:url,target:"_blank",text:"Open or print"}),el("a",{class:"btn ghost",href:url,download:r.name,text:"Download"})]:[a,share&&el("button",{class:"btn ghost",type:"button",text:"Open or share",onclick:()=>navigator.share({files:[F]}).catch(()=>{})})];
     out.replaceChildren(...[L.old?el("p",{class:"banner algold"},el("b",{text:"Not the latest. "}),"HQ couldn’t be reached, so this is the list this device kept, from "+stamp(L.at)+". It’s "+age(L.at)+" old. Check with the kitchen before you use it."):el("p",{class:"algnow"},el("b",{text:"Up to date at "+stamp(L.at)+"."})),
       r.un?el("p",{text:r.un+" of the "+L.dishes.length+" dishes and cakes "+(r.un===1?"isn’t":"aren’t")+" fully checked yet. The PDF says which, so ask the kitchen about those."}):null,
       el("p",{class:"muted",text:look?"Every dish and cake on the menu, with all 14 allergens. Open it to read or print it.":"If the PDF didn’t download by itself, press the button."}),el("div",{class:"bar"},bar)].filter(Boolean)); if(!look) a.click();
   }
   /* Only for someone who isn't signed in, and never in practice, where the dishes are made up */
   const button=()=>S.me||S.practice||S.view?null:el("button",{class:"btn ghost algget",type:"button",onclick:()=>open()},el("span",{class:"algget1",text:"Download the allergen list"}),el("span",{class:"small muted",text:"PDF, no sign-in needed"}));
-  /* At the bottom of the Allergens page, signed in or not. Not in practice, because the sheet always reads the real HQ. */
-  const sheet=()=>S.practice?null:btnTo("Open the full allergen sheet",()=>open(true),true);
+  /* With the big buttons at the top of the Allergens page, signed in or not. Not in practice, because the sheet always reads the real HQ. */
+  const sheet=()=>S.practice?null:el("button",{class:"mfbig algtab algprint",type:"button",onclick:()=>open(true)},el("span",{class:"mfic","aria-hidden":"true"},el("span",{class:"ic","data-g":"alg-print"})),el("span",{class:"grow"},el("b",{text:"Print the whole allergen sheet"})," ",el("span",{class:"small",text:"Every dish and cake, as a PDF"})));
   return {button,sheet,open,make,latest,word};
 })();

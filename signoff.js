@@ -20,8 +20,8 @@ const SignOff=(()=>{
     const g=draft(day), L=left(day), now=day===today(), dl=came(day), acts=openActions().filter(a=>a.day===day), id="day-"+day, odd=DayGaps.odd(withGone(day));
     if(g.sig&&!S.sig) S.sig=g.sig; if(g.dl===(dl.length?"na":"yes")) g.dl=""; /* a delivery has been signed in or taken off since */
     /* ordered in the last week and nobody has marked it as arrived. A fact from the orders page, not a guess at who was due. */
-    const due=Object.values(S.orders).filter(o=>!o.received&&o.date<=day&&o.date>=addDays(day,-7)).map(o=>o.supplier+" (ordered "+shortDate(o.date)+")");
-    const Q1=now?"Have all of today’s deliveries been signed in?":"Were all of that day’s deliveries signed in?", Q2="Ovens and appliances off, fridges shut, doors locked?";
+    const free=noDelivery(), due=Object.values(S.orders).filter(o=>!o.received&&!free.has(slug(o.supplier))&&o.date<=day&&o.date>=addDays(day,-7)).map(o=>o.supplier+" (ordered "+shortDate(o.date)+")");
+    const Q1=now?"Have all of today’s deliveries that need a food check been signed in?":"Were all of that day’s deliveries that need a food check signed in?", Q2="Ovens and appliances off, fridges shut, doors locked?";
     const todo=L.length?el("section",{class:"card signgap"},el("div",{class:"cardh"},el("h3",{text:"Not finished yet"}),el("span",{class:"count",text:String(L.length)})),
         L.map(l=>ckRow(el("span",{class:"cdot "+(l.k==="cool"||l.k==="fix"?"fail":"warn"),role:"img","aria-label":"Not finished"}),l.t,l.say,()=>open(l,day))),
         el("div",{class:"in"},el("p",{class:"muted",text:"Tap one to finish it. If it really can’t be done, say why. Please don’t tick anything that wasn’t done."}),box("Why can’t it be finished?","why",g)))
@@ -33,8 +33,8 @@ const SignOff=(()=>{
     return [todo,
       acts.length>0&&section("Problems from the day, still to sort",acts.length,acts.map(a=>el("div",{class:"row",style:"flex-wrap:wrap"},el("div",{class:"grow"},el("div",{text:a.e.label}),el("div",{class:"small",text:"Needs doing: "+(a.e.action||"not said")})),el("button",{class:"btn ghost",type:"button",text:"Mark as sorted",onclick:()=>markSorted(a)}))),""),
       el("div",{class:"q","data-need":"dl"},el("h3",{text:Q1}),
-        el("p",{class:"small muted",text:dl.length?"Signed in: "+dl.map(d=>d.supplier+" at "+time(d.at)).join(", ")+".":"No deliveries have been signed in."}),due.length>0&&el("p",{class:"small",text:"Not marked as arrived on the orders page: "+due.join(", ")+"."}),
-        pick(Q1,"dl",g,dl.length?[["yes","Yes","a-ok"],["no","No","a-fail"]]:[["na","No deliveries came","a-ok"],["no","One was missed","a-fail"]]),
+        el("p",{class:"small muted",text:dl.length?"Signed in: "+dl.map(d=>d.supplier+" at "+time(d.at)).join(", ")+".":"No deliveries have been signed in. Things like tea, coffee and packaging don’t need it."}),due.length>0&&el("p",{class:"small",text:"Not marked as arrived on the orders page: "+due.join(", ")+"."}),
+        pick(Q1,"dl",g,dl.length?[["yes","Yes","a-ok"],["no","No","a-fail"]]:[["na","None to sign in","a-ok"],["no","One was missed","a-fail"]]),
         g.dl==="no"&&box("Which one, and why not?","dlD",g),el("div",{class:"addone"},btnTo("Sign in a delivery",deliveryDlg))),
       el("div",{class:"q","data-need":"safe"},el("h3",{text:Q2}),pick(Q2,"safe",g,[["yes","Yes","a-ok"],["no","No","a-fail"]]),g.safe==="no"&&box("What isn’t, and why?","safeD",g)),
       f[0],el("div",{class:"q"},box("Notes about the day, if you have any","notes",g,1000,"Such as: ran out of oat milk, one supplier short on eggs"),el("p",{class:"small muted",text:"Chefs, managers and directors can read this."})),...f.slice(1)].filter(Boolean);

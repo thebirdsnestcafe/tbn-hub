@@ -34,12 +34,12 @@ const NAV=[
  ["menu","Menu",[["onmenu","On the menu","CD"],["menugp","Menu profit","D"],["calc","Cost calculator","$"],["recipes","Recipes","CMD"],["subs","Sub-recipes","CMD"],["ingredients","Ingredients","CMD"],["prices","Prices","$"],["bills","Invoices","D"],["tocheck","To check","CMD"]]],
  ["team","Team",[["rota","Rota","MD"],["hours","Weekly hours and pay","D"],["roles","Roles and tasks","D"],["holiday","Holiday","o"],["leave","Time off",TIMEOFF?ALL:"x"],["times","Timesheets",CLOCK?"MD":"x"]]],
  ["hr","HR",[["people","Staff profiles","D"],["hrhome","HR","h"],["training","Training","h"],["learn","Menu tests and lessons","m"],["starters","New starters","h"],["absence","Lateness and absence","h"],["sheets","Check sheets","h"],["hrdocs","HR documents","h"]]],
- ["biz","Business",[["overview","Overview","D"],["sales","Sales","D"],["costs","Costs and profit","D"],["cash","Cash up","c"],["weekrep","Week report","D"],["tips","Tips","D"],["records","EHO inspection","CMD"],["files","Documents","D"],["insure","Insurance","D"],["setup","Set-up","D"]]]];
+ ["biz","Business",[["overview","Overview","D"],["sales","Sales","D"],["costs","Costs and profit","D"],["pots","Money pots","D"],["cash","Cash up","c"],["weekrep","Week report","D"],["tips","Tips","D"],["records","EHO inspection","CMD"],["files","Documents","D"],["insure","Insurance","D"],["setup","Set-up","D"]]]];
 
 /* ---------- state ---------- */
 const S={db:null,user:null,canEdit:false,confirmed:false,slow:false,dead:false,
   team:[],units:[],checks:[],dishes:[],ingredients:[],recipes:[],archived:[],days:{},stock:{},staff:{},sales:{},rota:{},settings:{},
-  whoId:null,group:"kitchen",tab:"today",avoid:new Set(),open:new Set(),week:0,q:"",cat:"",sup:"",sort:"gap",inv:null,invTried:false,orders:{},sun:null,todos:{},requests:{},ideas:{},glitches:{},counts:{},leave:{},cashups:{},signoffs:{},deliveries:{},files:{},ncass:{},algchanges:{},tweaks:{},people:{},hr:{},hrlog:{},menutests:{},menudone:{},training:{},posts:{},gear:{},tips:{},hols:{},mails:{},family:{},plan:{},waits:{},payweeks:{},backup:null,rev:null,ck:{page:"week"},ckView:"0",ckAdd:{},ckOpen:new Set(),draft:null,sig:null,suppliers:{},banking:null,costs:{},costImport:null,imap:new Map(),rmap:new Map()};
+  whoId:null,group:"kitchen",tab:"today",avoid:new Set(),open:new Set(),week:0,q:"",cat:"",sup:"",sort:"gap",inv:null,invTried:false,orders:{},sun:null,todos:{},requests:{},ideas:{},glitches:{},counts:{},leave:{},cashups:{},signoffs:{},deliveries:{},files:{},ncass:{},algchanges:{},tweaks:{},people:{},hr:{},hrlog:{},menutests:{},menudone:{},training:{},posts:{},gear:{},tips:{},hols:{},mails:{},family:{},plan:{},waits:{},payweeks:{},pots:{},backup:null,rev:null,ck:{page:"week"},ckView:"0",ckAdd:{},ckOpen:new Set(),draft:null,sig:null,suppliers:{},banking:null,costs:{},costImport:null,imap:new Map(),rmap:new Map()};
 const $=id=>document.getElementById(id);
 function el(tag,props,...kids){
   const n=document.createElement(tag);
@@ -753,9 +753,9 @@ function sunOrderDlg(key,o){
    [el("button",{class:"btn",type:"button",text:"Copy order",onclick:()=>copyText(text)}),!o.received&&el("button",{class:"btn ghost",type:"button",text:"Mark as arrived",onclick:()=>{closeDlg(); sunArrived(key,o);}}),
     !o.received&&el("button",{class:"btn quiet",type:"button",text:"Delete",onclick:()=>confirmDlg("Delete this order record?","Stock stays as it is.","Delete",()=>delDoc("orders",key))}),el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})]);
 }
-function sunPickDlg(){
+function sunPickDlg(only){
   const sups=[...new Set(S.ingredients.map(i=>i.supplier).filter(Boolean))].sort();
-  const first=sups.find(s=>groupFor(s))||sups[0]||"";
+  const first=sups.includes(only)?only:sups.find(s=>groupFor(s))||sups[0]||"";
   const sel=el("select",null,sups.map(s=>el("option",{value:s,text:s,selected:s===first})));
   const grp=el("input",{type:"text",maxlength:"30",value:groupFor(first)}), q=el("input",{type:"text",autocomplete:"off"}), box=el("div",{class:"sheet"});
   const fill=()=>{ const t=q.value.trim().toLowerCase(); const L=S.ingredients.filter(i=>i.supplier===sel.value&&i.use!==false&&(!t||i.name.toLowerCase().includes(t))).slice(0,80);
@@ -763,22 +763,33 @@ function sunPickDlg(){
       cb.addEventListener("change",async()=>{ const on=cb.checked; if(await saveDoc("ingredients",i.id,{weekly:on,orderGroup:grp.value.trim()||groupFor(i.supplier)||i.category||"Other"},{exists:true})) i.weekly=on; else cb.checked=!on; });
       return el("label",{class:"row"},cb,el("span",{class:"grow"},el("span",{text:i.name}),el("div",{class:"small muted",text:[i.pack,costs()&&money(i.packCost)+" a pack"].filter(Boolean).join(" · ")}))); }):[emptyRow("Nothing matches.")])); };
   sel.addEventListener("change",()=>{grp.value=groupFor(sel.value); fill();}); q.addEventListener("input",fill); fill();
-  openDlg("What’s on the weekly order",[el("p",{class:"small muted",text:"Tick everything you order weekly from this supplier. Untick anything you no longer buy."}),field("Supplier",sel),field("Show these under (for example Coffee, Cakes or Bread)",grp),field("Search",q),box],
+  openDlg("What’s on the order",[el("p",{class:"small muted",text:"Tick what you order every week from this supplier. Untick anything you no longer buy. It stays in recipes and past orders."}),field("Supplier",sel),field("Show these under (for example Coffee, Cakes or Bread)",grp),field("Search",q),box],
     [el("button",{class:"btn",type:"button",text:"Done",onclick:()=>{closeDlg(); render();}})]);
 }
+/* Orders opens on big buttons, one for each group (Bread, Cakes, Coffee). S.cat says which is open: "in:" and the group's name, "sent" for the orders already sent, or nothing for the buttons. */
+const sunGroup=i=>(i.orderGroup||"").trim()||"Other", sunItems=()=>S.ingredients.filter(i=>i.weekly), sunOpen=c=>go("stock","sunday",c);
+/* A supplier is one order, so a group shows everything on that supplier's order, even the odd thing kept under another group */
+function sunSups(items,g){ const by={}; items.forEach(i=>{ const k=i.supplier||"No supplier set"; (by[k]=by[k]||[]).push(i); }); Object.keys(by).forEach(k=>{ if(!by[k].some(i=>sunGroup(i)===g)) delete by[k]; }); return by; }
+const sunIcon=g=>{ const m=[["bread",/bread|bak|bun|roll|past/i],["cake",/cake|dessert|sweet|treat/i],["coffee",/coffee|tea|hot drink/i],["milk",/milk|dairy|cheese|egg/i],["drink",/drink|juice|beer|wine/i]].find(x=>x[1].test(g)); return m?"o-"+m[0]:"sunday"; };
+function sunSay(by,d){
+  const k=Object.keys(by), n=k.reduce((t,s)=>t+by[s].length,0), sent=k.map(s=>S.orders[today()+"-"+slug(s)]).filter(Boolean), what=n+(n===1?" thing":" things")+" from "+(k.length===1?k[0]:k.length+" suppliers");
+  return sent.length===k.length?(sent.every(o=>o.received)?"Arrived. ":"Sent today. ")+what:sent.length?sent.length+" of "+k.length+" sent today. "+what:k.some(s=>by[s].some(i=>d.have[i.id]!=null||d.order[i.id]!=null))?"Started, not sent. "+what:what;
+}
+function sunHome(){
+  const d=sunDraft(), items=sunItems(), groups=[...new Set(items.map(sunGroup))].sort((a,b)=>(a==="Other")-(b==="Other")||a.localeCompare(b)), wait=Object.values(S.orders).filter(o=>!o.received).length, any=Object.keys(S.orders).length, edit=!(S.me&&S.me.look);
+  const also=[Simple.find("night")&&{id:"o-night",n:"Tonight’s order",say:"Ready for you to check",g:"night",go:()=>go("stock","night")},
+    {id:"o-sent",n:"Orders sent",say:wait?wait+" still to arrive":any?"All arrived":"None yet",g:"bills",badge:wait||0,go:()=>sunOpen("sent")},edit&&{id:"o-pick",n:"Change the lists",say:"Add or take off an item",g:"lists",go:()=>sunPickDlg()}].filter(Boolean);
+  return [el("h2",{text:"Orders"}),groups.length?el("p",{class:"muted",text:"Tap one to make the order."}):el("div",{class:"sheet"},emptyRow("Nothing is on the order yet. Choose the items you order every week.")),
+    Kit.squares(groups.map(g=>({id:"o-in-"+slug(g),n:g,say:sunSay(sunSups(items,g),d),g:sunIcon(g),go:()=>sunOpen("in:"+g)}))),el("h3",{style:"margin:1.5rem 0 .6rem",text:"Also in Orders"}),Kit.squares(also)];
+}
 function viewSunday(){
-  const d=sunDraft(), out=[el("h2",{text:"Weekly order"})];
+  const all=sunItems(), g=(S.cat||"").startsWith("in:")?S.cat.slice(3):"", back=()=>el("button",{class:"btn quiet backbtn",type:"button",text:"‹ Orders",onclick:()=>sunOpen("")});
+  if(S.cat==="sent") return [back(),...sunSent()]; if(!g||!all.some(i=>sunGroup(i)===g)) return sunHome();
+  const d=sunDraft(), out=[back(),el("h2",{text:g})], bySup=sunSups(all,g), sups=Object.keys(bySup).sort((a,b)=>a.localeCompare(b));
   if(!S.inv&&!S.invTried){ S.invTried=true; loadInv().then(()=>render("bg")); }
-  const items=S.ingredients.filter(i=>i.weekly);
-  out.push(el("p",{class:"muted",text:"Count what’s left, check the order, copy it to the supplier, then mark it as sent. All amounts are in packs, as the supplier sells them."}),
-    el("div",{class:"bar"},el("button",{class:"btn ghost",type:"button",text:"Choose what’s on the order",onclick:sunPickDlg})));
-  if(!items.length) out.push(el("div",{class:"sheet"},emptyRow("Nothing is on the weekly order yet. Choose the items you order every week.")));
-  else{
-    const groups=[...new Set(items.map(i=>i.orderGroup||"Other"))].sort();
-    out.push(pickChips([["","All"],...groups.map(g=>[g,g])]));
-    const bySup={}; items.forEach(i=>{const k=i.supplier||"No supplier set"; (bySup[k]=bySup[k]||[]).push(i);}); if(S.cat) Object.keys(bySup).forEach(k=>{ if(!bySup[k].some(i=>(i.orderGroup||"Other")===S.cat)) delete bySup[k]; });
-    const mini=(t,inp)=>el("label",{class:"mini"},el("span",{text:t}),inp);
-    Object.keys(bySup).sort((a,b)=>(bySup[a][0].orderGroup||"").localeCompare(bySup[b][0].orderGroup||"")||a.localeCompare(b)).forEach(sup=>{
+  out.push(el("p",{class:"muted",text:"Count what’s left, in packs. Check the order, copy it to the supplier, then mark it as sent."}));
+  const mini=(t,inp)=>el("label",{class:"mini"},el("span",{text:t}),inp);
+  sups.forEach(sup=>{
       const L=bySup[sup], totalEl=el("span",{class:"num"}), sent=S.orders[today()+"-"+slug(sup)];
       const lines=()=>L.map(i=>({i,q:sunQty(i,d)})).filter(x=>x.q>0);
       const total=()=>{ const ls=lines(); totalEl.textContent=ls.length+" line"+(ls.length===1?"":"s")+(costs()?", "+money(ls.reduce((s,x)=>s+x.q*(x.i.packCost||0),0)):""); };
@@ -792,20 +803,21 @@ function viewSunday(){
         order.addEventListener("input",()=>{ if(order.value==="") delete d.order[i.id]; else d.order[i.id]=order.value; sunSave(); total(); });
         return el("div",{class:"row sun"},el("div",{class:"grow"},el("div",{text:i.name}),el("div",{class:"small muted",text:[i.pack,costs()&&money(i.packCost)+" a pack",a1&&"we buy about "+a1+" a week"].filter(Boolean).join(" · ")})),
           mini("Usual",usual),mini("Have",have),mini("Order",order)); });
-      out.push(el("h3",{style:"margin:1.4rem 0 .4rem"},(L[0].orderGroup?L[0].orderGroup+", ":"")+sup+" ",sent&&el("span",{class:"tag ok",text:sent&&sent.received?"Arrived":"Sent today"})),supInfo(sup)&&el("p",{class:"small muted",text:supInfo(sup)}),el("div",{class:"sheet"},rows),
+      out.push(el("h3",{style:"margin:1.4rem 0 .4rem"},sup+" ",sent&&el("span",{class:"tag ok",text:sent&&sent.received?"Arrived":"Sent today"})),supInfo(sup)&&el("p",{class:"small muted",text:supInfo(sup)}),el("div",{class:"sheet"},rows),
         el("div",{class:"bar"},totalEl,el("button",{class:"btn ghost",type:"button",text:"Copy order",onclick:()=>{ const ls=lines(); ls.length?copyText(sunText(ls)):toast("Nothing to order from "+sup+"."); }}),
-          el("button",{class:"btn",type:"button",text:sent?"Send again":"Mark as sent",disabled:!!(sent&&sent.received),onclick:()=>sunSend(sup,L,d)})));
+          el("button",{class:"btn",type:"button",text:sent?"Send again":"Mark as sent",disabled:!!(sent&&sent.received),onclick:()=>sunSend(sup,L,d)}),el("button",{class:"btn quiet",type:"button",text:"Change what’s on this order",onclick:()=>sunPickDlg(bySup[sup][0].supplier)})));
       total();
-    });
-  }
+  });
+  return out;
+}
+function sunSent(){
   const keys=Object.keys(S.orders).sort().reverse();
-  out.push(el("h2",{text:"Orders sent"}),el("div",{class:"sheet"},keys.length?keys.slice(0,30).map(k=>{ const o=S.orders[k];
+  return [el("h2",{text:"Orders sent"}),el("div",{class:"sheet"},keys.length?keys.slice(0,30).map(k=>{ const o=S.orders[k];
     return el("div",{class:"row",style:"flex-wrap:wrap"},el("button",{class:"grow",type:"button",style:"background:none;border:0;text-align:left;padding:0;min-height:2.6rem",onclick:()=>sunOrderDlg(k,o)},
       el("div",{text:String(o.supplier)}),el("div",{class:"small muted",text:shortDate(o.date)+" · "+(o.lines||[]).length+" line"+((o.lines||[]).length===1?"":"s")+" · sent by "+(o.by||"someone")})),
       el("span",{class:"tag "+(o.received?"ok":"warn"),text:o.received?"Arrived":"Waiting"}),costs()&&el("span",{class:"num",text:money(o.total)}),
       !o.received&&el("button",{class:"btn",type:"button",text:"Arrived",onclick:()=>sunArrived(k,o)})); })
-    :emptyRow("No orders sent yet. When you mark an order as sent it shows here until the delivery arrives.")));
-  return out;
+    :emptyRow("No orders sent yet. When you mark an order as sent it shows here until the delivery arrives."))];
 }
 
 /* ---------- daily checks: a week, then a day, then one checklist at a time ---------- */
@@ -1219,7 +1231,7 @@ function viewCash(){
 function supplierDlg(name){
   const id=Object.keys(S.suppliers).find(k=>S.suppliers[k].name===name)||slug(name), d=S.suppliers[id]||{};
   const mk=(k,max)=>el("input",{type:"text",maxlength:String(max||80),value:d[k]||""}), contact=mk("contact",120), orderDay=mk("orderDay"), cutoff=mk("cutoff"), delivers=mk("delivers"), minOrder=mk("minOrder"), notes=mk("notes",300), brings=el("input",{type:"checkbox",checked:!d.noDeliver});
-  openDlg(name,[field("How to order (email, phone or website)",contact),el("div",{class:"two"},field("Order day",orderDay),field("Order by (time)",cutoff)),el("div",{class:"two"},field("Delivers on",delivers),field("Minimum order",minOrder)),field("Notes",notes),el("label",{class:"c"},brings,"Delivers to us"),el("p",{class:"small muted",text:"Untick it if you go and buy from them yourselves. They come off the list on “Sign in a delivery” and stay everywhere else."})],
+  openDlg(name,[field("How to order (email, phone or website)",contact),el("div",{class:"two"},field("Order day",orderDay),field("Order by (time)",cutoff)),el("div",{class:"two"},field("Delivers on",delivers),field("Minimum order",minOrder)),field("Notes",notes),el("label",{class:"c"},brings,"Check in their deliveries"),el("p",{class:"small muted",text:"Keep it ticked for chilled, frozen and other high-risk food. Untick it if they bring nothing like that, or you go and buy from them yourselves. They come off the list on “Sign in a delivery” and stay everywhere else."})],
    [el("button",{class:"btn",type:"button",text:"Save supplier",onclick:async()=>{ if(await saveDoc("suppliers",id,{name:name,contact:contact.value.trim(),orderDay:orderDay.value.trim(),cutoff:cutoff.value.trim(),delivers:delivers.value.trim(),minOrder:minOrder.value.trim(),notes:notes.value.trim(),noDeliver:!brings.checked})){closeDlg(); toast("Supplier saved");} }}),cancelBtn()]);
 }
 const supInfo=name=>{ const d=S.suppliers[slug(name)]; return d?[d.contact,d.orderDay&&"order "+d.orderDay+(d.cutoff?" by "+d.cutoff:""),d.delivers&&"delivers "+d.delivers,d.minOrder&&"minimum "+d.minOrder].filter(Boolean).join(" · "):""; };
@@ -1227,7 +1239,7 @@ function viewSuppliers(){
   const count={}; S.ingredients.forEach(i=>{ if(i.supplier) count[i.supplier]=(count[i.supplier]||0)+1; }); Object.keys(S.suppliers).forEach(k=>{ const n=S.suppliers[k].name; if(n&&!(n in count)) count[n]=0; });
   const names=Object.keys(count).sort(), off=noDelivery();
   return [el("h2",{text:"Suppliers"}),el("p",{class:"muted",text:"Add how and when to order from each supplier. It shows on the weekly order."}),el("div",{class:"bar"},el("button",{class:"btn ghost",type:"button",text:"Add a supplier",onclick:()=>addDlg("Add a supplier","Supplier name",null,async n=>{supplierDlg(n); return false;})})),
-    el("div",{class:"sheet"},names.length?names.map(n=>el("button",{class:"row",type:"button",onclick:()=>supplierDlg(n)},el("span",{class:"grow"},el("span",{text:n}),el("div",{class:"small muted",text:[count[n]+" item"+(count[n]===1?"":"s"),supInfo(n),off.has(slug(n))&&"doesn’t deliver"].filter(Boolean).join(" · ")})),!supInfo(n)&&el("span",{class:"tag plain",text:"No details yet"}))):emptyRow("No suppliers yet."))];
+    el("div",{class:"sheet"},names.length?names.map(n=>el("button",{class:"row",type:"button",onclick:()=>supplierDlg(n)},el("span",{class:"grow"},el("span",{text:n}),el("div",{class:"small muted",text:[count[n]+" item"+(count[n]===1?"":"s"),supInfo(n),off.has(slug(n))&&"no delivery check"].filter(Boolean).join(" · ")})),!supInfo(n)&&el("span",{class:"tag plain",text:"No details yet"}))):emptyRow("No suppliers yet."))];
 }
 
 /* ---------- views: team ---------- */
@@ -1238,20 +1250,24 @@ const shiftBits=(s,txt)=>{ if(!s||!s.s) return [txt==="Holiday"?el("span",{class
 function viewRota(){
   const mon=mondayOf(daysAgo(-7*S.week)), wk=dayKey(mon), sh=(S.rota[wk]||{}).shifts||{}, dir=lvl()>=2, mgr=dir&&!Look.on(), ed=mgr||!dir&&sees("rota",2); /* ed: may change one shift at a time */
   const end=new Date(mon); end.setDate(end.getDate()+6);
-  const out=[el("h2",{text:"Rota"}),el("div",{class:"bar"},el("button",{class:"btn quiet",type:"button",text:"Earlier week",onclick:()=>{S.week--; render();}}),
+  const ph=RotaPh.on(), tools=[], out=[el("h2",{text:"Rota"}),el("div",{class:ph?"bar rphbarw":"bar"},el("button",{class:"btn quiet",type:"button","aria-label":"Earlier week",text:ph?"‹":"Earlier week",onclick:()=>{S.week--; render();}}),
     el("strong",{text:mon.toLocaleDateString("en-GB",{day:"numeric",month:"short"})+" to "+end.toLocaleDateString("en-GB",{day:"numeric",month:"short"})}),
-    el("button",{class:"btn quiet",type:"button",text:"Later week",onclick:()=>{S.week++; render();}}))];
-  if(mgr) out.push(el("div",{class:"bar"},btnTo("Bring in a RotaCloud rota",()=>RotaIn.dlg())));
-  if(!S.team.length){ out.push(el("div",{class:"sheet"},el("div",{class:"empty",text:"Add the team first, under HR, Staff profiles."}))); return out; }
-  if(dir) out.push(RotaIn.undoLine(wk));
+    el("button",{class:"btn quiet",type:"button","aria-label":"Later week",text:ph?"›":"Later week",onclick:()=>{S.week++; render();}}))];
+  if(mgr) tools.push(el("div",{class:"bar"},btnTo("Bring in a RotaCloud rota",()=>RotaIn.dlg())));
+  if(!S.team.length){ out.push(...tools,el("div",{class:"sheet"},el("div",{class:"empty",text:"Add the team first, under HR, Staff profiles."}))); return out; }
+  if(dir) tools.push(RotaIn.undoLine(wk));
+  if(!ph) out.push(...tools); /* on a phone the rota comes first and these go under it */
   let total=0,cost=0;
-  const body=S.team.map(m=>{ let h=0; const cells=DAYS.map((d,idx)=>{ const off=onLeave(m.id,dayKey(new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+idx))); const s=off?null:(sh[m.id]||{})[idx]; h+=shiftHours(s); const txt=dir&&(off||s&&s.off)?"Holiday":s&&s.s?s.s+"–"+s.e:"Off", ar=s&&s.parts?shiftAreas(s):"";
+  const cell=(m,idx)=>{ const off=onLeave(m.id,dayKey(new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+idx))); const s=off?null:(sh[m.id]||{})[idx], txt=dir&&(off||s&&s.off)?"Holiday":s&&s.s?s.s+"–"+s.e:"Off", ar=s&&s.parts?shiftAreas(s):""; return {s,txt,ar}; };
+  const body=S.team.map(m=>{ let h=0; const cells=DAYS.map((d,idx)=>{ const {s,txt,ar}=cell(m,idx); h+=shiftHours(s);
       return el("td",null,ed?el("button",{type:"button",class:s&&s.s?"shift":"","aria-label":m.name+" "+d+" "+txt+(ar?" "+ar:""),onclick:()=>shiftDlg(wk,m,idx)},shiftBits(s,txt)):el("div",{class:s&&s.s?"shift":"muted"},shiftBits(s,txt))); });
     total+=h; cost+=h*((S.staff[m.id]||{}).rate||0);
     return el("tr",null,el("td",null,m.name),cells,dir&&el("td",null,r2(h)+" h")); });
-  out.push(el("div",{class:"scroll"},el("table",{class:"rota"},el("thead",null,el("tr",null,el("th",{text:"Name"}),DAYS.map((d,i)=>{ const k=addDays(wk,i); return el("th",{class:k===today()?"now":null,"aria-label":longDate(k),text:d+" "+(+k.slice(8))}); }),dir&&el("th",{text:"Hours"}))),el("tbody",null,body))));
+  if(ph) out.push(RotaPh.view({wk,team:S.team,cell,ed,dir,open:(m,i)=>shiftDlg(wk,m,i)}));
+  else out.push(el("div",{class:"scroll"},el("table",{class:"rota rotawk"},el("thead",null,el("tr",null,el("th",{text:"Name"}),DAYS.map((d,i)=>{ const k=addDays(wk,i); return el("th",{class:k===today()?"now":null,"aria-label":longDate(k),text:d+" "+(+k.slice(8))}); }),dir&&el("th",{text:"Hours"}))),el("tbody",null,body))));
   if(!dir){ out.push(el("p",{class:"muted",text:ed?"Tap a shift to change it. Bringing in a whole rota is for directors.":"Only a director can change the rota."})); return out; }
   out.push(el("p",{class:"muted",text:r2(total)+" hours planned after breaks, about "+cash(cost)+" in wages."}));
+  if(ph) out.push(...tools);
   if(mgr){ const prev=new Date(mon); prev.setDate(prev.getDate()-7); const pk=dayKey(prev);
     if(S.rota[pk]&&!S.rota[wk]) out.push(el("div",{class:"bar"},el("button",{class:"btn ghost",type:"button",text:"Copy last week’s rota",onclick:async()=>{ if(await saveDoc("rota",wk,{week:wk,shifts:JSON.parse(JSON.stringify(S.rota[pk].shifts||{}))})) toast("Copied"); }}))); }
   return out;
@@ -1307,7 +1323,7 @@ function alerts(){
   }
   if(S.me&&S.me.prices){ const np=S.ingredients.filter(i=>i.review&&!(i.packCost>0)).length; if(np) add("warn",n(np,"ingredient needs","ingredients need")+" a price from you.","menu","ingredients","noprice"); }
   More.alerts(add,n);
-  const ow=Object.keys(S.orders).filter(k=>!S.orders[k].received).length; if(ow) add("warn",n(ow,"order hasn’t","orders haven’t")+" been checked in yet.","stock","sunday");
+  const ow=Object.keys(S.orders).filter(k=>!S.orders[k].received).length; if(ow) add("warn",n(ow,"order hasn’t","orders haven’t")+" been checked in yet.","stock","sunday","sent");
   const low=sees("order")?orderLines().length:0; if(low) add("warn",n(low,"stock item is","stock items are")+" below the top-up level.","stock","orders");
   const thin=costs()?S.recipes.filter(r=>{const g=gpOf(r); return onMenu(r)&&g!=null&&g<tgtOf(r)-0.05;}).length:0; if(thin) add("warn",n(thin,"menu item is","menu items are")+" well under the profit target.","menu","menugp");
   return a.sort((p,q)=>(p[0]==="fail"?0:1)-(q[0]==="fail"?0:1));
@@ -1683,7 +1699,7 @@ function viewSetup(){
 }
 
 /* ---------- shell ---------- */
-const VIEWS={tuesday:()=>Tuesday.view(),night:()=>Night.view(),area:()=>Areas.view(),kit:()=>Kit.view(),weekdone:()=>WeekSign.view(),hours:()=>Hours.view(),hrhome:()=>Hr.home(),starters:()=>Hr.starters(),absence:()=>Away.view(),home:viewHome,family:()=>Fam.view(),todos:viewTodos,requests:viewRequests,ideas:()=>Ideas.view(),glitches:()=>Glitch.view(),weekcount:()=>Counts.view(),social:()=>Social.view(),weekrep:()=>Week.report(),today:viewToday,prep:()=>Prep.view(),bills:()=>Bills.view(),onmenu:viewOnMenu,roles:viewRoles,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:()=>Cal.problems(),accidents:()=>Accident.view(),lists:()=>Lists.view(),calendar:()=>Cal.view(),leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,calc:()=>Calc.view(),recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,hrdocs:()=>Hr.docs(),training:()=>Hr.training(),learn:()=>Learn.view(),sheets:()=>Hr.sheets(),board:()=>More.board(),gear:()=>More.gear(),plan:()=>More.plan(),tips:()=>More.tips(),holiday:()=>Holiday.view(),overview:viewOverview,sales:viewSales,costs:()=>Costs.view(),records:viewRecords,files:()=>Docs.view(),insure:()=>Insure.view(),setup:()=>Sees.at()?Sees.view():Areas.live()?Areas.setup(viewSetup()):viewSetup()};
+const VIEWS={pots:()=>Pots.view(),tuesday:()=>Tuesday.view(),night:()=>Night.view(),area:()=>Areas.view(),kit:()=>Kit.view(),weekdone:()=>WeekSign.view(),hours:()=>Hours.view(),hrhome:()=>Hr.home(),starters:()=>Hr.starters(),absence:()=>Away.view(),home:viewHome,family:()=>Fam.view(),todos:viewTodos,requests:viewRequests,ideas:()=>Ideas.view(),glitches:()=>Glitch.view(),weekcount:()=>Counts.view(),social:()=>Social.view(),weekrep:()=>Week.report(),today:viewToday,prep:()=>Prep.view(),bills:()=>Bills.view(),onmenu:viewOnMenu,roles:viewRoles,allergens:viewAllergens,count:viewCount,waste:viewWaste,orders:viewOrders,sunday:viewSunday,log:()=>Cal.problems(),accidents:()=>Accident.view(),lists:()=>Lists.view(),calendar:()=>Cal.view(),leave:viewLeave,times:viewTimes,cash:viewCash,suppliers:viewSuppliers,menugp:viewMenuGP,calc:()=>Calc.view(),recipes:viewRecipes,subs:viewSubs,ingredients:viewIngredients,prices:viewPrices,tocheck:viewToCheck,rota:viewRota,people:viewPeople,hrdocs:()=>Hr.docs(),training:()=>Hr.training(),learn:()=>Learn.view(),sheets:()=>Hr.sheets(),board:()=>More.board(),gear:()=>More.gear(),plan:()=>More.plan(),tips:()=>More.tips(),holiday:()=>Holiday.view(),overview:viewOverview,sales:viewSales,costs:()=>Costs.view(),records:viewRecords,files:()=>Docs.view(),insure:()=>Insure.view(),setup:()=>Sees.at()?Sees.view():Areas.live()?Areas.setup(viewSetup()):viewSetup()};
 function go(group,tab,cat){ guard(()=>{ if(tab==="today") S.ck=cat==="temps"?{page:"list",day:today(),list:"temps"}:{page:"week"}; go2(group,tab,tab==="today"?"":cat); }); }
 function go2(group,tab,cat){S.group=group; S.tab=tab; S.q=""; S.cat=cat||""; S.sup=""; render(); window.scrollTo(0,0);}
 function render(soft){
@@ -1718,9 +1734,9 @@ $("figBtn").addEventListener("click",()=>S.figs?FigPin.hide():FigPin.show());
 let lastTouch=Date.now(); ["pointerdown","keydown"].forEach(ev=>document.addEventListener(ev,()=>{lastTouch=Date.now();},true));
 setInterval(()=>{ const w=who(), idle=Date.now()-lastTouch, most=(w&&w.lvl>0||S.view?5:10)*60*1000; /* an open box never stops it. One with something typed in it gets twice as long */
   if(w&&idle>most&&(Hr.leave()||!Typed.dirty()||idle>2*most)&&!RecipePage.busy()){ closeDlg(); if(S.draft&&!S.view&&!otherSay(S.draft)) saveDraft(true); S.sig=null; Hub.lock(); render(); } },30000);
-$("dlg").addEventListener("click",e=>{ if(e.target===$("dlg")) Typed.leave(); });
+$("dlg").addEventListener("click",e=>{ if(e.target===$("dlg")&&e.detail<2) Typed.leave(); }); /* not the second half of a double tap, which would shut the box the first half opened */
 /* ---------- talking to the Google Sheet ---------- */
-const SMAP={days:"days",stock:"stock",rota:"rota",staff:"staff",orders:"orders",leave:"leave",todos:"todos",requests:"requests",ideas:"ideas",glitches:"glitches",counts:"counts",suppliers:"suppliers",cashups:"cashups",banking:"banking",costs:"costs",sales:"sales",signoffs:"signoffs",deliveries:"deliveries",files:"files",ncass:"ncass",algchanges:"algchanges",tweaks:"tweaks",feedback:"feedback",hr:"hr",hrlog:"hrlog",menutests:"menutests",menudone:"menudone",training:"training",people:"people",posts:"posts",gear:"gear",tips:"tips",hols:"hols",mails:"mails",family:"family",plan:"plan",waits:"waits",payweeks:"payweeks"};
+const SMAP={days:"days",stock:"stock",rota:"rota",staff:"staff",orders:"orders",leave:"leave",todos:"todos",requests:"requests",ideas:"ideas",glitches:"glitches",counts:"counts",suppliers:"suppliers",cashups:"cashups",banking:"banking",costs:"costs",sales:"sales",signoffs:"signoffs",deliveries:"deliveries",files:"files",ncass:"ncass",algchanges:"algchanges",tweaks:"tweaks",feedback:"feedback",hr:"hr",hrlog:"hrlog",menutests:"menutests",menudone:"menudone",training:"training",people:"people",posts:"posts",gear:"gear",tips:"tips",hols:"hols",mails:"mails",family:"family",plan:"plan",waits:"waits",payweeks:"payweeks",pots:"pots"};
 const SLIST=["team","units","checks","dishes","ingredients","recipes"];
 const Hub=(()=>{
   const store={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch(e){}}};
@@ -1752,7 +1768,7 @@ const Hub=(()=>{
     queue.forEach(q=>{ if(q.op.op!=="entry"||!sameP(q.p,now())||(!q.session&&StaffOn.isOff(q.by.id))) return; /* someone switched off can’t come back to finish it, so it shows as still to do */ const k=q.op.day||dayKey(new Date(q.op.at)), d=S.days[k]=S.days[k]||{day:k,entries:{}}; if(q.op.data===null) takeOff(d,q.op.key,q.by.name,q.op.at||Date.now()); else d.entries[q.op.key]=Object.assign({},q.op.data,{by:q.by.name,byId:q.by.id,at:q.op.at}); });
     Kept.keep();
   }
-  function forget(){ revs=null; older=null; S.inv=null; S.moves=null; S.invTried=false; ["files","todos","requests","tweaks","ideas","glitches","counts","deliveries","orders","suppliers","cashups","staff","sales","costs","feedback","hr","hrlog","menutests","menudone","training","people","posts","gear","tips","hols","mails","family","plan","waits","payweeks"].forEach(c=>{S[c]={};}); S.banking=null; S.bankWk=null; if(typeof Costs!=="undefined") Costs.forget(); S.costImport=null; S.prepSheet=null; if(typeof Fam!=="undefined") Fam.reset(); S.backup=null; S.hrDown=""; S.hrUrl=""; if(typeof Accident!=="undefined") Accident.forget(); if(typeof Hr!=="undefined") Hr.leave(); if(typeof Away!=="undefined") Away.forget(); if(typeof Learn!=="undefined") Learn.forget(); }
+  function forget(){ revs=null; older=null; S.inv=null; S.moves=null; S.invTried=false; ["files","todos","requests","tweaks","ideas","glitches","counts","deliveries","orders","suppliers","cashups","staff","sales","costs","feedback","hr","hrlog","menutests","menudone","training","people","posts","gear","tips","hols","mails","family","plan","waits","payweeks","pots"].forEach(c=>{S[c]={};}); S.banking=null; S.bankWk=null; if(typeof Costs!=="undefined") Costs.forget(); if(typeof Pots!=="undefined") Pots.forget(); S.costImport=null; S.prepSheet=null; if(typeof Fam!=="undefined") Fam.reset(); S.backup=null; S.hrDown=""; S.hrUrl=""; if(typeof Accident!=="undefined") Accident.forget(); if(typeof Hr!=="undefined") Hr.leave(); if(typeof Away!=="undefined") Away.forget(); if(typeof Learn!=="undefined") Learn.forget(); }
   function online(ok){ if(S.offline===!ok) return; S.offline=!ok; render("bg"); }
   function problem(r){ /* true if it was dealt with */
     if(r.ok) return false;
