@@ -7,7 +7,7 @@ const Menu=(()=>{
   /* Directors: [key, heading, pages]. A page written as a list has the others as buttons along its top. */
   const BOSS=[["top","",["home","checks","weekdone","todos","family"]],
     ["safety","Food safety",["allergens",["today"],"calendar","log","accidents","plan","gear","lists","records","files"]],
-    ["kitchen","Kitchen",["prep",["recipes","onmenu","subs","ingredients","tocheck"],"calc","waste"]],
+    ["kitchen","Kitchen",[["prep","tuesday"],["recipes","onmenu","subs","ingredients","tocheck"],"calc","waste"]],
     ["stock","Ordering",["night","sunday",["count","weekcount","orders"],"suppliers",["bills","prices"]]],
     ["team","Team",[["rota","hours","roles"],"holiday","leave","times","people",["hrhome","training","learn","starters","absence","sheets","hrdocs"],"board","requests"]],
     ["biz","Business",[["overview","weekrep"],"sales","costs","menugp","cash","tips","social"]],
@@ -17,7 +17,7 @@ const Menu=(()=>{
   const STAFF={
     T:[["top","",["home","checks"]],["safety","Food safety",["allergens","log","accidents"]],["team","Team",["board","learn","todos"]],["end","",["ideas","more"]]],
     K:[["top","",["home","checks"]],["safety","Food safety",["allergens","log","accidents"]],["kitchen","Kitchen",["prep","waste"]],["team","Team",["board","learn","todos"]],["end","",["ideas","more"]]],
-    C:[["top","",["home","checks"]],["safety","Food safety",["allergens","calendar","log","accidents","records"]],["kitchen","Kitchen",["prep","recipes","waste"]],["team","Team",["board","learn","todos","requests"]],["end","",["ideas","more"]]],
+    C:[["top","",["home","checks"]],["safety","Food safety",["allergens","calendar","log","accidents","records"]],["kitchen","Kitchen",[["prep","tuesday"],"recipes","waste"]],["team","Team",["board","learn","todos","requests"]],["end","",["ideas","more"]]],
     M:[["top","",["home","checks","weekdone"]],["safety","Food safety",["allergens","calendar","log","accidents","records"]],["kitchen","Kitchen",["recipes","waste","weekcount","cash"]],["team","Team",["rota","hrhome","board","todos","requests"]],["end","",["ideas","more"]]],
     "-":[["top","",["home","allergens"]]]};
   /* What fits along the bottom of a phone, in the menu's own order. “kit” is the Kitchen page in kit.js, which holds the kitchen's pages. Only a phone's bar has it: wider screens list those pages themselves. */

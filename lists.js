@@ -35,6 +35,7 @@ const Lists=(()=>{
       return el("div",{class:"row"},el("span",{class:"grow"},el("span",{class:"label",text:name}),el("span",{class:"small muted",style:"display:block",text:say})),el("label",{class:"sw"},el("input",{type:"checkbox",role:"switch",checked:on,"aria-label":name,onchange:e=>{ if(e.target.checked||!ask) return set(e.target.checked); e.target.checked=true; confirmDlg("Turn it off?",ask,"Turn it off",()=>set(false)); }}),el("span"))); };
     return [el("h2",{text:"For the whole café"}),el("p",{class:"muted",text:"Turn parts of HQ on or off for everyone. Turning something off only hides it. Nothing is deleted, and it all comes back when you turn it on. Only you can change these."}),
       el("div",{class:"sheet"},row("board","Noticeboard","Notices for the team. Urgent notices still come up when this is off."),
+        row("tuesday","Tuesday report","Last week’s sales and roughly what to prep, for chefs, managers and directors. Never any money. It’s under Prep."),
         row("todos","To-do list for the team","Jobs for managers, chefs and the team. Directors always keep theirs.",others?"There "+(others===1?"is 1 open job":"are "+others+" open jobs")+" for other people. They’ll stop seeing "+(others===1?"it":"them")+" until you turn this back on.":""))];
   }
   return {view,parts,may};

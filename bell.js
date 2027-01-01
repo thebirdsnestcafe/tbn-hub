@@ -32,6 +32,8 @@ const Bell=(()=>{
 
     if(typeof Counts!=="undefined"&&!boss2) each(1,Counts.asked().map(l=>({at:l.ask.at,l:l})),x=>[first(x.l.ask.by)+" has asked for a stock count",x.l.name,()=>Counts.open(x.l.id)],n=>n+" stock counts have been asked for",page("stock","weekcount"));
 
+    if(boss2) each(1,Stand.bell().map(t=>({at:at8(t.due),t:t})),({t})=>[cut(t.text,90),Stand.late(t)?"Late, was due "+niceDate(t.due):"Due today"],n=>n+" jobs to do",()=>go("home","home","d_jobs"),true);
+
     /* ---------- days not signed off ---------- */
     if(boss()){
       const s=S.settings, shut=Array.isArray(s.shutDays)?s.shutDays:[], open=k=>openOn(k)&&!shut.includes(k)&&(!s.alertsFrom||k>=s.alertsFrom)&&!dayClosed(k), from=dayKey(daysAgo(7)), y=dayKey(daysAgo(1)), week=[1,2,3,4,5,6,7].map(n=>dayKey(daysAgo(n)));

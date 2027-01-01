@@ -49,7 +49,7 @@ const Prep=(()=>{
   function allBtn(){ const b=$("prepAll"); if(b) b.textContent=allOpen()?"Close all":"Open all"; }
   function view(){
     const me=S.me?S.me.id:""; if(me!==whose){ whose=me; opened=new Set(); unsent.clear(); }
-    const k=at(), sh=sheet(), out=[el("div",{class:"head"},el("h2",{text:"Prep"}),sh&&!changing?el("div",{class:"bar"},btnTo("Print",()=>paper(k)),mayChange()&&btnTo("Change the sheet",()=>{ redraw(); changing=true; render(); })):null)];
+    const k=at(), sh=sheet(), out=[el("div",{class:"head"},el("h2",{text:"Prep"}),sh&&!changing?el("div",{class:"bar"},btnTo("Print",()=>paper(k)),Tuesday.on()&&btnTo("Tuesday report",()=>go("kitchen","tuesday")),mayChange()&&btnTo("Change the sheet",()=>{ redraw(); changing=true; render(); })):null)];
     if(!who()) return [...out,el("p",{class:"muted",text:"Sign in to see the prep sheet."}),el("div",{class:"bar"},btnTo("Sign in",()=>pickWho(),true)),...viewPrep()];
     if(!sh) return [...out,el("div",{class:"sheet"},el("div",{class:"empty",text:"The prep sheet isn’t set up yet."})),...viewPrep()];
     if(changing&&!mayChange()) changing=false;

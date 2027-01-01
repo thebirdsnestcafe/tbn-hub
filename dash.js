@@ -15,7 +15,7 @@ const Dash=(()=>{
   /* ---------- what each of the dashboard's own buttons says and opens ---------- */
   const unclosed=()=>lvl()>=1?daysBetween(dayKey(daysAgo(7)),dayKey(daysAgo(1))).filter(d=>!dayClosed(d)):[];
   const asks=()=>openReqs().length+askedLeave().length+(Tweak.mayAnswer()?Tweak.waiting().length:0)+Ideas.waiting().length+Glitch.waiting().length+Waits.waiting().filter(x=>!Waits.asks()||x.byId===S.me.id).length;
-  const wsign=()=>WeekSign.late()?1:0, mine=()=>todos().filter(t=>mineToo(t)&&!t.done&&t.due&&t.due<=today()).length, mails=()=>{ const L=(S.mails||{}).list, d=L&&L.done||{}; return L?(L.items||[]).filter(i=>i.need&&!(Object.hasOwn(d,i.id)&&!(i.last>d[i.id]))).length:0; };
+  const wsign=()=>WeekSign.late()?1:0, mine=()=>todos().filter(t=>mineToo(t)&&!Stand.is(t)&&!t.done&&t.due&&t.due<=today()).length, mails=()=>{ const L=(S.mails||{}).list, d=L&&L.done||{}; return L?(L.items||[]).filter(i=>i.need&&!(Object.hasOwn(d,i.id)&&!(i.last>d[i.id]))).length:0; };
   const late=()=>alerts().filter(a=>a[0]==="fail").length, you=()=>dir()?asks()+unclosed().length+wsign()+late():Simple.also().length+wsign();
   const B={
     d_checks:{n:"Today’s checks",g:"checks",say:()=>{ const k=today(), c=Same.card(k); return dayClosed(k)?"Today is closed":c.n?c.n+" of "+c.all+" done":"Nothing done yet"; },go:()=>dir()?go("home","home","d_checks"):Simple.checks()},
@@ -66,8 +66,8 @@ const Dash=(()=>{
     if(S.cat&&S.cat!=="d_checks"||S.cat&&dir()) { const s=section1(S.cat); if(s) return s; }
     const L=ids(), edit=moving===S.me.id; if(!edit) moving=false; const extra=!dir()&&you()>0&&!edit?[item("d_you")]:[], all=extra.concat(L.map(item)).map(x=>Object.assign({},x,{go:(g=>()=>Areas.through(up,g))(x.go)}));
     const clock=CLOCK&&btnTo(clockedIn(S.me.id)?"Clock out":"Clock in",clockToggle);
-    /* jobs that stay until they are done go straight under the greeting, once that page is joined on (standing.js) */
-    const jobs=dir()&&!edit&&typeof Stand!=="undefined"?Stand.card():null;
+    /* the button for jobs that stay until they are done (standing.js) */
+    const jobs=dir()&&!edit?Stand.card():null;
     return [greet(),jobs,...first(),showNext()?nextBox():null,!dir()&&!edit&&Simple.on()?Simple.pointer("now"):null,clock&&el("div",{class:"bar"},clock),edit?editor(L):hold(Kit.squares(all)),!edit&&!S.view&&el("button",{class:"btn ghost dchange lookok",type:"button",text:"Change my buttons",onclick:()=>start()})].filter(Boolean);
   }
   /* What is inside each of the dashboard's own buttons: what the dashboard used to show all at once */

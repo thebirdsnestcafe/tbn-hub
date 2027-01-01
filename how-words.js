@@ -39,6 +39,8 @@ const HOW_WORDS={
 
   /* ---------- kitchen and stock ---------- */
   kit:{title:"How to use Kitchen",jobs:[{steps:["Everything for the kitchen is here. Tap a button to open it.","“‹ Kitchen” at the top of a page brings you back.","Customer asking about allergens? The triangle beside the bell opens Allergens from any page."]}]},
+  tuesday:{title:"How to use the Tuesday report",jobs:[{name:"Plan the week’s prep",change:true,steps:["Look at what sold last week, then tap “Next: this week”.","Pick “Quieter”, “About the same” or “Busier”. Leave out anything you’re not selling.","Tap “Next: what to prep” and change any amount you like.","Tap “Put on this week’s prep sheets”. Anything already typed there is left alone."]},
+    {name:"Match a new dish or prep job",change:true,steps:["Tap “Match dishes and jobs”.","For a dish, pick its recipe, or say it has nothing to do with the kitchen.","For a prep job, pick what to count, such as cooked bacon.","It’s kept, so you only do it once."]}]},
   prep:{title:"How to use the prep sheet",jobs:[{name:"Mark what needs doing",change:true,steps:["Press a dish’s name to open its jobs.","Tap a job once if it needs doing.","Tap it again when it’s done. A third tap clears it.","Type how much, or a note, in the box beside it.","Things to buy are under “To order”."]},
     {name:"Plan tomorrow, or print it",change:true,steps:["Use the arrows by the date to pick the day.","Mark what needs doing on that day.","Tap “Print” for a paper copy."]},
     {who:"CMD",name:"Change what’s on it",change:true,steps:["Tap “Change the sheet”, then “Change” on a dish.","Put each job on its own line and save.","Tap “Finished”. It changes every day’s sheet from now on."]},
@@ -102,6 +104,7 @@ const HOW_WORDS={
 
   /* ---------- jobs and messages ---------- */
   todos:{title:"How to use the to-do list",jobs:[{name:"Add a job",change:true,steps:["Tap “Add a job”.","Type what and when together, like “Bins every Tuesday 7pm”.","Tap “Add it”."]},
+    {who:"D",when:()=>!!S.me.hols,name:"Jobs that stay until they’re done",change:true,steps:["Press “My jobs” on your dashboard. “Change my jobs” is where you tick the ones you want, with the day for each.","Press a job to open it. Once opened, it stays at the top until it’s done, so you can go back to it.","HQ ticks off the ones it can see are done. Press “I’ve done it” for the rest. Late ones are emailed to you each morning."]},
     {name:"Finish a job",change:true,steps:["Tap the circle next to it.","To change a job you added, tap its name."]},
     {who:"CMD",name:"Give a job to someone else",change:true,steps:["Tap “Add a job”, type it, then tap “More details”.","Pick a person under “Who’s it for?”, then tap “Add it”."]}]},
   requests:{title:"How requests work",jobs:[{who:"CM",change:true,steps:["Tap “Make a request” and pick what it’s about.","Say what you need, then tap “Send request”.","The answer shows here. Only you and the directors can see it."]},

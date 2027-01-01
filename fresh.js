@@ -15,7 +15,7 @@ const Fresh=(()=>{
     const lines=[...hi.querySelectorAll(".muted,.dayline")];
     const top=el("section",{class:"hello fb"},el("div",{class:"fbt"},el("div",{class:"grow"},hi.querySelector(".hi"),lines,say&&el("p",{class:"fbsay",text:say})),press),el("div",{class:"fbb"},m.querySelector(".hero img.drawing")||next?.querySelector("img")||Art.img("art-sip") /* the bowl when the day is closed, the bench when the café is shut */));
     hi.replaceWith(top);
-    const how=q(".howcard"), first=[...m.querySelectorAll(":scope>.banner")].filter(x=>!loud.includes(x)), late=[...m.querySelectorAll(":scope>section.card")].find(x=>x.querySelector("h3")?.textContent==="Running late"), fam=Fam.first()&&[...m.querySelectorAll(":scope>.fam,:scope>:has(.fam):not(.cols)")][0], put=[...loud,fam,...first,late,mine,q(".quickbox"),how].filter(Boolean); let at=top; for(const x of put){ at.after(x); at=x; }
+    const how=q(".howcard"), first=[...m.querySelectorAll(":scope>.banner")].filter(x=>!loud.includes(x)), late=[...m.querySelectorAll(":scope>section.card")].find(x=>x.querySelector("h3")?.textContent==="Running late"), fam=Fam.first()&&[...m.querySelectorAll(":scope>.fam,:scope>:has(.fam):not(.cols)")][0], put=[...loud,fam,...first,late,q(".standlead"),mine,q(".quickbox"),how].filter(Boolean); let at=top; for(const x of put){ at.after(x); at=x; }
     /* below the checks: other checks, then the quote, then the arrows to other days */
     const strip=quote&&el("section",{class:"fq"},quote,daily), bar=q(".daybar"), on=q(".staffon"), cols=q(".cols");
     if(cols){ if(strip) cols.before(strip); if(on) m.append(on); if(q(".famlink")) m.append(q(".famlink")); if(bar) mine?mine.after(bar):0; }

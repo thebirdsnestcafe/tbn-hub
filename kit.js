@@ -4,7 +4,7 @@
    It only lists pages. Who may open each one is still decided by mayOpen() and by the server.
    To add a page: put its id in MORE below. */
 const Kit=(()=>{
-  const BIG=["allergens","prep","recipes"], MORE=["calc","waste","count","sunday"];
+  const BIG=["allergens","prep","recipes"], MORE=["tuesday","calc","waste","count","sunday"];
   const WORDS={allergens:["Allergens",()=>"What’s in each dish","mfsoft"],prep:["Prep",()=>"Today’s prep sheet","mfsand"],recipes:["Menu",()=>role()==="C"&&Simple.find("calc")?"Dishes, new ideas and costs":Simple.on()?"How to make each dish":"Dishes, recipes and ingredients","mfwarm"]};
   const size=matchMedia("(max-width:43.74rem)"), phone=()=>size.matches;
   /* Turning a phone on its side swaps the bar for the side menu. Only the menu and the way back are drawn again, so nothing half typed or open is lost. */
