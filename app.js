@@ -404,6 +404,8 @@ function personDlg(m,back){
   role.addEventListener("change",pinRule); pinRule();
   const under=Who.under(d.under);
   const rate=el("input",{type:"text",inputmode:"decimal",value:st.rate?String(st.rate):""});
+  const rateSay=()=>{ const v=rate.value.trim(), x=num(v), was=st.rate||0; if(v&&!(x!==null&&x>=0)) return "The hourly pay you typed is hidden, and it isn’t a number. Show figures to put it right.";
+    return (x||0)===was?"Their hourly pay is hidden. Saving leaves it as it is.":x?"The new hourly pay you typed is hidden. Saving will save it.":"Their hourly pay is hidden, and you cleared it. Saving will remove it."; }, rateBox=m?FigPin.cover(rateSay,()=>field("Hourly pay in £",rate)):field("Hourly pay in £",rate);
   const fh=el("input",{type:"date",value:st.foodHygiene||""}), al=el("input",{type:"date",value:st.allergen||""});
   const title=el("input",{type:"text",maxlength:"60",value:d.title||"",placeholder:"Such as Head chef"});
   /* Only for a director, and never for your own sign-in */
@@ -411,9 +413,9 @@ function personDlg(m,back){
   const look=el("select",null,[["","Everything"],["asks","Changes wait for approval"],["look","Nothing, view-only"]].map(([v,t])=>el("option",{value:v,text:t,selected:v===(d.look?d.asks?"asks":"look":"")}))), lookSay=el("p",{class:"small muted"}), lookBox=el("div",null,field("What they can change",look),lookSay), lookTell=()=>{ lookSay.textContent=LOOKS[look.value]; }; look.addEventListener("change",lookTell); lookTell(); const lookShow=()=>{ lookBox.hidden=role.value!=="Director"||!!(m&&S.me&&m.id===S.me.id); }; role.addEventListener("change",lookShow); lookShow();
   openDlg(m?"Edit "+m.name:"Add a person",[field("Name",name),field("Role",role),lookBox,field("Where they show on the login page",under),field("Job title (optional)",title),Who.box("PIN",pin),pinSay,el("p",{class:"small muted",text:"Without a PIN, anyone on a café device can open that person’s page and to-do list."}),
     el("p",{class:"small muted",text:"Team see the checks, allergens and stock count. Kitchen assistants have all that plus Prep and Waste. Chefs read the recipes, add orders and records, and choose what’s on the menu. Managers see the same, but can’t change the menu or allergens. They also see everyone’s shifts and run the staff side of HQ. Only directors see sales, costs, wages and profit, unless you allow more under Business, then Set-up."}),
-    field("Hourly pay in £",rate),el("div",{class:"two"},field("Food hygiene certificate runs out",fh),field("Allergen training runs out",al))],
+    rateBox,el("div",{class:"two"},field("Food hygiene certificate runs out",fh),field("Allergen training runs out",al))],
    [el("button",{class:"btn",type:"button",text:"Save person",onclick:async()=>{
-      if(!name.value.trim()){toast("Type a name."); return;} if(badFig([rate,"hourly pay"])) return;
+      if(!name.value.trim()){toast("Type a name."); return;} if(badFig([rate,"hourly pay"])){ if(rateBox.need) rateBox.need(rate); return; }
       if(!await save([{op:"person",id:m&&m.id||undefined,saw:saw,data:{name:name.value.trim(),role:role.value,look:!lookBox.hidden&&look.value!=="",asks:!lookBox.hidden&&look.value==="asks",title:title.value.trim(),under:under.value,newPin:pin.value.trim(),staff:{rate:num(rate.value)||0,foodHygiene:fh.value||"",allergen:al.value||"",notes:st.notes||""}}}])) return;
       closeDlg(); toast("Saved"); if(back) back();
    }}),m&&el("button",{class:"btn quiet",type:"button",text:"Remove",onclick:()=>confirmDlg("Remove "+m.name+"?","They can’t sign in any more, and past records keep the name. Their staff file moves to “People who’ve left” until you delete it.","Remove",()=>delDoc("team",m.id))}),cancelBtn()]);

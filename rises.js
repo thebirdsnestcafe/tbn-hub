@@ -39,12 +39,11 @@ const Rises=(()=>{
     const row=(r,i)=>{ const b=L[i-1], p=pct(b,r), d=p==null?0:r2(r.pay-b.pay); return el("div",{class:"row wrap"},el("div",{class:"grow"},el("div",{class:"label",text:full(r)}),el("div",{class:"small muted",text:["From "+niceDate(r.day),!b?"first pay written down":p==null?"changed from "+full(b):d===0?"no change":(d>0?"up ":"down ")+pay({pay:Math.abs(d),per:r.per})+" from "+pay(b)].filter(Boolean).join(" · ")}),r.why&&el("div",{class:"pre small",text:r.why})),
       r.day>today()&&el("span",{class:"tag plain",text:"Not started yet"}),p!=null&&el("span",{class:"tag "+(d>0?"ok":d<0?"warn":"plain"),text:say(p)})); };
     const differ=m&&now&&now.per==="h"&&now.pay!==rate;
-    return [el("div",{class:"head"},el("h3",{text:"Pay rises"}),btnTo(L.length?"Add or change pay rises":"Add pay rises",()=>dlg(draft(id,P,rate),back))),
-      el("p",{class:"small muted noprint",text:"Only directors can see this."}),
+    return [el("h3",{text:"Pay"}),el("p",{class:"small muted noprint",text:"Only directors can see this."}),FigPin.cover("Their pay and pay rises are hidden.",()=>[el("div",{class:"head"},el("h3",{text:"Pay rises"}),btnTo(L.length?"Add or change pay rises":"Add pay rises",()=>dlg(draft(id,P,rate),back))),
       now&&el("div",{class:"risenow"},el("div",{class:"big",text:full(now)}),el("div",{text:"Since "+niceDate(now.day)+(all!=null?". That’s "+(all===0?"the same as":(all>0?"up ":"down ")+say(all).slice(1)+" since")+" "+niceDate(from.day)+", when it was "+pay(from)+".":".")})),
       graph(run),run.length>1&&run.length<L.length&&el("p",{class:"small muted",text:"The graph only shows pay "+PER[run[0].per]+", because hourly and yearly pay can’t share one."}),
       differ&&el("div",{class:"banner risediff"},el("p",{text:rate?"HQ works out staff costs with "+money(rate)+" an hour for them, not "+money(now.pay)+".":"HQ has no hourly pay for them yet, so its staff costs leave them out."}),btnTo("Change it to "+money(now.pay),async()=>{ if(await save([{op:"riseUse",id:id,pay:now.pay}])){ toast("Changed"); back(); } })),
-      el("div",{class:"sheet"},L.length?L.map(row).reverse():emptyRow(m&&rate?"None written down yet. HQ has "+money(rate)+" an hour as their pay now.":"None written down yet."))].filter(Boolean);
+      el("div",{class:"sheet"},L.length?L.map(row).reverse():emptyRow(m&&rate?"None written down yet. HQ has "+money(rate)+" an hour as their pay now.":"None written down yet."))])];
   }
 
   /* ----- adding and changing them ----- */
@@ -63,8 +62,9 @@ const Rises=(()=>{
         el("div",{class:"risegrid"},field("From",day),field("Pay, £",amt),field("For",per),pcBox),field("Why (optional)",why)); };
     const draw=()=>{ rows=[]; list.replaceChildren(...(d.L.length?d.L.map(card):[emptyRow("Nothing here. Tap “Add a pay rise”.")])); work(); }; draw();
     const more=()=>{ const O=order(), l=O[O.length-1]; d.L.push(fresh("",l?l.per:"h")); draw(); rows[rows.length-1].day.focus(); };
-    Hr.show(Hr.start(d,again),d.title,[el("p",{class:"muted",text:"Start with what they were first paid, then add each rise with the day it started. Type the new pay or the percentage, and HQ works out the other."}),d.rate?el("p",{class:"small muted",text:"HQ has "+money(d.rate)+" an hour as their pay now."}):null,list,el("div",{class:"bar"},btnTo("Add a pay rise",more))],
-      [btnTo("Save",async()=>{ for(const r of rows){ if(!r.k.day){ toast("Put in the date it started."); r.day.focus(); return; } if(!(num(r.k.pay)>0)){ toast("Type the pay as a number, such as 12.75."); r.amt.focus(); return; } }
+    const payBox=FigPin.cover("Their pay is hidden. Anything you’ve typed is still here.",()=>[d.rate?el("p",{class:"small muted",text:"HQ has "+money(d.rate)+" an hour as their pay now."}):null,list,el("div",{class:"bar"},btnTo("Add a pay rise",more))]);
+    Hr.show(Hr.start(d,again),d.title,[el("p",{class:"muted",text:"Start with what they were first paid, then add each rise with the day it started. Type the new pay or the percentage, and HQ works out the other."}),payBox],
+      [btnTo("Save",async()=>{ for(const r of rows){ if(!r.k.day){ toast("Put in the date it started."); r.day.focus(); payBox.need(r.day); return; } if(!(num(r.k.pay)>0)){ toast("Type the pay as a number, such as 12.75."); r.amt.focus(); payBox.need(r.amt); return; } }
         if(await save([{op:"riseSave",id:d.id,v:d.v,pays:d.L.map(k=>({day:k.day,pay:num(k.pay),per:k.per,why:k.why.trim()}))}])){ toast("Saved"); back(); } },true),btnTo("Back",back)],true);
   }
   return {box};

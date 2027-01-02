@@ -11,8 +11,8 @@ const FigPin=(()=>{
   function look(){
     if(!S.figs){ clearInterval(tick); return; } if(open()) return;
     const a=document.activeElement, on=a&&a.closest&&a.closest("#main")&&/INPUT|TEXTAREA|SELECT/.test(a.tagName); if(on&&Date.now()-lastTouch<5000) return; if(on) a.blur();
-    until=0; if(!S.practice&&$("dlg").open&&!Typed.dirty()&&/£\s?\d/.test($("dlg").innerText)){ closeDlg(); toast("Two minutes are up, so the figures are hidden."); }
-    showFigs(false);
+    until=0; showFigs(false); /* parts of a box that can hide by themselves do it here, so the box can stay */
+    if(!S.practice&&$("dlg").open&&!Typed.dirty()&&/£\s?\d/.test($("dlg").innerText)){ closeDlg(); toast("Two minutes are up, so the figures are hidden."); }
   }
   function shut(){ if(box&&box.open) box.close(); }
   function end(){ until=0; S.figs=false; clearInterval(tick); shut(); } /* also on the way in and out of practice, so real figures never show without the PIN */
@@ -22,6 +22,13 @@ const FigPin=(()=>{
     const go=()=>{ showFigs(true); if(then) then(); };
     if(S.practice||open()) return go(); if(S.figPin) return enter(go);
     if(S.view){ toast("Go back to being you first, then choose your figures PIN."); return; } choose(go);
+  }
+  /* Part of a box that only shows while figures do. make gives what goes in it. It hides and comes back by itself, and anything typed in it stays.
+     say can be a function, for words that depend on what was typed. need asks for the PIN when something hidden has to be put right. */
+  function cover(say,make){
+    const n=el("div",{class:"stack figcover"}), draw=()=>n.replaceChildren(...[figs()?make():el("div",{class:"hush"},el("p",{class:"muted",text:typeof say==="function"?say():say}),btnTo("Show figures",()=>show(draw)))].flat(4).filter(Boolean));
+    const late=()=>{ if(n.isConnected) draw(); else document.removeEventListener("figshidden",late); }; document.addEventListener("figshidden",late); draw();
+    n.need=x=>{ if(!figs()) show(()=>{ draw(); if(x) x.focus(); }); }; return n;
   }
   const pin=(max,now)=>el("input",{type:"password",inputmode:"numeric",autocomplete:now||"off",maxlength:String(max)});
   /* its own box, so one already open underneath keeps what was typed in it */
@@ -47,5 +54,5 @@ const FigPin=(()=>{
   }
   /* in the pop-up behind your name */
   const row=()=>who()&&lvl()>=2&&!S.practice&&!S.view&&!S.gate?el("button",{class:"row pinrow",type:"button",onclick:()=>{ closeDlg(); choose(); }},el("span",{class:"grow label",text:S.figPin?"Change your figures PIN":"Choose your figures PIN"}),el("span",{class:"chev","aria-hidden":"true",text:"›"})):null;
-  return {show,hide,end,shown,open,row};
+  return {show,hide,cover,end,shown,open,row};
 })();
