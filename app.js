@@ -605,7 +605,7 @@ function viewOnMenu(){
   const at=Sections.at(); if(at.sort&&mayBuild()) return Sections.sortPage(); if(at.put!=null&&ed) return viewPutOn(at.put);
   const items=allergenItems().sort((a,b)=>Sections.by(a.section,b.section)||a.name.localeCompare(b.name)), un=items.filter(d=>!d.checked), todo=[...new Set(un.filter(d=>d.src==="recipe").flatMap(d=>[...recipeCalc(d.raw).unchecked]))].filter(ingById);
   const rows=(title,L,t)=>section(title,L.length,L.map(row),t===Sections.REST?"Nothing here. Every dish is in a section.":"Nothing here yet.",ed&&t!=="Cakes"&&t!==Sections.REST&&btnTo("Put a "+t.toLowerCase()+" dish on",()=>goPutOn(t)));
-  if(at.part) return Sections.partPage(at.part,items,rows);
+  if(at.part) return Sections.partPage(at.part,items,rows,ed);
   const out=[el("h2",{text:"On the menu"})];
   if(items.length) out.push(un.length?el("p",{class:"banner"},un.length+" of "+items.length+" still "+(un.length===1?"needs its":"need their")+" allergens checking before customers can have the menu or the allergen sheet."+(todo.length?" That’s "+todo.length+" packet"+(todo.length===1?"":"s")+" to read. ":" "),todo.length&&pk?btnTo("Check the next packet",()=>ingDlg(ingById(todo[0]),todo.slice(1)),true):null):el("p",{class:"banner good",text:"Every dish on the menu has been checked against the packets."}));
   function row(d){ const r=d.src==="recipe"?d.raw:null, need=r?[...recipeCalc(r).unchecked].filter(ingById):[];
