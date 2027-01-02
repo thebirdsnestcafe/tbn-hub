@@ -11,7 +11,7 @@ const Alg=(()=>{
   const tag=(cls,text)=>el("span",{class:"tag "+cls,text:text});
 
   /* Always there when someone is answering a customer. It has no "Got it", so it can't be put away. */
-  const KITCHEN="Everything is made in one kitchen that uses gluten and nuts, so traces could get into any dish. Never tell a customer a dish is completely free of something.", kitchen=()=>el("p",{class:"banner algkitchen",role:"note"},el("b",{text:KITCHEN}));
+  const KITCHEN="Everything is made in one kitchen that uses gluten, nuts and peanuts, so traces could get into any dish. Never tell a customer a dish is completely free of something.", kitchen=()=>el("p",{class:"banner algkitchen",role:"note"},el("b",{text:KITCHEN}));
 
   /* Everything waiting inside a dish: its own ticks, its sub-recipes, and any ingredient */
   function waitsIn(r){
@@ -48,8 +48,16 @@ const Alg=(()=>{
     if(un) out.push(el("p",{class:"banner",text:(un===L.length&&un>1?"None of the "+L.length+" "+what.replace("of these ","")+" have":un+" of the "+L.length+" "+what.replace("of these ","")+(un===1?" hasn’t":" haven’t"))+" been checked against the labels. For those, read the packaging of every ingredient before you answer a customer."}));
     out.push(el("div",{class:"algsec","data-sec":at},section(at,L.length,L.map(d=>row(d,rank(d),avoid)),at==="Cakes"?"No cakes yet.":"No "+at.toLowerCase()+" dishes yet.",mgr&&at!=="Everything else"&&(at==="Cakes"?[S.me.signsCakes||S.me.look?btnTo("The bakery’s cakes",()=>Cakes.open()):null,btnTo("Add a cake",()=>dishDlg(null,"Cakes"))]:mayEdit()&&btnTo("Add a "+at.toLowerCase()+" dish",()=>goPutOn(at))))));
     if(list.length) out.push(el("div",{class:"bar"},btnTo("Print the whole menu",chart),mayEdit()&&btnTo("Change what’s on the menu",()=>go("menu","onmenu"))));
+    if(S.me) out.push(signs(list));
     out.push(Law.note("allergens"));
     return out;
+  }
+  /* The signs customers see where they order. The ones that say the full list is by the till only show once every dish is signed off, so nobody is sent to a list that isn’t finished. Never in practice, where the sign-offs are made up. */
+  function signs(list){
+    const done=!S.practice&&list.length>0&&list.every(d=>d.checked&&!d.waits.length), one=(size,where,file,name)=>el("div",{class:"row wrap"},el("span",{class:"grow"},el("span",{class:"label",text:size}),el("span",{class:"small muted",style:"display:block",text:where})),el("a",{class:"btn ghost",href:file+".pdf",download:name+".pdf","aria-label":"Download "+name,text:"Download"}));
+    const pair=(file,name)=>[one("Small, A5","For the counter",file+"-a5",name+" A5"),one("Large, A4","For the wall",file+"-a4",name+" A4")];
+    return el("div",{class:"algsigns"},section("Allergy signs for the till",null,[el("p",{class:"row small",text:"Asks customers to tell you about an allergy before they order. Print it at actual size and put it where people order, at eye level."})].concat(pair("sign","Allergy sign"),
+      done?[el("p",{class:"row small"},el("b",{text:"With the full list by the till. "}),"Only use these with the printed allergen sheet beside them. If the menu changes, print a new sheet or take the sign down.")].concat(pair("sign-list","Allergy sign with list")):[el("p",{class:"row small muted",text:"A second sign, saying your full allergen list is by the till, shows here once every dish and cake is signed off."})])));
   }
   /* What one dish says, in words. The page for a lost connection uses the same words. */
   const says=d=>[d.contains.length?"Contains "+names(d.contains)+(d.checked?"":", and maybe others"):!d.checked?d.may.length?"Not all its allergens are known yet":"Allergens not known yet":d.may.length?"Contains none of the 14 allergens":"None of the 14 allergens",d.may.length?"May contain "+names(d.may):""];

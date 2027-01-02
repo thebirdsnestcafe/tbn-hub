@@ -130,3 +130,4 @@
 .sectabs{clear:both;display:flex;flex-wrap:wrap;gap:.5rem;margin:.6rem 0 .9rem} .sectab{flex:1 1 auto;min-height:2.9rem;padding:.4rem .8rem;border:0;border-radius:12px;background:var(--c-stock);color:var(--ink);text-align:center} .sectab b{font:800 1.05rem/1.2 var(--display)} .sectab[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)} .sectab .small{color:inherit}
 .tickrow{min-height:3.4rem} .tickrow input{width:1.5rem;height:1.5rem}
 @media (forced-colors:active){.sectab{border:1px solid ButtonText} .sectab[aria-pressed="true"]{outline:3px solid Highlight}}
+.algsigns{margin-top:1.2rem} .algsigns p.row{display:block;margin:0;min-height:0;line-height:1.45}
