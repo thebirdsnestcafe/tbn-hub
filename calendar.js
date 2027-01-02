@@ -43,7 +43,7 @@ const Cal=(()=>{
     Object.keys(days).sort().forEach(k=>{ const en=(days[k]||{}).entries||{}; for(const key in en){ const e=en[key]; if(!e) continue; const [did,sorted]=split(e.action), p={day:k,key:key,e:e,by:e.by,at:e.at,title:e.label||"",wrong:e.reason||"",did:did,sorted:sorted,days:[k]};
       if(e.kind==="temp"){ (runs[e.unit]=runs[e.unit]||[]).push(p); continue; }
       if(e.kind==="off"&&e.list==="temps"){ (runs[e.unit]=runs[e.unit]||[]).push(Object.assign(p,{off:true})); continue; }
-      const bad=e.status==="fail", follow=e.kind==="check"||e.kind==="log"||(e.kind==="problem"&&e.resolved!==undefined); if(!(follow?bad||e.resolved===false||(e.kind==="log"&&TROUBLE.includes(e.type)):bad&&["problem","probe","cool"].includes(e.kind))) continue;
+      const bad=e.status==="fail", follow=e.kind==="check"||e.kind==="log"||(e.kind==="problem"&&e.resolved!==undefined); if(!(follow?bad||e.resolved===false||(e.kind==="log"&&TROUBLE.includes(e.type))||Recall.counts(e):bad&&["problem","probe","cool"].includes(e.kind))) continue;
       p.same=e.kind==="check"?"c"+key:e.kind==="problem"||(e.kind==="log"&&e.type!=="delivery")?"":e.kind+e.type+e.label;
       if(e.kind==="check") p.title=(CK[e.list]||(e.list==="week"?"Weekly job":e.list==="month"?"Monthly job":"Check"))+": "+e.label;
       if(e.kind==="probe"||e.kind==="cool") p.title=e.label+" "+(e.kind==="cool"?"cooled to":(PROBE_TYPES[e.type]||"").toLowerCase()+" at")+" "+deg(e.value)+(e.kind==="cool"&&e.qty?" in "+e.qty:"");
@@ -89,15 +89,16 @@ const Cal=(()=>{
   const missing=()=>el("p",{class:"banner"},"HQ couldn’t get those days. Check the connection. ",btnTo("Try again",()=>{ lost=""; render(); }));
   function problems(){
     need(); if(back>35&&!waiting&&!Hub.covers(dayKey(daysAgo(back-1)))) back=35; const from=dayKey(daysAgo(back-1)), P=all(), open=P.filter(p=>p.open), notes=P.filter(p=>p.note&&p.day>=from), fixed=P.filter(p=>!p.open&&!p.note&&(p.day>=from||(p.fixedAt&&at(p.fixedAt)>=from))), rep=often(P);
-    const other=[]; Object.keys(S.days).filter(k=>k>=from).forEach(k=>entriesOf(k).forEach(e=>{ if(e.kind==="log"&&e.resolved!==false&&e.status!=="fail"&&!TROUBLE.includes(e.type)) other.push(e); })); other.sort((a,b)=>b.at-a.at);
+    const other=[], clear=[]; Object.keys(S.days).filter(k=>k>=from).forEach(k=>entriesOf(k).forEach(e=>{ if(e.kind==="log"&&e.resolved!==false&&e.status!=="fail"&&!TROUBLE.includes(e.type)&&!Recall.counts(e)) (Recall.is(e)?clear:other).push(e); })); [other,clear].forEach(L=>L.sort((a,b)=>b.at-a.at));
     const sel=lvl()>=1&&el("select",{"aria-label":"How far back",disabled:!!waiting,onchange:async e=>{ const n=Number(e.target.value); e.target.blur(); lost=""; if(await load(dayKey(daysAgo(n-1)))){ back=n; render(); } }},[[35,"Last 5 weeks"],[90,"Last 3 months"],[365,"Last 12 months"]].map(([v,t])=>el("option",{value:String(v),text:t,selected:v===back})));
-    return [el("div",{class:"head"},el("h2",{text:"Problems"}),!look()&&el("div",{class:"bar"},btnTo("Report a café problem",logDlg,true),lvl()>=1&&btnTo("Checks calendar",()=>go("kitchen","calendar")))),
+    return [el("div",{class:"head"},el("h2",{text:"Problems"}),!look()&&el("div",{class:"bar"},btnTo("Report a café problem",logDlg,true),btnTo("Log a food recall",Recall.add),lvl()>=1&&btnTo("Checks calendar",()=>go("kitchen","calendar")))),
       el("p",{class:"muted",text:"Everything that went wrong, what was done about it and when it was fixed. Failed checks, temperatures and deliveries come here by themselves."}),
       failed>0&&lvl()>=1&&el("p",{class:"banner",text:"HQ couldn’t look for older problems. This shows the last 5 weeks."}),
       rep.length>0&&el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:"Keeps happening"})),rep.map(([t,n])=>el("div",{class:"row"},el("span",{class:"grow label",text:t}),el("span",{class:"tag warn",text:n+" times in 4 weeks"}))),el("p",{class:"small muted in",text:"When the same thing goes wrong three times or more in 4 weeks, the Food Standards Agency says to find out why and write down what you did."})),
       section("Still to fix",open.length,open.map(p=>row(p)),"Nothing waiting to be fixed."),
       el("section",{class:"card"},el("div",{class:"cardh"},el("h3",{text:"Fixed"}),el("span",{class:"count",text:String(fixed.length)}),sel),fixed.length?fixed.map(p=>row(p)):emptyRow("Nothing has gone wrong in this time.")),
       notes.length>0&&section("Noted when a day was signed off",notes.length,notes.map(p=>row(p)),""),
+      clear.length>0&&section("Food recalls that didn’t affect us",clear.length,clear.map(Recall.clear),""),
       other.length>0&&el("details",{class:"donebox","data-k":"otherlog"},el("summary",{text:"Training and other notes ("+other.length+")"}),el("div",{class:"sheet"},other.map(e=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{text:e.label}),e.action&&el("div",{class:"small",text:e.action}),el("div",{class:"small muted",text:stamp(e.by,e.at)}))))))].filter(Boolean);
   }
 

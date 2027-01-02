@@ -226,7 +226,7 @@ const notAccident=()=>el("p",{class:"small muted"},"Was someone hurt, or nearly?
 function problemDlg(){
   if(!needWho(problemDlg)) return;
   const what=el("input",{type:"text",maxlength:"120"}), did=el("textarea",{maxlength:"400"}), done=el("input",{type:"checkbox"});
-  openDlg("Report a café problem",[notAccident(),field("What’s wrong?",what),field("What did you do, or what needs doing?",did),dealtBox(done)],
+  openDlg("Report a café problem",[notAccident(),Recall.link(),field("What’s wrong?",what),field("What did you do, or what needs doing?",did),dealtBox(done)],
    [el("button",{class:"btn",type:"button",text:"Save problem",onclick:async()=>{
       if(!what.value.trim()||!did.value.trim()){toast("Fill in both boxes."); return;}
       if(await logEntry("x_"+Date.now(),{kind:"problem",label:what.value.trim(),action:did.value.trim(),status:"fail",resolved:done.checked})){closeDlg(); toast(done.checked?"Problem saved":"Saved. It stays on the Problems list until it’s fixed");}
@@ -1145,7 +1145,7 @@ function logDlg(){
     tempLab.textContent=t==="delivery"?"Temperature of chilled food in °C (leave blank if none)":"Temperature after 90 minutes in °C"; const s=st();
     verdict.textContent=s==="fail"?(t==="delivery"?"Too warm. Chilled food should arrive at 8°C or colder. Reject it or say what you did.":"Food should be 8°C or colder within 90 minutes. Say what you did."):s==="warn"?"Warmer than we want. Chill it straight away.":""; };
   type.addEventListener("change",refresh); temp.addEventListener("input",refresh); refresh();
-  openDlg("Report a café problem",[notAccident(),field("What kind of entry?",type),el("label",{class:"f"},whatLab,what),tempWrap,verdict,field("What did you do, or what needs doing?",did),doneW],
+  openDlg("Report a café problem",[notAccident(),Recall.link(),field("What kind of entry?",type),el("label",{class:"f"},whatLab,what),tempWrap,verdict,field("What did you do, or what needs doing?",did),doneW],
    [el("button",{class:"btn",type:"button",text:"Save entry",onclick:async()=>{
       if(!what.value.trim()){toast("Fill in the first box."); return;}
       const s=st(), ok=done.checked||type.value==="training", bad=s==="fail"||!ok; if(bad&&!DayGaps.says(did.value)){toast(ok?"Say what was done about it.":"Say what needs doing, or tick “This is dealt with”."); return;}
@@ -1155,7 +1155,7 @@ function logDlg(){
 }
 function openActions(){ const out=[]; for(const k in S.days){ const en=(S.days[k]||{}).entries||{}; for(const id in en){ const e=en[id]; if(e&&e.resolved===false) out.push({day:k,id:id,e:e}); } } return out.sort((a,b)=>b.e.at-a.e.at); }
 function markSorted(a){ if(!needWho(()=>markSorted(a))) return; const t=el("textarea",{maxlength:"400"});
-  openDlg("Mark as sorted",[el("p",{text:a.e.label}),field("What was done? (you can leave this blank)",t)],[el("button",{class:"btn",type:"button",text:"It’s sorted",onclick:async()=>{ if(await save([{op:"resolve",day:a.day,key:a.id,note:t.value.trim()}])){ closeDlg(); toast("Marked as sorted"); } }}),cancelBtn()]); }
+  openDlg("Mark as sorted",[el("p",{text:a.e.label}),field(Recall.is(a.e)?"Where did it go, and was anyone told?":"What was done? (you can leave this blank)",t)],[el("button",{class:"btn",type:"button",text:"It’s sorted",onclick:async()=>{ if(Recall.is(a.e)&&!DayGaps.says(t.value)){ toast("Say where the food went."); t.focus(); return; } if(await save([{op:"resolve",day:a.day,key:a.id,note:t.value.trim()}])){ closeDlg(); toast("Marked as sorted"); } }}),cancelBtn()]); }
 function reportText(n){
   const QN={ok:"Yes",fail:"No",na:"Not applicable"}, L=["The Bird’s Nest Café: food safety records, last "+n+" days. Made "+longDate(today())+"."];
   for(let i=0;i<n;i++){ const k=dayKey(daysAgo(i)), en=entriesOf(k).filter(e=>!["clock","prep","waste"].includes(e.kind)), so=dayClosed(k), dl=Object.values(S.deliveries).filter(d=>dayKey(new Date(d.at))===k); if(!en.length&&!so&&!dl.length){ L.push("\n"+longDate(k)+"\nNothing recorded."); continue; }

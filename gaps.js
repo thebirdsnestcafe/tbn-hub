@@ -38,7 +38,7 @@ var DayGaps=(function(){
   function says(t){ var w=String(t||"").toLowerCase().replace(/[^\p{L}]/gu,""); return w.length>2&&!/^(na)+$/.test(w)&&!/^(.)\1*$/.test(w)&&["none","nothing","notapplicable","test","asdf","tbc","dunno","idontknow"].indexOf(w)<0; }
   /* Readings outside the safe limit that day, and how many problems were reported. Signing off can still say nothing went wrong, but has to say why. */
   function odd(en){
-    var bad=[], slow=[], told=0, k, e; for(k in en||{}){ e=en[k]; if(!e) continue; if(e.kind==="problem"||(e.kind==="log"&&["maintenance","pest","accident","complaint"].indexOf(e.type)>=0)){ told++; continue; } if(e.status!=="fail") continue;
+    var bad=[], slow=[], told=0, k, e; for(k in en||{}){ e=en[k]; if(!e) continue; if(e.kind==="problem"||(e.kind==="log"&&(["maintenance","pest","accident","complaint"].indexOf(e.type)>=0||(e.type==="recall"&&e.unit!=="none"&&e.unit!=="batch")))){ told++; continue; } if(e.status!=="fail") continue;
       if(e.kind==="cool") slow.push(e.label); else if(["temp","probe"].indexOf(e.kind)>=0) bad.push(e.label+(typeof e.value==="number"?" "+e.value+"°C":"")); }
     return [bad.length?"outside the safe limit: "+some(bad):"",slow.length?"not cooled safely: "+some(slow):"",told?told+(told===1?" problem":" problems")+" reported":""].filter(Boolean).join(". ");
   }

@@ -576,7 +576,7 @@ label.row:has(.cntq){flex-wrap:nowrap}  .cntl{flex-wrap:wrap} .cntgo{background:
 @media (max-width:30rem){.cnt2{grid-template-columns:1fr 5.5rem} .cnt2 .btn{grid-column:1/-1} .cnt3{grid-template-columns:1fr 5.5rem auto} .cntl .grow{flex:1 1 100%}}
 
 .cnt3{grid-template-columns:1fr 8rem auto auto} .cnt2.y{grid-template-columns:1fr 8rem 7rem auto} .cnt2in .cntq{width:100%!important} .cntget{margin:1rem 0} .cntget .mini .cntq,.yrow .mini .cntq{width:100%} .yfig{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:.7rem} .yrow[hidden]{display:none} .ytot{display:flex;justify-content:space-between;gap:1rem;padding:.45rem 0} .ytot.big{font-weight:700;font-size:1.15rem}
-.ysheet{width:100%;border-collapse:collapse;font-size:.85rem} .ysheet td,.ysheet th{border-bottom:1px solid #ccc;padding:.3rem .4rem;text-align:left} .ysheet .bx{width:4.5rem;border:1px solid #999}
+.ysheet{width:100%;border-collapse:collapse;font-size:.85rem} .ysheet td,.ysheet th{border-bottom:1px solid #ccc;padding:.3rem .4rem;text-align:left} .ysheet .bx{width:4.5rem;border:1px solid #999} .csheet td{height:2.1rem} .csheet td:nth-child(2){width:6rem} .csheet tr{break-inside:avoid}
 @media (max-width:30rem){.cnt3{grid-template-columns:1fr 4.5rem auto auto} .cnt2.y{grid-template-columns:1fr 1fr} .cnt2.y .f:first-child{grid-column:1/-1}}
 
 /* changes that wait for approval */
