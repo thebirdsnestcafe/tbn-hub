@@ -19,12 +19,16 @@ const AlgPdf=(()=>{
   const kept=()=>{ const k=Kept.list(); return good(k)?{at:k.at,dishes:k.dishes,old:true}:null; };
 
   /* ---------- the PDF ---------- */
+  /* The Food Standards Agency's own icons (Open Government Licence), one square each in alg-icons.png, in the same order as FSA. Each sits over its own column, with the name under it.
+     null if the picture can't be read: the names are still there, so the list is still right. */
+  const ICON=25, UP=6;
+  async function icons(){ try{ const i=new Image(); i.src="alg-icons.png"; await i.decode(); const s=i.naturalHeight; if(i.naturalWidth!==s*FSA.length) return null; const c=document.createElement("canvas"); c.width=COL*FSA.length*UP; c.height=ICON*UP; const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); x.imageSmoothingQuality="high"; FSA.forEach((k,n)=>x.drawImage(i,n*s,0,s,s,(n*COL+(COL-ICON)/2)*UP,0,ICON*UP,ICON*UP)); return {w:c.width,h:c.height,b:Uint8Array.from(atob(c.toDataURL("image/jpeg",.92).split(",")[1]),q=>q.charCodeAt(0))}; }catch(e){ return null; } }
   async function make(L){
-    const {esc,wide,wrap,build,logo}=Rep.kit, n2=v=>(Math.round(v*100)/100).toString(), pages=[], art=await logo(); let p=null, y=0;
+    const {esc,wide,wrap,build,logo}=Rep.kit, n2=v=>(Math.round(v*100)/100).toString(), pages=[], art=await logo(), key=await icons(); let p=null, y=0;
     const say=(s,x,ty,size,bold,col)=>p.push("BT /"+(bold?"B":"R")+" "+size+" Tf "+(col||INK)+" rg "+n2(x)+" "+n2(H-ty)+" Td ("+esc(s)+") Tj ET"), box=(x,ty,w,h,col)=>p.push(col+" rg "+n2(x)+" "+n2(H-ty-h)+" "+n2(w)+" "+n2(h)+" re f"), mid=(s,x,w,ty,size,bold,col)=>say(s,x+(w-wide(s,size,bold))/2,ty,size,bold,col), rule=ty=>p.push(LINE+" RG 0.6 w "+n2(M)+" "+n2(H-ty)+" m "+n2(W-M)+" "+n2(H-ty)+" l S");
     const para=(s,size,bold,col)=>wrap(s,W-2*M,size,bold).forEach(l=>{ y+=size+3; say(l,M,y,size,bold,col); });
     const un=L.dishes.filter(d=>!d.ok||d.w).length, all=L.dishes.length;
-    const heads=()=>{ const h=30; box(M,y,W-2*M,h,TEAL); say("Dish",M+6,y+18,9,true,"1 1 1"); FSA.forEach((k,i)=>{ const t=wrap(aName(k),COL-2,6.8,true); t.forEach((s,j)=>mid(s,M+NAME+i*COL,COL,y+(h-t.length*8)/2+6.6+j*8,6.8,true,"1 1 1")); }); y+=h; };
+    const heads=()=>{ const h=30; if(key){ p.push("q "+n2(COL*FSA.length)+" 0 0 "+ICON+" "+n2(M+NAME)+" "+n2(H-y-ICON)+" cm /K Do Q"); y+=ICON+3; } box(M,y,W-2*M,h,TEAL); say("Dish",M+6,y+18,9,true,"1 1 1"); FSA.forEach((k,i)=>{ const t=wrap(aName(k),COL-2,6.8,true); t.forEach((s,j)=>mid(s,M+NAME+i*COL,COL,y+(h-t.length*8)/2+6.6+j*8,6.8,true,"1 1 1")); }); y+=h; };
     function page(){
       p=[]; pages.push(p); y=M-6;
       if(L.old){ box(0,0,W,24,RED); mid("NOT THE LATEST. This list is "+age(L.at)+" old. HQ couldn’t be reached. Check with the kitchen before you use it.",0,W,16,10.5,true,"1 1 1"); y=34; }
@@ -49,7 +53,7 @@ const AlgPdf=(()=>{
     if(!all) para("Nothing is on the menu yet. Read the packet of every ingredient before you answer a customer.",11,true,RED);
     pages.forEach((q,i)=>{ p=q; const s="Page "+(i+1)+" of "+pages.length; say("Don’t keep old copies. Download a new one each time. "+Notice.text(),M,H-14,7.5,false,MUTE); say(s,W-M-wide(s,7.5),H-14,7.5,false,MUTE); });
     const d=new Date(L.at).toLocaleString("sv-SE",{timeZone:"Europe/London"}).slice(0,16).replace(" ","-").replace(":","");
-    return {blob:await build(pages,"Allergens on the menu, "+stamp(L.at),art,[W,H]),pages:pages.length,un:un,name:"Birds-Nest-allergens-"+(L.old?"OLD-":"")+d+".pdf"};
+    return {blob:await build(pages,"Allergens on the menu, "+stamp(L.at),art,[W,H],key),pages:pages.length,un:un,name:"Birds-Nest-allergens-"+(L.old?"OLD-":"")+d+".pdf"};
   }
 
   /* ---------- the button ---------- */

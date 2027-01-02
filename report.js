@@ -18,13 +18,14 @@ const Rep=(()=>{
   const bytes=s=>{ const b=new Uint8Array(s.length); for(let i=0;i<s.length;i++) b[i]=s.charCodeAt(i)&255; return b; };
   async function squash(b){ if(HOST) return HOST.squash(b); if(typeof CompressionStream==="undefined") return null; try{ return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer()); }catch(e){ return null; } }
   async function logo(){ if(HOST) return HOST.logo(); try{ const i=new Image(); i.src="logo-wide.png"; await i.decode(); const c=document.createElement("canvas"); c.width=i.naturalWidth; c.height=i.naturalHeight; const x=c.getContext("2d"); x.drawImage(i,0,0); x.globalCompositeOperation="source-in"; x.fillStyle="#1A2E2B"; x.fillRect(0,0,c.width,c.height); x.globalCompositeOperation="destination-over"; x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); return {w:c.width,h:c.height,b:bytes(atob(c.toDataURL("image/jpeg",.9).split(",")[1]))}; }catch(e){ return null; } }
-  async function build(pages,title,art,size){
+  async function build(pages,title,art,size,key){ /* key: a second picture, drawn with /K */
     const parts=[], at=[]; let len=0; const put=x=>{ const b=typeof x==="string"?bytes(x):x; parts.push(b); len+=b.length; }, obj=(n,x)=>{ at[n]=len; put(n+" 0 obj\n"); [].concat(x).forEach(put); put("\nendobj\n"); };
     put("%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n"); obj(1,"<</Type/Catalog/Pages 2 0 R/Lang(en-GB)>>");
     obj(3,"<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>"); obj(4,"<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>"); obj(5,"<</Title("+esc(title)+")/Producer(TBN HQ)>>");
     if(art) obj(6,["<</Type/XObject/Subtype/Image/Width "+art.w+"/Height "+art.h+"/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length "+art.b.length+">>stream\n",art.b,"\nendstream"]);
-    const kids=[]; let n=7;
-    for(const p of pages){ const raw=bytes(p.join("\n")), z=await squash(raw), b=z||raw; obj(n,["<<"+(z?"/Filter/FlateDecode":"")+"/Length "+b.length+">>stream\n",b,"\nendstream"]); obj(n+1,"<</Type/Page/Parent 2 0 R/MediaBox[0 0 "+(size||[W,H]).join(" ")+"]/Contents "+n+" 0 R/Resources<</Font<</R 3 0 R/B 4 0 R>>"+(art?"/XObject<</L 6 0 R>>":"")+">>>>"); kids.push((n+1)+" 0 R"); n+=2; }
+    if(key) obj(7,["<</Type/XObject/Subtype/Image/Width "+key.w+"/Height "+key.h+"/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length "+key.b.length+">>stream\n",key.b,"\nendstream"]);
+    const kids=[]; let n=key?8:7;
+    for(const p of pages){ const raw=bytes(p.join("\n")), z=await squash(raw), b=z||raw; obj(n,["<<"+(z?"/Filter/FlateDecode":"")+"/Length "+b.length+">>stream\n",b,"\nendstream"]); obj(n+1,"<</Type/Page/Parent 2 0 R/MediaBox[0 0 "+(size||[W,H]).join(" ")+"]/Contents "+n+" 0 R/Resources<</Font<</R 3 0 R/B 4 0 R>>"+(art||key?"/XObject<<"+(art?"/L 6 0 R":"")+(key?"/K 7 0 R":"")+">>":"")+">>>>"); kids.push((n+1)+" 0 R"); n+=2; }
     obj(2,"<</Type/Pages/Count "+kids.length+"/Kids["+kids.join(" ")+"]>>"); const x=len; let t="xref\n0 "+n+"\n0000000000 65535 f \n"; for(let i=1;i<n;i++) t+=at[i]==null?"0000000000 65535 f \n":String(at[i]).padStart(10,"0")+" 00000 n \n";
     put(t+"trailer\n<</Size "+n+"/Root 1 0 R/Info 5 0 R>>\nstartxref\n"+x+"\n%%EOF"); return new Blob(parts,{type:"application/pdf"});
   }

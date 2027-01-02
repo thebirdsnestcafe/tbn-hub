@@ -598,3 +598,5 @@ label.row:has(.cntq){flex-wrap:nowrap}  .cntl{flex-wrap:wrap} .cntgo{background:
 /* jobs that stay until they're done (standing.js) */
 .standpick select,.standpick input[type=date]{width:auto;max-width:100%;flex:none} .standpick .chk>span{display:grid} @media (max-width:40rem){.standpick .chk{flex-basis:100%} .standpick select,.standpick input[type=date]{margin-left:2.05rem}}
 /* choosing a dish's temperature checks */ .dcrow{padding:.8rem 1.1rem;border-top:1px solid var(--line)} .dcrow:first-of-type{border-top:0} .dcrow .dcpick{margin:.5rem 0 0} .dcpick{flex-wrap:wrap}
+/* the official allergen icons above the columns of the printed chart (alg-icons.png holds all 14, allergens.js picks each by position) */
+table.mx thead th:has(.algi){vertical-align:top} table.mx .algi{display:block;width:2rem;height:2rem;object-fit:cover;margin:0 auto .3rem} @media print{.dlg table.mx .algi{width:8mm;height:8mm;margin-bottom:1mm}}

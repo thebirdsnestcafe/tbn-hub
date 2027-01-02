@@ -110,7 +110,7 @@ const Alg=(()=>{
     const by=[...new Set(L.map(d=>d.checkedBy).filter(Boolean))].join(", ");
     openDlg("Dishes and their allergen content",[el("p",{class:"small",text:CAFE}),el("p",{class:"small",text:"✓ contains. M may contain. – doesn’t contain. ? not checked yet. Ask us which cereals or nuts are in a dish."}),
       un?el("p",{class:"banner",text:"NOT FOR CUSTOMERS. "+un+(un===1?" dish marked * hasn’t":" dishes marked * haven’t")+" been checked against the packets."}):null,
-      el("div",{class:"scroll"},el("table",{class:"mx"},el("thead",null,el("tr",null,el("th",{text:"Dishes"}),FSA.map(k=>el("th",null,el("span",{text:aName(k)}))))),el("tbody",null,rows))),
+      el("div",{class:"scroll"},el("table",{class:"mx"},el("thead",null,el("tr",null,el("th",{text:"Dishes"}),FSA.map((k,i)=>el("th",null,el("img",{class:"algi",src:"alg-icons.png",alt:"",onerror:e=>e.target.remove(),style:"object-position:"+i/13*100+"% 0"}),el("span",{text:aName(k)}))))),el("tbody",null,rows))),
       foot(un||!L.length?"Not finished, "+un+" still to check":day(Math.min(...L.map(d=>d.checkedAt))),un?by||"Nobody yet":by),el("p",{class:"small",text:"Printed "+day(Date.now())+". Always ask the kitchen before serving a customer with an allergy. "+Notice.text()})],
      [el("button",{class:"btn",type:"button",text:un?"Print a kitchen copy":"Print for customers",onclick:()=>Paper.print()}),el("button",{class:"btn quiet",type:"button",text:"Close",onclick:closeDlg})],true);
   }
