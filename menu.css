@@ -122,3 +122,6 @@
 @media (min-width:43.75rem) and (max-width:56rem){.algtab b{font-size:1rem}} /* or “Everything else” breaks in the middle of a word on an iPad */
 /* On the menu, in sections (sections.js) */
 .menuh{margin:1.2rem 0 .6rem} .secrow>select{flex:0 1 15rem;min-width:min(100%,12rem)}
+/* With big text on a phone the bell and your name go on a second line, where they used to slide off the side. "Saving…" hangs under the top bar there, so it never pushes the page down, and never over the allergens, and with very big text the bar scrolls away. */
+@media (max-width:43.74rem){.top .brand{flex-wrap:wrap;row-gap:.4rem} .top #saving:not([hidden]){position:absolute;right:var(--gut);top:100%;margin-top:.3rem;width:auto;min-height:0;padding:.3rem .8rem;pointer-events:none;border:1px solid var(--line);background:var(--surface)} .clear .top #saving{display:none!important}}
+@media (max-width:17rem){.top{position:relative}}

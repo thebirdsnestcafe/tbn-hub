@@ -6,7 +6,7 @@
 const Back=(()=>{
   const SUBS=["family","learn","calendar","home","area","setup","hrhome","sunday","pots","onmenu","papers"]; /* pages with pages inside them. Everywhere else S.cat is only a filter */
   const who1=()=>S.me&&!S.gate?S.me.id+"|"+(S.view?1:0)+"|"+(S.practice?1:0):"";
-  const place=()=>({hq:1,w:who1(),g:S.group,t:S.tab,c:S.cat||"",k:S.tab==="today"?{page:S.ck.page,day:S.ck.day,list:S.ck.list,id:S.ck.id,close:S.ck.close,from:S.ck.from}:null,s:Simple.on()?Simple.place():null});
+  const place=()=>({hq:1,w:who1(),g:S.group,t:S.tab,c:S.cat||"",k:S.tab==="today"?{page:S.ck.page,day:S.ck.day,list:S.ck.list,id:S.ck.id,close:S.ck.close,from:S.ck.from,kind:S.ck.kind,start:S.ck.start}:null,s:Simple.on()?Simple.place():null});
   const key=p=>p?JSON.stringify([p.w,p.g,p.t,SUBS.includes(p.t)?p.c:"",p.k||null,p.s||null]):"";
   const boxes=()=>[...document.querySelectorAll("dialog[open]")], inFront=()=>boxes().length>0||RecipePage.on();
   const put=(p,how)=>{ try{ history[how+"State"](p,""); }catch(e){} }; /* a browser that has had enough steps just keeps the last one */
@@ -28,7 +28,7 @@ const Back=(()=>{
     if(L.length){ shut(L); return keep(); }
     if(RecipePage.on()){ RecipePage.leave(()=>render()); return keep(); }
     if(!st||!st.hq) return; if(st.w!==who1()||key(st)===key(place())) return history.back(); /* somebody else's step, or a box that is already shut */
-    let went=false; const was=place(); guard(()=>{ went=true; if(st.k) S.ck=Object.assign({},st.k); if(st.s) Simple.goPlace(st.s); S.sig=null; go2(st.g,st.t,st.c); put(place(),"replace"); });
+    let went=false; const was=place(); guard(()=>{ went=true; if(st.k) S.ck=st.k.page==="review"&&!st.k.start?{page:"week"}:Object.assign({},st.k); /* a step from before 2 January 2027 doesn’t say which review */ if(st.s) Simple.goPlace(st.s); S.sig=null; go2(st.g,st.t,st.c); put(place(),"replace"); });
     if(!went) put(Object.assign(was,{over:1}),"push"); /* they were asked about unsaved answers, so they are still here */
   }
   const eye=new MutationObserver(note); eye.observe($("main"),{childList:true}); eye.observe(document.body,{subtree:true,attributes:true,attributeFilter:["open"]});

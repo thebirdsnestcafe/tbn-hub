@@ -1727,6 +1727,8 @@ function render(soft){
   const w=who(); $("whoBtn").replaceChildren(...(w?[el("span",{class:"av","aria-hidden":"true",text:w.name.split(/\s+/).map(p=>p[0]).slice(0,2).join("")}),el("b",null,w.name.split(" ")[0],el("span",{class:"rest",text:w.name.slice(w.name.split(" ")[0].length)})),Look.tag()].filter(Boolean):["Who’s logging?"]));
   const out=[];
   if(S.offline&&(!S.gate||Hub.waiting())) out.push(el("p",{class:"banner",text:Hub.waiting()?"No connection. "+Hub.waiting()+" change"+(Hub.waiting()>1?"s are":" is")+" waiting to save. Keep HQ open.":"No connection. What you see may be out of date."+Kept.line()}));
+  if(S.clock&&!S.gate&&!S.offline){ const say=ms=>new Date(ms).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric"})+", "+time(ms); /* with no connection it can’t tell if it’s been put right */
+    out.push(el("p",{class:"banner clockoff"},el("b",{text:"The clock on this device is wrong. "}),"It says "+say(Date.now())+", but it’s "+say(Date.now()+S.clock)+". Anything you log would get the wrong time or day. In the device’s settings, turn on automatic date and time, then open HQ again.")); }
   if(Hub.lost().length&&!S.gate) out.push(el("p",{class:"banner"},Hub.lost().join(" ")+" Put it in again if it’s still needed. ",el("button",{class:"btn ghost",type:"button",text:"OK",onclick:Hub.found})));
   const held=Hub.held(); if(held.length&&!S.gate) out.push(el("p",{class:"banner"},held.length+" record"+(held.length>1?"s":"")+" by "+[...new Set(held.map(q=>q.by.name))].join(" and ")+" didn’t save. "+(held.some(q=>StaffOn.isOff(q.by.id))?"Do any checks that show as not done again, or ask a director to switch them back on so they can sign in here and finish. ":"They need to sign in again on this device to finish. "),w&&w.lvl>=1&&el("button",{class:"btn ghost",type:"button",text:"Throw them away",onclick:()=>confirmDlg("Throw these records away?",held.map(q=>q.by.name+": "+Hub.word(q)).join(", "),"Throw away",()=>Hub.discard())})));
   const clear=S.tab==="allergens"&&!S.gate; document.body.classList.toggle("clear",clear); if(clear) Try.stop(); /* nothing sits on top of allergens: no + and no Notes button there */
@@ -1744,9 +1746,10 @@ $("whoBtn").addEventListener("click",()=>guard(()=>pickWho()));
 const goHome=()=>{ Day.reset(); if(Simple.on()&&S.me) Simple.home(); else go(S.me?"home":"kitchen",S.me?"home":"today"); };
 $("homeBtn").addEventListener("click",goHome);
 $("figBtn").addEventListener("click",()=>S.figs?FigPin.hide():FigPin.show());
-let lastTouch=Date.now(); ["pointerdown","keydown"].forEach(ev=>document.addEventListener(ev,()=>{lastTouch=Date.now();},true));
-setInterval(()=>{ const w=who(), idle=Date.now()-lastTouch, most=(w&&w.lvl>0||S.view?5:10)*60*1000; /* an open box never stops it. One with something typed in it gets twice as long */
-  if(w&&idle>most&&(Hr.leave()||!Typed.dirty()||idle>2*most)&&!RecipePage.busy()){ closeDlg(); if(S.draft&&!S.view&&!otherSay(S.draft)) saveDraft(true); S.sig=null; Hub.lock(); render(); } },30000);
+let lastTouch=Date.now(); ["pointerdown","keydown"].forEach(ev=>document.addEventListener(ev,()=>{ idleOut(); lastTouch=Date.now(); },true)); /* looked at first, or a tap on a tablet that was asleep would count as them still being there */
+function idleOut(){ const w=who(), idle=Math.abs(Date.now()-lastTouch), most=(w&&w.lvl>0||S.view?5:10)*60*1000; /* either way, as a clock that is put right can go back. An open box never stops it. One with something typed in it gets twice as long */
+  if(w&&idle>most&&(Hr.leave()||!Typed.dirty()||idle>2*most)&&!RecipePage.busy()){ closeDlg(); if(S.draft&&!S.view&&!otherSay(S.draft)) saveDraft(true); S.sig=null; Hub.lock(); render(); } }
+setInterval(idleOut,30000); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) idleOut(); });
 $("dlg").addEventListener("click",e=>{ if(e.target===$("dlg")&&e.detail<2) Typed.leave(); }); /* not the second half of a double tap, which would shut the box the first half opened */
 /* ---------- talking to the Google Sheet ---------- */
 const SMAP={days:"days",stock:"stock",rota:"rota",staff:"staff",orders:"orders",leave:"leave",todos:"todos",requests:"requests",ideas:"ideas",glitches:"glitches",reviews:"reviews",says:"says",counts:"counts",suppliers:"suppliers",cashups:"cashups",banking:"banking",costs:"costs",sales:"sales",signoffs:"signoffs",deliveries:"deliveries",files:"files",ncass:"ncass",algchanges:"algchanges",tweaks:"tweaks",feedback:"feedback",hr:"hr",hrlog:"hrlog",menutests:"menutests",menudone:"menudone",training:"training",people:"people",posts:"posts",gear:"gear",tips:"tips",hols:"hols",mails:"mails",family:"family",plan:"plan",papers:"papers",waits:"waits",payweeks:"payweeks",pots:"pots"};
@@ -1755,11 +1758,13 @@ const Hub=(()=>{
   const store={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch(e){}}};
   let device=store.get("tbn-device"), session=null, revs=null, older=null, epoch=0, queue=[], running=false, busyBtn=null;
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
-  async function post(body){
+  /* A tablet with the wrong date files a reading under the wrong day, so every answer says what the time really is. An answer that took over a minute, such as on a tablet that was asleep, says nothing about it. */
+  const heard=(r,from)=>{ if(r&&r.now&&Date.now()-from<60000) { const out=r.now-Date.now(); S.clock=Math.abs(out)>10*60*1000?out:0; } return r; };
+  async function post(body){ const from=Date.now();
     /* Plain text and no cookies: this is what lets a page on our own address talk to Google Apps Script. */
-    const E=window.TBN_EARLY; if(E&&body.do==="sync"){ window.TBN_EARLY=null; if(!body.session&&!body.known&&!S.practice&&!S.view&&E.device===device&&Date.now()-E.at<30000) return E.ask; } /* already asked, see early.js */
+    const E=window.TBN_EARLY; if(E&&body.do==="sync"){ window.TBN_EARLY=null; if(!body.session&&!body.known&&!S.practice&&!S.view&&E.device===device&&Date.now()-E.at<30000) return E.ask.then(r=>heard(r,E.at)); } /* already asked, see early.js */
     const c=new AbortController(), t=setTimeout(()=>c.abort(),body.do==="practice"?240000:/^file(Add|Get)$/.test(body.do)?150000:45000);
-    try{ const r=await fetch(window.TBN_API,{method:"POST",body:JSON.stringify(Object.assign({device:device,trust:TwoStep.all()},S.practice?{practice:true,as:S.as||undefined}:S.view?{view:S.view.id}:null,body)),credentials:"omit",redirect:"follow",signal:c.signal}); if(!r.ok) throw new Error("http "+r.status); return JSON.parse(await r.text()); }
+    try{ const r=await fetch(window.TBN_API,{method:"POST",body:JSON.stringify(Object.assign({device:device,trust:TwoStep.all()},S.practice?{practice:true,as:S.as||undefined}:S.view?{view:S.view.id}:null,body)),credentials:"omit",redirect:"follow",signal:c.signal}); if(!r.ok) throw new Error("http "+r.status); return heard(JSON.parse(await r.text()),from); }
     finally{ clearTimeout(t); }
   }
   /* Checks and readings wait on this device until they are saved, even if HQ is closed. Nothing about money is kept, and nor is a sign-in that could show it. */
@@ -1783,7 +1788,7 @@ const Hub=(()=>{
     Kept.keep();
   }
   function forget(){ revs=null; older=null; S.inv=null; S.moves=null; S.invTried=false; ["files","todos","requests","tweaks","ideas","glitches","reviews","says","counts","deliveries","orders","suppliers","cashups","staff","sales","costs","feedback","hr","hrlog","menutests","menudone","training","people","posts","gear","tips","hols","mails","family","plan","papers","waits","payweeks","pots"].forEach(c=>{S[c]={};}); S.banking=null; S.bankWk=null; if(typeof Costs!=="undefined") Costs.forget(); if(typeof Pots!=="undefined") Pots.forget(); S.costImport=null; S.prepSheet=null; if(typeof Fam!=="undefined") Fam.reset(); S.backup=null; S.hrDown=""; S.hrUrl=""; if(typeof Accident!=="undefined") Accident.forget(); if(typeof Hr!=="undefined") Hr.leave(); if(typeof Away!=="undefined") Away.forget(); if(typeof Learn!=="undefined") Learn.forget(); }
-  function online(ok){ if(S.offline===!ok) return; S.offline=!ok; render("bg"); }
+  function online(ok){ if(S.offline===!ok) return; S.offline=!ok; status(); render("bg"); }
   function problem(r){ /* true if it was dealt with */
     if(r.ok) return false;
     if(r.code==="device"){ Kept.drop(); device=null; store.set("tbn-device",null); session=null; S.me=null; S.avoid.clear(); ViewAs.set(null); forget(); S.gate="pair"; closeDlg(); render(); }
@@ -1837,7 +1842,7 @@ const Hub=(()=>{
     }
     running=false; status(); if(S.gate==="loading") sync(); render("bg"); /* a load that came back while something was saving was thrown away, so ask again */
   }
-  function status(){ const b=$("saving"); if(b) b.hidden=!running; }
+  function status(){ const b=$("saving"); if(b) b.hidden=!running||!!S.offline; } /* with no connection the line at the top of the page says what’s waiting */
   async function history(since,over){ /* over: days before this one are swapped for the new copy, not kept */ const r=await ask({do:"history",since:since}); if(!r) return false; older={since:since,days:r.days,deliveries:r.deliveries||{}}; S.days=Object.assign({},r.days,over?Object.fromEntries(Object.entries(S.days).filter(([k])=>k>=over)):S.days); S.deliveries=Object.assign({},older.deliveries,S.deliveries); return true; }
   let again=0; const later=()=>{ clearTimeout(again); again=setTimeout(hello,5000); }; /* one try at a time, however often it is asked for */
   async function hello(){
